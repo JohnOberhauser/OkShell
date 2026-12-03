@@ -148,14 +148,24 @@ impl Component for WallpaperMenuWidgetModel {
                     },
                 },
 
-                // Wallpaper display settings
-                gtk::Box {
+                // Wallpaper display settings.
+                // Wraps like a flexbox: 3 across when there's room,
+                // then fewer per row, then a single column on narrow menus.
+                gtk::FlowBox {
+                    add_css_class: "wallpaper-options",
                     set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                    set_selection_mode: gtk::SelectionMode::None,
+                    set_homogeneous: true,
+                    set_min_children_per_line: 1,
+                    set_max_children_per_line: 3,
+                    set_column_spacing: 20,
+                    set_row_spacing: 12,
+                    set_activate_on_single_click: false,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 10,
+                        set_halign: gtk::Align::Start,
 
                         gtk::Label {
                             add_css_class: "label-medium-bold",
@@ -180,6 +190,7 @@ impl Component for WallpaperMenuWidgetModel {
                     gtk::Box {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 10,
+                        set_halign: gtk::Align::Start,
                         #[watch]
                         set_sensitive: model.tint_available,
                         #[watch]
@@ -209,6 +220,7 @@ impl Component for WallpaperMenuWidgetModel {
                     gtk::Box {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 10,
+                        set_halign: gtk::Align::Start,
                         #[watch]
                         set_sensitive: model.tint_available && model.apply_theme_filter,
 

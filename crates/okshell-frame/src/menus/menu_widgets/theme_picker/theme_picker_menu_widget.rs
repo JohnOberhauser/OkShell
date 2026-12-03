@@ -108,11 +108,21 @@ impl Component for ThemePickerMenuWidgetModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 20,
 
-            // Header: title on the left, light/dark filter pushed to the right
-            gtk::Box {
+            // Header: title on the left, light/dark filter pushed to the right.
+            // Wraps the filter onto its own line when the menu is too narrow.
+            gtk::FlowBox {
+                add_css_class: "theme-header",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 20,
+                set_selection_mode: gtk::SelectionMode::None,
+                // Not homogeneous: the title takes the extra width, the filter stays compact
+                set_homogeneous: false,
+                set_min_children_per_line: 1,
+                set_max_children_per_line: 2,
+                set_column_spacing: 20,
+                set_row_spacing: 12,
+                set_activate_on_single_click: false,
 
+                #[name = "title_label"]
                 gtk::Label {
                     add_css_class: "label-xl-bold",
                     set_label: "Color Scheme",
@@ -120,10 +130,14 @@ impl Component for ThemePickerMenuWidgetModel {
                     set_xalign: 0.0,
                 },
 
+                // halign is switched at runtime: End when on the title's row,
+                // Start once it wraps onto its own row (see init).
+                #[name = "filter_group"]
                 gtk::Box {
                     add_css_class: "linked",
                     set_orientation: gtk::Orientation::Horizontal,
                     set_valign: gtk::Align::Center,
+                    set_halign: gtk::Align::End,
                     set_overflow: gtk::Overflow::Hidden,
 
                     #[name = "filter_all"]
@@ -206,10 +220,18 @@ impl Component for ThemePickerMenuWidgetModel {
                 #[watch]
                 set_reveal_child: model.current_theme == Themes::Wallpaper,
 
-                gtk::Box {
+                // Wraps like a flexbox: 4 across when there's room,
+                // then 2x2, then a single column on narrow menus.
+                gtk::FlowBox {
                     add_css_class: "theme-options",
                     set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                    set_selection_mode: gtk::SelectionMode::None,
+                    set_homogeneous: true,
+                    set_min_children_per_line: 1,
+                    set_max_children_per_line: 4,
+                    set_column_spacing: 20,
+                    set_row_spacing: 12,
+                    set_activate_on_single_click: false,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
@@ -223,6 +245,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::DropDown {
                             set_width_request: 160,
+                            set_hexpand: true,
                             set_model: Some(&model.matugen_types),
                             #[watch]
                             #[block_signal(type_handler)]
@@ -251,6 +274,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::DropDown {
                             set_width_request: 160,
+                            set_hexpand: true,
                             set_model: Some(&model.matugen_preferences),
                             #[watch]
                             #[block_signal(preference_handler)]
@@ -279,6 +303,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::DropDown {
                             set_width_request: 160,
+                            set_hexpand: true,
                             set_model: Some(&model.matugen_modes),
                             #[watch]
                             #[block_signal(mode_handler)]
@@ -306,6 +331,8 @@ impl Component for ThemePickerMenuWidgetModel {
                         },
 
                         gtk::SpinButton {
+                            set_width_request: 160,
+                            set_hexpand: true,
                             set_range: (-1.0, 1.0),
                             set_increments: (0.1, 0.1),
                             set_digits: 2,
@@ -417,6 +444,36 @@ impl Component for ThemePickerMenuWidgetModel {
         // Make the three filter buttons behave like a radio group
         widgets.filter_light.set_group(Some(&widgets.filter_all));
         widgets.filter_dark.set_group(Some(&widgets.filter_all));
+
+        // Right-align the filter while it shares a row with the title,
+        // left-align it once the header FlowBox wraps it onto its own row.
+        // Compares the y of the two FlowBoxChild wrappers each frame.
+        let title_label = widgets.title_label.clone();
+        widgets.filter_group.add_tick_callback(move |group, _| {
+            let group_child = group.parent();
+            let title_child = title_label.parent();
+            let header = group_child.as_ref().and_then(|c| c.parent());
+
+            if let (Some(group_child), Some(title_child), Some(header)) =
+                (group_child, title_child, header)
+                && let Some(g) =
+                    group_child.compute_point(&header, &gtk::graphene::Point::new(0.0, 0.0))
+                && let Some(t) =
+                    title_child.compute_point(&header, &gtk::graphene::Point::new(0.0, 0.0))
+            {
+                let wrapped = g.y() > t.y() + 1.0;
+                let align = if wrapped {
+                    gtk::Align::Start
+                } else {
+                    gtk::Align::End
+                };
+                if group.halign() != align {
+                    group.set_halign(align);
+                }
+            }
+
+            gtk::glib::ControlFlow::Continue
+        });
 
         let mut theme_cards = FactoryVecDeque::builder()
             .launch(widgets.flow_box.clone())
