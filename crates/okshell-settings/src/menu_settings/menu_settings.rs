@@ -3,7 +3,7 @@ use crate::menu_settings::menu_widget_list::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::animation::{Easing, MenuAnimation, MenuAnimationStyle};
+use okshell_config::schema::animation::{Ease, EaseType, MenuAnimation, MenuAnimationStyle};
 use okshell_config::schema::config::{
     ConfigStoreFields, MenuStoreFields, MenusStoreFields, ScreenshareMenuStoreFields,
     VerticalMenuExpansion,
@@ -71,11 +71,14 @@ pub(crate) enum MenuSettingsInput {
     LeftMenuExpansionChanged(VerticalMenuExpansion),
     RightMenuExpansionChanged(VerticalMenuExpansion),
     AnimationStyleChanged(MenuAnimationStyle),
-    AnimationOpenEasingChanged(Easing),
+    AnimationOpenEaseChanged(Ease),
+    AnimationOpenEaseTypeChanged(EaseType),
     AnimationOpenDurationChanged(u32),
-    AnimationCloseEasingChanged(Easing),
+    AnimationCloseEaseChanged(Ease),
+    AnimationCloseEaseTypeChanged(EaseType),
     AnimationCloseDurationChanged(u32),
-    AnimationResizeEasingChanged(Easing),
+    AnimationResizeEaseChanged(Ease),
+    AnimationResizeEaseTypeChanged(EaseType),
     AnimationResizeDurationChanged(u32),
     AnimationCrossfadeDurationChanged(u32),
     AnimationOvershootStrengthChanged(u32),
@@ -283,14 +286,14 @@ impl Component for MenuSettingsModel {
                         gtk::Label {
                             add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
-                            set_label: "Open Easing",
+                            set_label: "Open Ease",
                             set_hexpand: true,
                         },
 
                         gtk::Label {
                             add_css_class: "label-small",
                             set_halign: gtk::Align::Start,
-                            set_label: "The curve used when a menu opens. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                            set_label: "Which end of the animation is slow when a menu opens.",
                             set_hexpand: true,
                             set_xalign: 0.0,
                             set_wrap: true,
@@ -301,15 +304,55 @@ impl Component for MenuSettingsModel {
                     gtk::DropDown {
                         set_width_request: 150,
                         set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        set_model: Some(&gtk::StringList::new(&Ease::display_names())),
                         #[watch]
-                        #[block_signal(anim_open_easing_handler)]
-                        set_selected: model.animation.open_easing.to_index(),
+                        #[block_signal(anim_open_ease_handler)]
+                        set_selected: model.animation.open_ease.to_index(),
                         connect_selected_notify[sender] => move |dd| {
-                            sender.input(MenuSettingsInput::AnimationOpenEasingChanged(
-                                Easing::from_index(dd.selected())
+                            sender.input(MenuSettingsInput::AnimationOpenEaseChanged(
+                                Ease::from_index(dd.selected())
                             ));
-                        } @anim_open_easing_handler,
+                        } @anim_open_ease_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Open Ease Type",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                        #[watch]
+                        #[block_signal(anim_open_ease_type_handler)]
+                        set_selected: model.animation.open_ease_type.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationOpenEaseTypeChanged(
+                                EaseType::from_index(dd.selected())
+                            ));
+                        } @anim_open_ease_type_handler,
                     },
                 },
 
@@ -330,7 +373,7 @@ impl Component for MenuSettingsModel {
                         gtk::Label {
                             add_css_class: "label-small",
                             set_halign: gtk::Align::Start,
-                            set_label: "How strong the Back, Elastic, Bounce and Spring easings are, in percent. 0 removes the bounce, 100 is the full effect.",
+                            set_label: "How strong the Back, Elastic, Bounce and Spring ease types are, in percent. 0 removes the bounce, 100 is the full effect.",
                             set_hexpand: true,
                             set_xalign: 0.0,
                             set_wrap: true,
@@ -399,14 +442,14 @@ impl Component for MenuSettingsModel {
                         gtk::Label {
                             add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
-                            set_label: "Close Easing",
+                            set_label: "Close Ease",
                             set_hexpand: true,
                         },
 
                         gtk::Label {
                             add_css_class: "label-small",
                             set_halign: gtk::Align::Start,
-                            set_label: "The curve used when a menu closes.",
+                            set_label: "Which end of the animation is slow when a menu closes.",
                             set_hexpand: true,
                             set_xalign: 0.0,
                             set_wrap: true,
@@ -417,15 +460,55 @@ impl Component for MenuSettingsModel {
                     gtk::DropDown {
                         set_width_request: 150,
                         set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        set_model: Some(&gtk::StringList::new(&Ease::display_names())),
                         #[watch]
-                        #[block_signal(anim_close_easing_handler)]
-                        set_selected: model.animation.close_easing.to_index(),
+                        #[block_signal(anim_close_ease_handler)]
+                        set_selected: model.animation.close_ease.to_index(),
                         connect_selected_notify[sender] => move |dd| {
-                            sender.input(MenuSettingsInput::AnimationCloseEasingChanged(
-                                Easing::from_index(dd.selected())
+                            sender.input(MenuSettingsInput::AnimationCloseEaseChanged(
+                                Ease::from_index(dd.selected())
                             ));
-                        } @anim_close_easing_handler,
+                        } @anim_close_ease_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Close Ease Type",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                        #[watch]
+                        #[block_signal(anim_close_ease_type_handler)]
+                        set_selected: model.animation.close_ease_type.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationCloseEaseTypeChanged(
+                                EaseType::from_index(dd.selected())
+                            ));
+                        } @anim_close_ease_type_handler,
                     },
                 },
 
@@ -477,14 +560,14 @@ impl Component for MenuSettingsModel {
                         gtk::Label {
                             add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
-                            set_label: "Resize Easing",
+                            set_label: "Resize Ease",
                             set_hexpand: true,
                         },
 
                         gtk::Label {
                             add_css_class: "label-small",
                             set_halign: gtk::Align::Start,
-                            set_label: "The curve used when a menu changes size, like when switching between menus in the same position.",
+                            set_label: "Which end of the animation is slow when a menu changes size, like when switching between menus in the same position.",
                             set_hexpand: true,
                             set_xalign: 0.0,
                             set_wrap: true,
@@ -495,15 +578,55 @@ impl Component for MenuSettingsModel {
                     gtk::DropDown {
                         set_width_request: 150,
                         set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        set_model: Some(&gtk::StringList::new(&Ease::display_names())),
                         #[watch]
-                        #[block_signal(anim_resize_easing_handler)]
-                        set_selected: model.animation.resize_easing.to_index(),
+                        #[block_signal(anim_resize_ease_handler)]
+                        set_selected: model.animation.resize_ease.to_index(),
                         connect_selected_notify[sender] => move |dd| {
-                            sender.input(MenuSettingsInput::AnimationResizeEasingChanged(
-                                Easing::from_index(dd.selected())
+                            sender.input(MenuSettingsInput::AnimationResizeEaseChanged(
+                                Ease::from_index(dd.selected())
                             ));
-                        } @anim_resize_easing_handler,
+                        } @anim_resize_ease_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Resize Ease Type",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                        #[watch]
+                        #[block_signal(anim_resize_ease_type_handler)]
+                        set_selected: model.animation.resize_ease_type.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationResizeEaseTypeChanged(
+                                EaseType::from_index(dd.selected())
+                            ));
+                        } @anim_resize_ease_type_handler,
                     },
                 },
 
@@ -1851,10 +1974,16 @@ impl Component for MenuSettingsModel {
                     config.menus.animation.style = style;
                 });
             }
-            MenuSettingsInput::AnimationOpenEasingChanged(easing) => {
-                self.animation.open_easing = easing;
+            MenuSettingsInput::AnimationOpenEaseChanged(ease) => {
+                self.animation.open_ease = ease;
                 config_manager().update_config(|config| {
-                    config.menus.animation.open_easing = easing;
+                    config.menus.animation.open_ease = ease;
+                });
+            }
+            MenuSettingsInput::AnimationOpenEaseTypeChanged(ease_type) => {
+                self.animation.open_ease_type = ease_type;
+                config_manager().update_config(|config| {
+                    config.menus.animation.open_ease_type = ease_type;
                 });
             }
             MenuSettingsInput::AnimationOpenDurationChanged(ms) => {
@@ -1863,10 +1992,16 @@ impl Component for MenuSettingsModel {
                     config.menus.animation.open_duration_ms = ms;
                 });
             }
-            MenuSettingsInput::AnimationCloseEasingChanged(easing) => {
-                self.animation.close_easing = easing;
+            MenuSettingsInput::AnimationCloseEaseChanged(ease) => {
+                self.animation.close_ease = ease;
                 config_manager().update_config(|config| {
-                    config.menus.animation.close_easing = easing;
+                    config.menus.animation.close_ease = ease;
+                });
+            }
+            MenuSettingsInput::AnimationCloseEaseTypeChanged(ease_type) => {
+                self.animation.close_ease_type = ease_type;
+                config_manager().update_config(|config| {
+                    config.menus.animation.close_ease_type = ease_type;
                 });
             }
             MenuSettingsInput::AnimationCloseDurationChanged(ms) => {
@@ -1875,10 +2010,16 @@ impl Component for MenuSettingsModel {
                     config.menus.animation.close_duration_ms = ms;
                 });
             }
-            MenuSettingsInput::AnimationResizeEasingChanged(easing) => {
-                self.animation.resize_easing = easing;
+            MenuSettingsInput::AnimationResizeEaseChanged(ease) => {
+                self.animation.resize_ease = ease;
                 config_manager().update_config(|config| {
-                    config.menus.animation.resize_easing = easing;
+                    config.menus.animation.resize_ease = ease;
+                });
+            }
+            MenuSettingsInput::AnimationResizeEaseTypeChanged(ease_type) => {
+                self.animation.resize_ease_type = ease_type;
+                config_manager().update_config(|config| {
+                    config.menus.animation.resize_ease_type = ease_type;
                 });
             }
             MenuSettingsInput::AnimationResizeDurationChanged(ms) => {

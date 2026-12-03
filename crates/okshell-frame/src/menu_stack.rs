@@ -1,6 +1,6 @@
 //! A replacement for `gtk::Revealer` / `DiagonalRevealer` + `gtk::Stack` for frame menus.
 //!
-//! - Reveals/hides with a configurable style and easing (including overshooting curves
+//! - Reveals/hides with a configurable style, ease and ease type (including overshooting curves
 //!   like back/elastic/spring, which GtkRevealer can't do).
 //! - Holds named children like a `gtk::Stack`, crossfades between them, and animates its
 //!   own size from the old child's size to the new one.
@@ -8,7 +8,7 @@
 //! The API mirrors the bits of `gtk::Stack` that `Frame` uses (`add_named`, `child_by_name`,
 //! `visible_child_name`, `set_visible_child_name`, `remove_all`).
 
-use okshell_config::schema::animation::{Easing, MenuAnimation, MenuAnimationStyle};
+use okshell_config::schema::animation::{Ease, EaseType, MenuAnimation, MenuAnimationStyle};
 use relm4::gtk::{self, glib, graphene, gsk, prelude::*, subclass::prelude::*};
 use std::cell::RefCell;
 
@@ -56,6 +56,34 @@ impl RevealOrigin {
     }
 }
 
+/// Everything needed to evaluate an easing curve.
+#[derive(Debug, Clone, Copy)]
+struct Curve {
+    ease: Ease,
+    ease_type: EaseType,
+    strength: f64,
+}
+
+impl Curve {
+    const LINEAR: Curve = Curve {
+        ease: Ease::Out,
+        ease_type: EaseType::Linear,
+        strength: 1.0,
+    };
+
+    fn new(ease: Ease, ease_type: EaseType, config: &MenuAnimation) -> Self {
+        Self {
+            ease,
+            ease_type,
+            strength: config.overshoot_factor(),
+        }
+    }
+
+    fn apply(self, t: f64) -> f64 {
+        self.ease_type.apply(self.ease, t, self.strength)
+    }
+}
+
 /// A value animating from `from` to `to`. The start time is latched on the first frame-clock
 /// tick after creation, so a stale clock time never causes a jump.
 #[derive(Debug, Clone, Copy)]
@@ -64,8 +92,7 @@ struct Tween {
     to: f64,
     start_us: Option<i64>,
     duration_us: i64,
-    easing: Easing,
-    strength: f64,
+    curve: Curve,
 }
 
 impl Tween {
@@ -75,12 +102,11 @@ impl Tween {
             to: value,
             start_us: Some(0),
             duration_us: 0,
-            easing: Easing::Linear,
-            strength: 1.0,
+            curve: Curve::LINEAR,
         }
     }
 
-    fn animate(from: f64, to: f64, duration_ms: u32, easing: Easing, strength: f64) -> Self {
+    fn animate(from: f64, to: f64, duration_ms: u32, curve: Curve) -> Self {
         if duration_ms == 0 || (from - to).abs() < f64::EPSILON {
             return Self::fixed(to);
         }
@@ -89,8 +115,7 @@ impl Tween {
             to,
             start_us: None,
             duration_us: duration_ms as i64 * 1000,
-            easing,
-            strength,
+            curve,
         }
     }
 
@@ -117,7 +142,7 @@ impl Tween {
         if p >= 1.0 {
             self.to
         } else {
-            self.from + (self.to - self.from) * self.easing.apply_with_strength(p, self.strength)
+            self.from + (self.to - self.from) * self.curve.apply(p)
         }
     }
 }
@@ -329,18 +354,18 @@ impl MenuStack {
             let now = s.now;
             let target = if revealed { 1.0 } else { 0.0 };
             s.reveal = if mapped {
-                let (duration, easing) = if revealed {
-                    (s.config.open_duration_ms, s.config.open_easing)
+                let (duration, curve) = if revealed {
+                    (
+                        s.config.open_duration_ms,
+                        Curve::new(s.config.open_ease, s.config.open_ease_type, &s.config),
+                    )
                 } else {
-                    (s.config.close_duration_ms, s.config.close_easing)
+                    (
+                        s.config.close_duration_ms,
+                        Curve::new(s.config.close_ease, s.config.close_ease_type, &s.config),
+                    )
                 };
-                Tween::animate(
-                    s.reveal.value(now),
-                    target,
-                    duration,
-                    easing,
-                    s.config.overshoot_factor(),
-                )
+                Tween::animate(s.reveal.value(now), target, duration, curve)
             } else {
                 Tween::fixed(target)
             };
@@ -409,8 +434,11 @@ impl MenuStack {
                     0.0,
                     1.0,
                     s.config.crossfade_duration_ms,
-                    Easing::EaseInOutCubic,
-                    1.0,
+                    Curve {
+                        ease: Ease::InOut,
+                        ease_type: EaseType::Cubic,
+                        strength: 1.0,
+                    },
                 );
             } else {
                 s.previous = None;
@@ -543,26 +571,9 @@ impl MenuStack {
             let on_screen = mapped && s.reveal.value(now) > 0.001;
             let animate = on_screen && (s.config.animate_content_resize || s.switch_pending);
             let duration = s.config.resize_duration_ms;
-            let easing = s.config.resize_easing;
-            let strength = s.config.overshoot_factor();
-            let w = retarget(
-                &mut s.width,
-                nat_w as f64,
-                animate,
-                now,
-                duration,
-                easing,
-                strength,
-            );
-            let h = retarget(
-                &mut s.height,
-                nat_h as f64,
-                animate,
-                now,
-                duration,
-                easing,
-                strength,
-            );
+            let curve = Curve::new(s.config.resize_ease, s.config.resize_ease_type, &s.config);
+            let w = retarget(&mut s.width, nat_w as f64, animate, now, duration, curve);
+            let h = retarget(&mut s.height, nat_h as f64, animate, now, duration, curve);
             w || h
         };
 
@@ -735,14 +746,13 @@ fn retarget(
     animate: bool,
     now: i64,
     duration_ms: u32,
-    easing: Easing,
-    strength: f64,
+    curve: Curve,
 ) -> bool {
     if (tween.to - target).abs() < 0.5 {
         return false;
     }
     *tween = if animate {
-        Tween::animate(tween.value(now), target, duration_ms, easing, strength)
+        Tween::animate(tween.value(now), target, duration_ms, curve)
     } else {
         Tween::fixed(target)
     };

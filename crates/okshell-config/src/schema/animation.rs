@@ -6,16 +6,19 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct MenuAnimation {
     pub style: MenuAnimationStyle,
-    pub open_easing: Easing,
+    pub open_ease: Ease,
+    pub open_ease_type: EaseType,
     pub open_duration_ms: u32,
-    pub close_easing: Easing,
+    pub close_ease: Ease,
+    pub close_ease_type: EaseType,
     pub close_duration_ms: u32,
     /// Used when the menu changes size (switching menus in the same position).
-    pub resize_easing: Easing,
+    pub resize_ease: Ease,
+    pub resize_ease_type: EaseType,
     pub resize_duration_ms: u32,
     pub crossfade_duration_ms: u32,
-    /// How strong Back, Elastic, Bounce and Spring are, in percent. 0 behaves like a plain
-    /// ease-out, 100 is the full curve, above 100 exaggerates it. No effect on other easings.
+    /// How strong Back, Elastic, Bounce and Spring are, in percent. 0 removes the overshoot,
+    /// 100 is the full curve, above 100 exaggerates it. No effect on other ease types.
     pub overshoot_strength: u32,
     /// Also animate size changes caused by a menu's own content changing
     /// (lists expanding, launcher results filtering, ...), not just menu switches.
@@ -26,11 +29,14 @@ impl Default for MenuAnimation {
     fn default() -> Self {
         Self {
             style: MenuAnimationStyle::Slide,
-            open_easing: Easing::EaseOutCubic,
+            open_ease: Ease::Out,
+            open_ease_type: EaseType::Cubic,
             open_duration_ms: 250,
-            close_easing: Easing::EaseOutCubic,
+            close_ease: Ease::Out,
+            close_ease_type: EaseType::Cubic,
             close_duration_ms: 200,
-            resize_easing: Easing::EaseOutCubic,
+            resize_ease: Ease::Out,
+            resize_ease_type: EaseType::Cubic,
             resize_duration_ms: 250,
             crossfade_duration_ms: 200,
             overshoot_strength: 50,
@@ -124,26 +130,21 @@ impl MenuAnimationStyle {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, Store, JsonSchema)]
-pub enum Easing {
-    Linear,
-    EaseOutQuad,
+/// Which end of the animation the curve's acceleration happens at.
+// No `Store` derive: it generates a snake_case accessor per variant and `In` -> `in` is a keyword.
+// Not needed anyway; this is only read as a whole value, and `Patch` just needs `PatchField`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, JsonSchema)]
+pub enum Ease {
+    /// Starts slow, ends fast.
+    In,
+    /// Starts fast, ends slow.
     #[default]
-    EaseOutCubic,
-    EaseInOutCubic,
-    EaseOutQuint,
-    EaseOutExpo,
-    /// Overshoots ~10% then settles.
-    EaseOutBack,
-    /// Wobbly overshoot.
-    EaseOutElastic,
-    /// Bounces against the final size like a dropped ball (never overshoots).
-    EaseOutBounce,
-    /// Damped spring, a softer overshoot + settle.
-    Spring,
+    Out,
+    /// Slow at both ends.
+    InOut,
 }
 
-impl PatchField for Easing {
+impl PatchField for Ease {
     fn patch_field(
         &mut self,
         new: Self,
@@ -158,87 +159,122 @@ impl PatchField for Easing {
     }
 }
 
-impl Easing {
-    /// Maps linear progress `t` in [0, 1] to eased progress. May leave [0, 1] for overshooting curves.
-    pub fn apply(self, t: f64) -> f64 {
-        let t = t.clamp(0.0, 1.0);
+impl Ease {
+    pub fn to_index(&self) -> u32 {
+        Self::all().iter().position(|e| e == self).unwrap_or(0) as u32
+    }
+
+    pub fn from_index(idx: u32) -> Self {
+        Self::all().get(idx as usize).copied().unwrap_or_default()
+    }
+
+    pub fn display_name(&self) -> &'static str {
         match self {
-            Easing::Linear => t,
-            Easing::EaseOutQuad => 1.0 - (1.0 - t).powi(2),
-            Easing::EaseOutCubic => 1.0 - (1.0 - t).powi(3),
-            Easing::EaseInOutCubic => {
+            Ease::In => "Ease In",
+            Ease::Out => "Ease Out",
+            Ease::InOut => "Ease In & Out",
+        }
+    }
+
+    pub fn display_names() -> Vec<&'static str> {
+        Self::all().iter().map(|e| e.display_name()).collect()
+    }
+
+    pub fn all() -> &'static [Ease] {
+        &[Ease::In, Ease::Out, Ease::InOut]
+    }
+}
+
+/// The shape of the curve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, Store, JsonSchema)]
+pub enum EaseType {
+    /// Constant speed; ignores `Ease`.
+    Linear,
+    Quad,
+    #[default]
+    Cubic,
+    Quint,
+    Expo,
+    /// Overshoots then settles.
+    Back,
+    /// Wobbly overshoot.
+    Elastic,
+    /// Bounces against the end value like a dropped ball.
+    Bounce,
+    /// Damped spring, a softer overshoot + settle.
+    Spring,
+}
+
+impl PatchField for EaseType {
+    fn patch_field(
+        &mut self,
+        new: Self,
+        path: &StorePath,
+        notify: &mut dyn FnMut(&StorePath),
+        _keys: Option<&KeyMap>,
+    ) {
+        if *self != new {
+            *self = new;
+            notify(path);
+        }
+    }
+}
+
+impl EaseType {
+    /// Maps linear progress `t` in [0, 1] to eased progress.
+    ///
+    /// `strength` scales the overshoot of Back, Elastic, Bounce and Spring
+    /// (0.0 = none, 1.0 = full curve, >1.0 = exaggerated) and is ignored by the others.
+    /// Overshooting types can leave [0, 1].
+    pub fn apply(self, ease: Ease, t: f64, strength: f64) -> f64 {
+        let t = t.clamp(0.0, 1.0);
+        match ease {
+            Ease::Out => self.out(t, strength),
+            Ease::In => 1.0 - self.out(1.0 - t, strength),
+            Ease::InOut => {
                 if t < 0.5 {
-                    4.0 * t.powi(3)
+                    (1.0 - self.out(1.0 - 2.0 * t, strength)) / 2.0
                 } else {
-                    1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
+                    (1.0 + self.out(2.0 * t - 1.0, strength)) / 2.0
                 }
             }
-            Easing::EaseOutQuint => 1.0 - (1.0 - t).powi(5),
-            Easing::EaseOutExpo => {
+        }
+    }
+
+    /// True for types that overshoot or bounce, i.e. the ones `strength` scales.
+    pub fn is_bouncy(self) -> bool {
+        matches!(
+            self,
+            EaseType::Back | EaseType::Elastic | EaseType::Bounce | EaseType::Spring
+        )
+    }
+
+    /// The ease-out form of each curve. The other directions are mirrors of it.
+    fn out(self, t: f64, strength: f64) -> f64 {
+        let strength = strength.max(0.0);
+        match self {
+            EaseType::Linear => t,
+            EaseType::Quad => 1.0 - (1.0 - t).powi(2),
+            EaseType::Cubic => 1.0 - (1.0 - t).powi(3),
+            EaseType::Quint => 1.0 - (1.0 - t).powi(5),
+            EaseType::Expo => {
                 if t >= 1.0 {
                     1.0
                 } else {
                     1.0 - 2f64.powf(-10.0 * t)
                 }
             }
-            Easing::EaseOutBack => {
-                const C1: f64 = 1.70158;
-                const C3: f64 = C1 + 1.0;
-                1.0 + C3 * (t - 1.0).powi(3) + C1 * (t - 1.0).powi(2)
-            }
-            Easing::EaseOutElastic => {
-                const C4: f64 = std::f64::consts::TAU / 3.0;
-                if t <= 0.0 {
-                    0.0
-                } else if t >= 1.0 {
-                    1.0
-                } else {
-                    2f64.powf(-10.0 * t) * ((t * 10.0 - 0.75) * C4).sin() + 1.0
-                }
-            }
-            Easing::EaseOutBounce => bounce_out(t),
-            Easing::Spring => {
-                if t >= 1.0 {
-                    1.0
-                } else {
-                    1.0 - (-6.0 * t).exp() * (t * std::f64::consts::TAU * 1.5).cos()
-                }
-            }
-        }
-    }
-
-    /// True for curves that overshoot or bounce, i.e. the ones `overshoot_strength` scales.
-    pub fn is_bouncy(self) -> bool {
-        matches!(
-            self,
-            Easing::EaseOutBack | Easing::EaseOutElastic | Easing::EaseOutBounce | Easing::Spring
-        )
-    }
-
-    /// Like `apply`, but scales the overshoot/bounce of bouncy curves roughly linearly.
-    /// `strength` 0.0 = no overshoot, 1.0 = full curve, >1.0 = exaggerated.
-    pub fn apply_with_strength(self, t: f64, strength: f64) -> f64 {
-        let strength = strength.max(0.0);
-        let t = t.clamp(0.0, 1.0);
-        let first_arrival = match self {
-            Easing::EaseOutBack => {
-                // Overshoot is driven by c1; c1 = 0 is exactly ease-out cubic.
+            EaseType::Back => {
+                // Overshoot is driven by c1; c1 = 0 is exactly cubic.
                 let c1 = 1.70158 * strength;
                 let c3 = c1 + 1.0;
-                return 1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2);
+                1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
             }
-            // Times at which each curve first reaches 1.0. Before that it's the initial rise,
-            // after it everything is overshoot/bounce around 1.0, which gets scaled.
-            Easing::EaseOutElastic => 0.075,
-            Easing::Spring => 1.0 / 6.0,
-            Easing::EaseOutBounce => 1.0 / 2.75,
-            _ => return self.apply(t),
-        };
-        let v = self.apply(t);
-        if t <= first_arrival {
-            v
-        } else {
-            1.0 + (v - 1.0) * strength
+            // Before each curve first reaches 1.0 it's the initial rise; after that everything is
+            // overshoot/bounce around 1.0, which gets scaled by strength.
+            EaseType::Elastic => scale_after(t, 0.075, elastic_out(t), strength),
+            EaseType::Spring => scale_after(t, 1.0 / 6.0, spring_out(t), strength),
+            EaseType::Bounce => scale_after(t, 1.0 / 2.75, bounce_out(t), strength),
         }
     }
 
@@ -252,16 +288,15 @@ impl Easing {
 
     pub fn display_name(&self) -> &'static str {
         match self {
-            Easing::Linear => "Linear",
-            Easing::EaseOutQuad => "Ease Out (Quad)",
-            Easing::EaseOutCubic => "Ease Out (Cubic)",
-            Easing::EaseInOutCubic => "Ease In Out (Cubic)",
-            Easing::EaseOutQuint => "Ease Out (Quint)",
-            Easing::EaseOutExpo => "Ease Out (Expo)",
-            Easing::EaseOutBack => "Back (Overshoot)",
-            Easing::EaseOutElastic => "Elastic",
-            Easing::EaseOutBounce => "Bounce",
-            Easing::Spring => "Spring",
+            EaseType::Linear => "Linear",
+            EaseType::Quad => "Quad",
+            EaseType::Cubic => "Cubic",
+            EaseType::Quint => "Quint",
+            EaseType::Expo => "Expo",
+            EaseType::Back => "Back",
+            EaseType::Elastic => "Elastic",
+            EaseType::Bounce => "Bounce",
+            EaseType::Spring => "Spring",
         }
     }
 
@@ -269,19 +304,45 @@ impl Easing {
         Self::all().iter().map(|e| e.display_name()).collect()
     }
 
-    pub fn all() -> &'static [Easing] {
+    pub fn all() -> &'static [EaseType] {
         &[
-            Easing::Linear,
-            Easing::EaseOutQuad,
-            Easing::EaseOutCubic,
-            Easing::EaseInOutCubic,
-            Easing::EaseOutQuint,
-            Easing::EaseOutExpo,
-            Easing::EaseOutBack,
-            Easing::EaseOutElastic,
-            Easing::EaseOutBounce,
-            Easing::Spring,
+            EaseType::Linear,
+            EaseType::Quad,
+            EaseType::Cubic,
+            EaseType::Quint,
+            EaseType::Expo,
+            EaseType::Back,
+            EaseType::Elastic,
+            EaseType::Bounce,
+            EaseType::Spring,
         ]
+    }
+}
+
+fn scale_after(t: f64, first_arrival: f64, v: f64, strength: f64) -> f64 {
+    if t <= first_arrival {
+        v
+    } else {
+        1.0 + (v - 1.0) * strength
+    }
+}
+
+fn elastic_out(t: f64) -> f64 {
+    const C4: f64 = std::f64::consts::TAU / 3.0;
+    if t <= 0.0 {
+        0.0
+    } else if t >= 1.0 {
+        1.0
+    } else {
+        2f64.powf(-10.0 * t) * ((t * 10.0 - 0.75) * C4).sin() + 1.0
+    }
+}
+
+fn spring_out(t: f64) -> f64 {
+    if t >= 1.0 {
+        1.0
+    } else {
+        1.0 - (-6.0 * t).exp() * (t * std::f64::consts::TAU * 1.5).cos()
     }
 }
 
