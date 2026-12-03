@@ -209,9 +209,6 @@ impl Component for ThemePickerMenuWidgetModel {
                 gtk::Box {
                     add_css_class: "theme-options",
                     set_orientation: gtk::Orientation::Horizontal,
-                    set_margin_start: 26,
-                    set_margin_end: 26,
-                    set_margin_top: 20,
                     set_spacing: 20,
 
                     gtk::Box {
