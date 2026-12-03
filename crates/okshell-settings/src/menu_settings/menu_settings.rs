@@ -78,6 +78,7 @@ pub(crate) enum MenuSettingsInput {
     AnimationResizeEasingChanged(Easing),
     AnimationResizeDurationChanged(u32),
     AnimationCrossfadeDurationChanged(u32),
+    AnimationOvershootStrengthChanged(u32),
     AnimationContentResizeChanged(bool),
 
     QuickSettingsWidgetListEffect(Vec<MenuWidget>),
@@ -309,6 +310,44 @@ impl Component for MenuSettingsModel {
                                 Easing::from_index(dd.selected())
                             ));
                         } @anim_open_easing_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 8,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Bounce Strength",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How strong the Back, Elastic, Bounce and Spring easings are, in percent. 0 removes the bounce, 100 is the full effect.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 200.0),
+                        set_increments: (5.0, 25.0),
+                        #[watch]
+                        #[block_signal(anim_overshoot_handler)]
+                        set_value: model.animation.overshoot_strength as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationOvershootStrengthChanged(s.value() as u32));
+                        } @anim_overshoot_handler,
                     },
                 },
 
@@ -1852,6 +1891,12 @@ impl Component for MenuSettingsModel {
                 self.animation.crossfade_duration_ms = ms;
                 config_manager().update_config(|config| {
                     config.menus.animation.crossfade_duration_ms = ms;
+                });
+            }
+            MenuSettingsInput::AnimationOvershootStrengthChanged(percent) => {
+                self.animation.overshoot_strength = percent;
+                config_manager().update_config(|config| {
+                    config.menus.animation.overshoot_strength = percent;
                 });
             }
             MenuSettingsInput::AnimationContentResizeChanged(enabled) => {

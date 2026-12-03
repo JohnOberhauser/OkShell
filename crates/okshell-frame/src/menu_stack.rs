@@ -65,6 +65,7 @@ struct Tween {
     start_us: Option<i64>,
     duration_us: i64,
     easing: Easing,
+    strength: f64,
 }
 
 impl Tween {
@@ -75,10 +76,11 @@ impl Tween {
             start_us: Some(0),
             duration_us: 0,
             easing: Easing::Linear,
+            strength: 1.0,
         }
     }
 
-    fn animate(from: f64, to: f64, duration_ms: u32, easing: Easing) -> Self {
+    fn animate(from: f64, to: f64, duration_ms: u32, easing: Easing, strength: f64) -> Self {
         if duration_ms == 0 || (from - to).abs() < f64::EPSILON {
             return Self::fixed(to);
         }
@@ -88,6 +90,7 @@ impl Tween {
             start_us: None,
             duration_us: duration_ms as i64 * 1000,
             easing,
+            strength,
         }
     }
 
@@ -114,7 +117,7 @@ impl Tween {
         if p >= 1.0 {
             self.to
         } else {
-            self.from + (self.to - self.from) * self.easing.apply(p)
+            self.from + (self.to - self.from) * self.easing.apply_with_strength(p, self.strength)
         }
     }
 }
@@ -129,6 +132,8 @@ pub struct State {
     current: Option<gtk::Widget>,
     previous: Option<gtk::Widget>,
     origin: RevealOrigin,
+    /// Where content sits on an axis the menu doesn't reveal along (e.g. vertical for left/right menus).
+    cross_align: gtk::Align,
     config: MenuAnimation,
     revealed: bool,
     reveal: Tween,
@@ -149,6 +154,7 @@ impl Default for State {
             current: None,
             previous: None,
             origin: RevealOrigin::default(),
+            cross_align: gtk::Align::Center,
             config: MenuAnimation::default(),
             revealed: false,
             reveal: Tween::fixed(0.0),
@@ -284,6 +290,20 @@ impl MenuStack {
         }
     }
 
+    /// Where content sits along the axis the menu doesn't reveal on. Should match the side the
+    /// menu grows toward so a resize overshoot doesn't shift the content. Cheap to `#[watch]`.
+    pub fn set_cross_align(&self, align: gtk::Align) {
+        let changed = {
+            let mut s = self.imp().state.borrow_mut();
+            let changed = s.cross_align != align;
+            s.cross_align = align;
+            changed
+        };
+        if changed {
+            self.queue_allocate();
+        }
+    }
+
     /// Cheap to call every update (`#[watch]`), only stores the config when it changed.
     /// Applies to the next animation that starts.
     pub fn set_animation(&self, animation: MenuAnimation) {
@@ -314,7 +334,13 @@ impl MenuStack {
                 } else {
                     (s.config.close_duration_ms, s.config.close_easing)
                 };
-                Tween::animate(s.reveal.value(now), target, duration, easing)
+                Tween::animate(
+                    s.reveal.value(now),
+                    target,
+                    duration,
+                    easing,
+                    s.config.overshoot_factor(),
+                )
             } else {
                 Tween::fixed(target)
             };
@@ -384,6 +410,7 @@ impl MenuStack {
                     1.0,
                     s.config.crossfade_duration_ms,
                     Easing::EaseInOutCubic,
+                    1.0,
                 );
             } else {
                 s.previous = None;
@@ -517,8 +544,25 @@ impl MenuStack {
             let animate = on_screen && (s.config.animate_content_resize || s.switch_pending);
             let duration = s.config.resize_duration_ms;
             let easing = s.config.resize_easing;
-            let w = retarget(&mut s.width, nat_w as f64, animate, now, duration, easing);
-            let h = retarget(&mut s.height, nat_h as f64, animate, now, duration, easing);
+            let strength = s.config.overshoot_factor();
+            let w = retarget(
+                &mut s.width,
+                nat_w as f64,
+                animate,
+                now,
+                duration,
+                easing,
+                strength,
+            );
+            let h = retarget(
+                &mut s.height,
+                nat_h as f64,
+                animate,
+                now,
+                duration,
+                easing,
+                strength,
+            );
             w || h
         };
 
@@ -551,7 +595,7 @@ impl MenuStack {
     }
 
     fn allocate_children(&self, width: i32, height: i32) {
-        let (children, reveal, full_w, full_h, origin, style) = {
+        let (children, reveal, expected_w, expected_h, origin, style, cross_align) = {
             let s = self.imp().state.borrow();
             let now = s.now;
             let mut children = Vec::with_capacity(2);
@@ -563,13 +607,32 @@ impl MenuStack {
             {
                 children.push(previous.clone());
             }
+            let reveal = s.reveal.value(now);
+            let factor = |anchor: Anchor| {
+                if anchor == Anchor::None {
+                    1.0
+                } else {
+                    reveal.max(0.0)
+                }
+            };
+            // What measure() asked for this frame (including any overshoot).
+            let expected_w = (s.width.value(now).max(0.0) * factor(s.origin.horizontal())).round();
+            let expected_h = (s.height.value(now).max(0.0) * factor(s.origin.vertical())).round();
+            // Content only tracks the moving edge while opening/closing. Once open, a resize
+            // should uncover/cover content pinned to the bar instead of sliding it around.
+            let style = if s.reveal.is_done(now) && s.config.style.slides() {
+                MenuAnimationStyle::Wipe
+            } else {
+                s.config.style
+            };
             (
                 children,
-                s.reveal.value(now),
-                s.width.value(now),
-                s.height.value(now),
+                reveal,
+                expected_w as i32,
+                expected_h as i32,
                 s.origin,
-                s.config.style,
+                style,
+                s.cross_align,
             )
         };
 
@@ -578,20 +641,27 @@ impl MenuStack {
                 continue;
             }
 
-            // The child keeps its full (size-animated) size while the container is clipped
-            // smaller during reveal. During overshoot the container is bigger, so the child is
-            // stretched to fill it (a little squash & stretch).
-            let (min_w, _, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
-            let child_w = (full_w.round() as i32).max(width).max(min_w);
-            let (min_h, _, _, _) = child.measure(gtk::Orientation::Vertical, child_w);
-            let child_h = (full_h.round() as i32).max(height).max(min_h);
+            // Content always gets its own resting size so overshooting easings only move the
+            // container edge, never the content. The one exception is when the parent hands us
+            // more space than we asked for (hexpand/vexpand), which the content should fill.
+            let (min_w, nat_w, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
+            let mut child_w = nat_w.max(min_w);
+            if width > expected_w + 1 {
+                child_w = child_w.max(width);
+            }
+            let (min_h, nat_h, _, _) = child.measure(gtk::Orientation::Vertical, child_w);
+            let mut child_h = nat_h.max(min_h);
+            if height > expected_h + 1 {
+                child_h = child_h.max(height);
+            }
 
-            let x = position_on_axis(origin.horizontal(), style, width, child_w);
-            let y = position_on_axis(origin.vertical(), style, height, child_h);
+            let x = position_on_axis(origin.horizontal(), style, cross_align, width, child_w);
+            let y = position_on_axis(origin.vertical(), style, cross_align, height, child_h);
 
             let mut transform = gsk::Transform::new();
             if style == MenuAnimationStyle::Zoom {
-                let scale = reveal.max(0.001) as f32;
+                // Capped at 1 so overshoot doesn't make the content itself pulse.
+                let scale = reveal.clamp(0.001, 1.0) as f32;
                 let pivot = graphene::Point::new(
                     pivot_on_axis(origin.horizontal(), width),
                     pivot_on_axis(origin.vertical(), height),
@@ -666,33 +736,46 @@ fn retarget(
     now: i64,
     duration_ms: u32,
     easing: Easing,
+    strength: f64,
 ) -> bool {
     if (tween.to - target).abs() < 0.5 {
         return false;
     }
     *tween = if animate {
-        Tween::animate(tween.value(now), target, duration_ms, easing)
+        Tween::animate(tween.value(now), target, duration_ms, easing, strength)
     } else {
         Tween::fixed(target)
     };
     true
 }
 
-fn position_on_axis(anchor: Anchor, style: MenuAnimationStyle, container: i32, child: i32) -> i32 {
+fn position_on_axis(
+    anchor: Anchor,
+    style: MenuAnimationStyle,
+    cross_align: gtk::Align,
+    container: i32,
+    child: i32,
+) -> i32 {
     match anchor {
-        Anchor::None => (container - child) / 2,
-        // Sliding: the child's far edge follows the growing edge of the container.
+        Anchor::None => match cross_align {
+            gtk::Align::Start => 0,
+            gtk::Align::End => container - child,
+            _ => (container - child) / 2,
+        },
+        // Sliding: the child's far edge follows the growing edge of the container, but stops at
+        // its resting position (pinned to the bar edge) once the container is at least as big,
+        // so overshoot moves only the container edge.
         // Otherwise: the child stays pinned to the bar edge and gets uncovered.
         Anchor::Start => {
             if style.slides() {
-                container - child
+                (container - child).min(0)
             } else {
                 0
             }
         }
         Anchor::End => {
             if style.slides() {
-                0
+                (container - child).max(0)
             } else {
                 container - child
             }

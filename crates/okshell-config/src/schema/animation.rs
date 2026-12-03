@@ -14,6 +14,9 @@ pub struct MenuAnimation {
     pub resize_easing: Easing,
     pub resize_duration_ms: u32,
     pub crossfade_duration_ms: u32,
+    /// How strong Back, Elastic, Bounce and Spring are, in percent. 0 behaves like a plain
+    /// ease-out, 100 is the full curve, above 100 exaggerates it. No effect on other easings.
+    pub overshoot_strength: u32,
     /// Also animate size changes caused by a menu's own content changing
     /// (lists expanding, launcher results filtering, ...), not just menu switches.
     pub animate_content_resize: bool,
@@ -30,8 +33,16 @@ impl Default for MenuAnimation {
             resize_easing: Easing::EaseOutCubic,
             resize_duration_ms: 250,
             crossfade_duration_ms: 200,
+            overshoot_strength: 50,
             animate_content_resize: false,
         }
+    }
+}
+
+impl MenuAnimation {
+    /// `overshoot_strength` as a multiplier (50% -> 0.5).
+    pub fn overshoot_factor(&self) -> f64 {
+        self.overshoot_strength as f64 / 100.0
     }
 }
 
@@ -193,6 +204,41 @@ impl Easing {
                     1.0 - (-6.0 * t).exp() * (t * std::f64::consts::TAU * 1.5).cos()
                 }
             }
+        }
+    }
+
+    /// True for curves that overshoot or bounce, i.e. the ones `overshoot_strength` scales.
+    pub fn is_bouncy(self) -> bool {
+        matches!(
+            self,
+            Easing::EaseOutBack | Easing::EaseOutElastic | Easing::EaseOutBounce | Easing::Spring
+        )
+    }
+
+    /// Like `apply`, but scales the overshoot/bounce of bouncy curves roughly linearly.
+    /// `strength` 0.0 = no overshoot, 1.0 = full curve, >1.0 = exaggerated.
+    pub fn apply_with_strength(self, t: f64, strength: f64) -> f64 {
+        let strength = strength.max(0.0);
+        let t = t.clamp(0.0, 1.0);
+        let first_arrival = match self {
+            Easing::EaseOutBack => {
+                // Overshoot is driven by c1; c1 = 0 is exactly ease-out cubic.
+                let c1 = 1.70158 * strength;
+                let c3 = c1 + 1.0;
+                return 1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2);
+            }
+            // Times at which each curve first reaches 1.0. Before that it's the initial rise,
+            // after it everything is overshoot/bounce around 1.0, which gets scaled.
+            Easing::EaseOutElastic => 0.075,
+            Easing::Spring => 1.0 / 6.0,
+            Easing::EaseOutBounce => 1.0 / 2.75,
+            _ => return self.apply(t),
+        };
+        let v = self.apply(t);
+        if t <= first_arrival {
+            v
+        } else {
+            1.0 + (v - 1.0) * strength
         }
     }
 

@@ -166,6 +166,13 @@ impl Component for Frame {
                                         #[watch]
                                         set_animation: model.menu_animation,
                                         #[watch]
+                                        set_cross_align: match model.left_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Fill,
+                                            VerticalMenuExpansion::ExpandBothWays => gtk::Align::Center,
+                                            VerticalMenuExpansion::ExpandDown => gtk::Align::Start,
+                                            VerticalMenuExpansion::ExpandUp => gtk::Align::End,
+                                        },
+                                        #[watch]
                                         set_revealed: model.left_revealed,
                                     },
 
@@ -388,6 +395,13 @@ impl Component for Frame {
                                     MenuStack::new(RevealOrigin::Right) -> MenuStack {
                                         #[watch]
                                         set_animation: model.menu_animation,
+                                        #[watch]
+                                        set_cross_align: match model.right_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Fill,
+                                            VerticalMenuExpansion::ExpandBothWays => gtk::Align::Center,
+                                            VerticalMenuExpansion::ExpandDown => gtk::Align::Start,
+                                            VerticalMenuExpansion::ExpandUp => gtk::Align::End,
+                                        },
                                         #[watch]
                                         set_revealed: model.right_revealed,
                                     },
