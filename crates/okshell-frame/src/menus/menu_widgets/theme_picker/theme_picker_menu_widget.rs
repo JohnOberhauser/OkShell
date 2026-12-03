@@ -9,7 +9,7 @@ use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::FactoryVecDeque;
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 /// Max height of the theme card grid before it starts scrolling.
 /// Tune to roughly 2–3 rows of cards.
@@ -23,10 +23,6 @@ pub enum ThemeFilter {
 }
 
 impl ThemeFilter {
-    pub fn all() -> &'static [ThemeFilter] {
-        &[ThemeFilter::All, ThemeFilter::Light, ThemeFilter::Dark]
-    }
-
     pub fn label(&self) -> &'static str {
         match self {
             ThemeFilter::All => "All",

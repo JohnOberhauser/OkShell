@@ -1,0 +1,46 @@
+.theme-picker-menu-widget .linked > button.toggle {
+    background: var(--surface);
+    color: var(--on-surface-variant);
+    border: 1px solid var(--outline);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 4px 14px;
+    transition:
+        background 150ms ease,
+        color 150ms ease;
+
+    &:not(:first-child) {
+        border-left-width: 0;
+    }
+
+    &:first-child {
+        border-radius: 999px 0 0 999px;
+    }
+
+    &:last-child {
+        border-radius: 0 999px 999px 0;
+    }
+
+    &:hover {
+        background: var(--surface-container);
+        color: var(--on-surface);
+    }
+
+    &:checked {
+        background: var(--primary-container);
+        color: var(--on-primary-container);
+    }
+
+    &:checked:hover {
+        background: color-mix(
+            in srgb,
+            var(--primary-container) 85%,
+            var(--on-primary-container)
+        );
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: -2px;
+    }
+}
