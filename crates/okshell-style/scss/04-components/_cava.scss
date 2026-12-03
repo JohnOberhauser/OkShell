@@ -59,3 +59,12 @@
     min-width: 36px;
     min-height: 48px;
 }
+
+.cava-waveform {
+    color: var(--primary);
+}
+
+/* Never shown; only carries the waveform's stroke width for the draw func. */
+.cava-waveform-stroke {
+    border-top: var(--border-width) solid transparent;
+}

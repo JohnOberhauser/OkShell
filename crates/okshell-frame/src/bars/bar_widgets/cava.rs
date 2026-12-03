@@ -1,6 +1,10 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use futures::StreamExt;
-use okshell_config::schema::bar_widgets::CavaConfig;
+use okshell_config::schema::bar_widgets::{CavaConfig, CavaStyle};
 use relm4::gtk::prelude::*;
+use relm4::gtk::{cairo, gdk};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use tracing::error;
 use wayle_cava::{CavaService, InputMethod};
@@ -8,6 +12,10 @@ use wayle_cava::{CavaService, InputMethod};
 const BAR_SPACING: i32 = 1;
 /// Cava values are normalized to 0.0..=1.0.
 const MAX_VALUE: f64 = 1.0;
+/// Frames whose loudest value is below this are treated as silence and not drawn.
+const SILENCE_THRESHOLD: f64 = 0.001;
+/// Used when the stroke node reports no border width.
+const DEFAULT_STROKE_WIDTH: f64 = 1.0;
 
 /// Settings not exposed in `CavaConfig`.
 const FRAMERATE: u32 = 30;
@@ -18,11 +26,15 @@ const SOURCE: &str = "auto";
 pub(crate) struct CavaModel {
     bar_width: i32,
     orientation: gtk::Orientation,
-    bars: Vec<CavaBar>,
+    style: CavaStyle,
     flip_order: bool,
     mirror: bool,
     /// With mirror on, an odd count shares a single center bar.
     odd_count: bool,
+    bars: Vec<CavaBar>,
+    /// Latest arranged frame, read by the waveform's draw func.
+    wave_values: Rc<RefCell<Vec<f64>>>,
+    fill_waveform: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -76,7 +88,24 @@ impl Component for CavaModel {
                 set_vexpand: true,
                 set_halign: gtk::Align::Center,
                 set_valign: gtk::Align::Center,
-            }
+            },
+
+            #[name = "wave"]
+            gtk::DrawingArea {
+                add_css_class: "cava-waveform",
+                set_hexpand: true,
+                set_vexpand: true,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
+            },
+
+            // Never shown. Exists so `--border-width` can be read back as a real
+            // computed border width; GTK has no API for custom properties.
+            #[name = "wave_stroke"]
+            gtk::Box {
+                add_css_class: "cava-waveform-stroke",
+                set_visible: false,
+            },
         }
     }
 
@@ -90,20 +119,55 @@ impl Component for CavaModel {
         let model = CavaModel {
             bar_width: config.bar_width as i32,
             orientation: params.orientation,
-            bars: Vec::new(),
+            style: config.style,
             flip_order: config.flip_order,
             mirror: config.mirror,
             odd_count: config.bars % 2 == 1,
+            bars: Vec::new(),
+            wave_values: Rc::default(),
+            fill_waveform: config.fill_waveform,
         };
 
         let widgets = view_output!();
 
+        // The waveform takes up the same length the bars would.
+        let count = config.bars as i32;
+        let wave_length = count * model.bar_width + (count - 1).max(0) * BAR_SPACING;
+
         // Fill the available space along the direction the bars move, and stay
         // centered along the direction they're stacked.
         match model.orientation {
-            gtk::Orientation::Vertical => widgets.bars.set_halign(gtk::Align::Fill),
-            _ => widgets.bars.set_valign(gtk::Align::Fill),
+            gtk::Orientation::Vertical => {
+                widgets.bars.set_halign(gtk::Align::Fill);
+                widgets.wave.set_halign(gtk::Align::Fill);
+                widgets.wave.set_height_request(wave_length);
+            }
+            _ => {
+                widgets.bars.set_valign(gtk::Align::Fill);
+                widgets.wave.set_valign(gtk::Align::Fill);
+                widgets.wave.set_width_request(wave_length);
+            }
         }
+
+        widgets.bars.set_visible(model.style == CavaStyle::Bars);
+        widgets.wave.set_visible(model.style == CavaStyle::Waveform);
+
+        let wave_values = model.wave_values.clone();
+        let orientation = model.orientation;
+        let fill = model.fill_waveform;
+        let stroke_node = widgets.wave_stroke.clone();
+        widgets.wave.set_draw_func(move |area, cr, width, height| {
+            draw_waveform(
+                cr,
+                &area.color(),
+                stroke_width(&stroke_node),
+                fill,
+                orientation,
+                width as f64,
+                height as f64,
+                &wave_values.borrow(),
+            );
+        });
 
         // The service lives entirely inside this task. A config change rebuilds
         // the whole widget; dropping its controller shuts this task down, which
@@ -141,9 +205,7 @@ impl Component for CavaModel {
         _root: &Self::Root,
     ) {
         match message {
-            CavaCommandOutput::Values(values) => {
-                self.set_values(&widgets.bars, &values);
-            }
+            CavaCommandOutput::Values(values) => self.set_values(widgets, &values),
         }
     }
 }
@@ -171,6 +233,119 @@ fn cava_bar_count(config: &CavaConfig) -> u16 {
         config.bars.div_ceil(2)
     } else {
         config.bars
+    }
+}
+
+/// Reads the stroke width that CSS put on the hidden stroke node.
+fn stroke_width(node: &gtk::Box) -> f64 {
+    #[allow(deprecated)]
+    let width = node.style_context().border().top();
+    if width > 0 {
+        width as f64
+    } else {
+        DEFAULT_STROKE_WIDTH
+    }
+}
+
+/// Draws a closed shape around the center line: the upper edge sits `value`
+/// above it, the lower edge `value` below it, and both ends taper to the line.
+#[allow(clippy::too_many_arguments)]
+fn draw_waveform(
+    cr: &cairo::Context,
+    color: &gdk::RGBA,
+    stroke_width: f64,
+    fill: bool,
+    orientation: gtk::Orientation,
+    width: f64,
+    height: f64,
+    values: &[f64],
+) {
+    if values.is_empty() {
+        return;
+    }
+    if values.iter().all(|v| *v < SILENCE_THRESHOLD) {
+        return;
+    }
+
+    // Work in (along, across) and map to (x, y) at the end.
+    let vertical = orientation == gtk::Orientation::Vertical;
+    let (length, thickness) = if vertical {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    let center = thickness / 2.0;
+    // Keep the stroke inside the widget at full amplitude.
+    let amplitude = (center - stroke_width / 2.0).max(0.0);
+    let n = values.len() as f64;
+
+    // Each value sits in the middle of its slot, like a bar would; the ends
+    // are pinned to the center line.
+    let mut points = Vec::with_capacity(values.len() + 2);
+    points.push((0.0, 0.0));
+    points.extend(values.iter().enumerate().map(|(i, v)| {
+        (
+            (i as f64 + 0.5) * length / n,
+            v.clamp(0.0, MAX_VALUE) * amplitude,
+        )
+    }));
+    points.push((length, 0.0));
+
+    let to_xy = |along: f64, across: f64| {
+        if vertical {
+            (across, along)
+        } else {
+            (along, across)
+        }
+    };
+    let upper: Vec<(f64, f64)> = points.iter().map(|&(a, o)| to_xy(a, center - o)).collect();
+    let lower: Vec<(f64, f64)> = points
+        .iter()
+        .rev()
+        .map(|&(a, o)| to_xy(a, center + o))
+        .collect();
+
+    cr.new_path();
+    cr.move_to(upper[0].0, upper[0].1);
+    smooth_through(cr, &upper);
+    // `lower` starts where `upper` ended, so the path continues seamlessly.
+    smooth_through(cr, &lower);
+    cr.close_path();
+
+    cr.set_source_rgba(
+        color.red() as f64,
+        color.green() as f64,
+        color.blue() as f64,
+        color.alpha() as f64,
+    );
+    cr.set_line_width(stroke_width);
+    cr.set_line_join(cairo::LineJoin::Round);
+    if fill {
+        let _ = cr.fill_preserve();
+    }
+    let _ = cr.stroke();
+}
+
+/// Continues the current path through `points` (starting from `points[0]`,
+/// which must be the current point), using quadratic curves between midpoints.
+fn smooth_through(cr: &cairo::Context, points: &[(f64, f64)]) {
+    for i in 1..points.len().saturating_sub(1) {
+        let (qx, qy) = points[i];
+        let (nx, ny) = points[i + 1];
+        let (ex, ey) = ((qx + nx) / 2.0, (qy + ny) / 2.0);
+        let (sx, sy) = cr.current_point().unwrap_or((qx, qy));
+        // Quadratic -> cubic.
+        cr.curve_to(
+            sx + 2.0 / 3.0 * (qx - sx),
+            sy + 2.0 / 3.0 * (qy - sy),
+            ex + 2.0 / 3.0 * (qx - ex),
+            ey + 2.0 / 3.0 * (qy - ey),
+            ex,
+            ey,
+        );
+    }
+    if let Some(&(x, y)) = points.last() {
+        cr.line_to(x, y);
     }
 }
 
@@ -256,18 +431,6 @@ impl CavaModel {
         }
     }
 
-    fn set_values(&mut self, container: &gtk::Box, values: &[f64]) {
-        let values = self.arrange(values);
-        if self.bars.len() != values.len() {
-            self.rebuild_bars(container, values.len());
-        }
-        for (bar, value) in self.bars.iter().zip(&values) {
-            let value = value.clamp(0.0, MAX_VALUE);
-            bar.start.set_value(value);
-            bar.end.set_value(value);
-        }
-    }
-
     /// Turns a frame from cava into the values for each on-screen bar, in order.
     /// When mirrored, the frame is one half ordered outer -> center.
     fn arrange(&self, values: &[f64]) -> Vec<f64> {
@@ -285,5 +448,27 @@ impl CavaModel {
         }
 
         out
+    }
+
+    fn set_values(&mut self, widgets: &CavaModelWidgets, values: &[f64]) {
+        let values = self.arrange(values);
+        match self.style {
+            CavaStyle::Bars => self.set_bar_values(&widgets.bars, &values),
+            CavaStyle::Waveform => {
+                *self.wave_values.borrow_mut() = values;
+                widgets.wave.queue_draw();
+            }
+        }
+    }
+
+    fn set_bar_values(&mut self, container: &gtk::Box, values: &[f64]) {
+        if self.bars.len() != values.len() {
+            self.rebuild_bars(container, values.len());
+        }
+        for (bar, value) in self.bars.iter().zip(values) {
+            let value = value.clamp(0.0, MAX_VALUE);
+            bar.start.set_value(value);
+            bar.end.set_value(value);
+        }
     }
 }

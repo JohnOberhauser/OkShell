@@ -1,4 +1,4 @@
-use okshell_config::schema::bar_widgets::CavaConfig;
+use okshell_config::schema::bar_widgets::{CavaConfig, CavaStyle};
 use okshell_config::schema::location_query::OrdF64;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -21,6 +21,8 @@ pub enum CavaConfigInput {
     HighCutoffChanged(u32),
     FlipOrderChanged(bool),
     MirrorChanged(bool),
+    StyleChanged(CavaStyle),
+    FillWaveformChanged(bool),
 }
 
 #[derive(Debug)]
@@ -41,6 +43,56 @@ impl Component for CavaConfigModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 4,
             add_css_class: "cava-config",
+
+            // Style
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 8,
+
+                gtk::Label {
+                    add_css_class: "label-small",
+                    set_label: "Style",
+                    set_halign: gtk::Align::Start,
+                    set_hexpand: true,
+                },
+
+                gtk::DropDown::from_strings(&CavaStyle::ALL.map(CavaStyle::display_name)) {
+                    set_selected: CavaStyle::ALL
+                        .iter()
+                        .position(|s| *s == model.config.style)
+                        .unwrap_or(0) as u32,
+                    connect_selected_notify[sender] => move |d| {
+                        let style = CavaStyle::ALL
+                            .get(d.selected() as usize)
+                            .copied()
+                            .unwrap_or_default();
+                        sender.input(CavaConfigInput::StyleChanged(style));
+                    },
+                },
+            },
+
+            // Fill waveform
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 8,
+                #[watch]
+                set_sensitive: model.config.style == CavaStyle::Waveform,
+
+                gtk::Label {
+                    add_css_class: "label-small",
+                    set_label: "Fill waveform",
+                    set_halign: gtk::Align::Start,
+                    set_hexpand: true,
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    set_active: model.config.fill_waveform,
+                    connect_active_notify[sender] => move |s| {
+                        sender.input(CavaConfigInput::FillWaveformChanged(s.is_active()));
+                    },
+                },
+            },
 
             // Bars
             gtk::Box {
@@ -310,6 +362,8 @@ impl Component for CavaConfigModel {
             CavaConfigInput::HighCutoffChanged(v) => config.high_cutoff = v,
             CavaConfigInput::FlipOrderChanged(v) => config.flip_order = v,
             CavaConfigInput::MirrorChanged(v) => config.mirror = v,
+            CavaConfigInput::StyleChanged(v) => config.style = v,
+            CavaConfigInput::FillWaveformChanged(v) => config.fill_waveform = v,
         }
         let _ = sender.output(CavaConfigOutput::Changed(self.config.clone()));
     }
