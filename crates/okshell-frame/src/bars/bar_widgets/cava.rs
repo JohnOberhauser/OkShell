@@ -20,6 +20,9 @@ pub(crate) struct CavaModel {
     orientation: gtk::Orientation,
     bars: Vec<CavaBar>,
     flip_order: bool,
+    mirror: bool,
+    /// With mirror on, an odd count shares a single center bar.
+    odd_count: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +92,8 @@ impl Component for CavaModel {
             orientation: params.orientation,
             bars: Vec::new(),
             flip_order: config.flip_order,
+            mirror: config.mirror,
+            odd_count: config.bars % 2 == 1,
         };
 
         let widgets = view_output!();
@@ -145,7 +150,7 @@ impl Component for CavaModel {
 
 async fn build_service(config: &CavaConfig) -> Result<CavaService, wayle_cava::Error> {
     CavaService::builder()
-        .bars(config.bars)
+        .bars(cava_bar_count(config))
         .framerate(FRAMERATE)
         .autosens(config.autosens)
         .stereo(config.stereo)
@@ -158,6 +163,15 @@ async fn build_service(config: &CavaConfig) -> Result<CavaService, wayle_cava::E
         .source(SOURCE)
         .build()
         .await
+}
+
+/// When mirrored, cava only needs to produce one half (center bar included).
+fn cava_bar_count(config: &CavaConfig) -> u16 {
+    if config.mirror {
+        config.bars.div_ceil(2)
+    } else {
+        config.bars
+    }
 }
 
 impl CavaModel {
@@ -243,15 +257,33 @@ impl CavaModel {
     }
 
     fn set_values(&mut self, container: &gtk::Box, values: &[f64]) {
+        let values = self.arrange(values);
         if self.bars.len() != values.len() {
             self.rebuild_bars(container, values.len());
         }
-        let last = values.len().saturating_sub(1);
-        for (i, bar) in self.bars.iter().enumerate() {
-            let index = if self.flip_order { last - i } else { i };
-            let value = values[index].clamp(0.0, MAX_VALUE);
+        for (bar, value) in self.bars.iter().zip(&values) {
+            let value = value.clamp(0.0, MAX_VALUE);
             bar.start.set_value(value);
             bar.end.set_value(value);
         }
+    }
+
+    /// Turns a frame from cava into the values for each on-screen bar, in order.
+    /// When mirrored, the frame is one half ordered outer -> center.
+    fn arrange(&self, values: &[f64]) -> Vec<f64> {
+        let mut out: Vec<f64> = if self.flip_order {
+            values.iter().rev().copied().collect()
+        } else {
+            values.to_vec()
+        };
+
+        if self.mirror {
+            // Odd counts share the center bar, so skip it on the way back out.
+            let skip_center = usize::from(self.odd_count);
+            let tail: Vec<f64> = out.iter().rev().skip(skip_center).copied().collect();
+            out.extend(tail);
+        }
+
+        out
     }
 }

@@ -20,6 +20,7 @@ pub enum CavaConfigInput {
     LowCutoffChanged(u32),
     HighCutoffChanged(u32),
     FlipOrderChanged(bool),
+    MirrorChanged(bool),
 }
 
 #[derive(Debug)]
@@ -144,6 +145,27 @@ impl Component for CavaConfigModel {
                     set_active: model.config.flip_order,
                     connect_active_notify[sender] => move |s| {
                         sender.input(CavaConfigInput::FlipOrderChanged(s.is_active()));
+                    },
+                },
+            },
+
+            // Mirror
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 8,
+
+                gtk::Label {
+                    add_css_class: "label-small",
+                    set_label: "Mirror",
+                    set_halign: gtk::Align::Start,
+                    set_hexpand: true,
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    set_active: model.config.mirror,
+                    connect_active_notify[sender] => move |s| {
+                        sender.input(CavaConfigInput::MirrorChanged(s.is_active()));
                     },
                 },
             },
@@ -287,6 +309,7 @@ impl Component for CavaConfigModel {
             CavaConfigInput::LowCutoffChanged(v) => config.low_cutoff = v,
             CavaConfigInput::HighCutoffChanged(v) => config.high_cutoff = v,
             CavaConfigInput::FlipOrderChanged(v) => config.flip_order = v,
+            CavaConfigInput::MirrorChanged(v) => config.mirror = v,
         }
         let _ = sender.output(CavaConfigOutput::Changed(self.config.clone()));
     }
