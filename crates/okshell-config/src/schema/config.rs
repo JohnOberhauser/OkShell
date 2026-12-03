@@ -328,7 +328,11 @@ impl Default for Menus {
             },
             wallpaper_menu: Menu {
                 position: Position::Bottom,
-                widgets: vec![MenuWidget::ThemePicker, MenuWidget::Wallpaper],
+                widgets: vec![
+                    MenuWidget::ThemePicker,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::Wallpaper,
+                ],
                 minimum_width: 1200,
             },
             screenshare_menu: ScreenshareMenu {

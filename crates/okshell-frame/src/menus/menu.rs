@@ -246,10 +246,6 @@ impl Component for MenuModel {
 
         let widgets = view_output!();
 
-        if let MenuType::Wallpaper = params.menu_type {
-            widgets.widget_container.set_margin_all(8);
-        }
-
         ComponentParts { model, widgets }
     }
 

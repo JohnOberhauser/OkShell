@@ -1,15 +1,19 @@
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields};
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::config::{ConfigStoreFields, MatugenStoreFields, ThemeStoreFields};
+use okshell_config::schema::themes::{
+    MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes,
+};
 use okshell_matugen::static_theme_mapping::static_theme;
-use okshell_utils::scroll_extensions::wire_vertical_to_horizontal;
-use reactive_graph::prelude::Get;
-use reactive_graph::traits::GetUntracked;
+use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::FactoryVecDeque;
-use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+
+/// Max height of the theme card grid before it starts scrolling.
+/// Tune to roughly 2–3 rows of cards.
+const THEME_GRID_MAX_HEIGHT: i32 = 320;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeFilter {
@@ -30,14 +34,43 @@ impl ThemeFilter {
             ThemeFilter::Dark => "Dark",
         }
     }
+
+    fn matches(self, theme: &Themes) -> bool {
+        let is_dark = static_theme(theme, None).map(|t| t.is_dark_mode);
+        match (self, is_dark) {
+            (ThemeFilter::All, _) => true,
+            (ThemeFilter::Light, Some(false)) => true,
+            (ThemeFilter::Dark, Some(true)) => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug)]
 pub(crate) struct ThemePickerMenuWidgetModel {
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
-    theme_filters: gtk::StringList,
     active_theme_filter: ThemeFilter,
+    current_theme: Themes,
+
+    matugen_preferences: gtk::StringList,
+    active_matugen_preference: MatugenPreference,
+    matugen_types: gtk::StringList,
+    active_matugen_type: MatugenType,
+    matugen_modes: gtk::StringList,
+    active_matugen_mode: MatugenMode,
+    matugen_contrast: f64,
+
     _effects: EffectScope,
+}
+
+impl ThemePickerMenuWidgetModel {
+    fn sync_card_selection(&self, theme: Themes) {
+        if let Some(theme_cards) = &self.theme_cards {
+            for i in 0..theme_cards.len() {
+                theme_cards.send(i, ThemeCardInput::SelectionChanged(theme));
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -45,6 +78,16 @@ pub(crate) enum ThemePickerMenuWidgetInput {
     ThemeSelected(Themes),
     ThemeEffect(Themes),
     ThemeFilterSelected(ThemeFilter),
+
+    MatugenPreferenceSelected(MatugenPreference),
+    MatugenTypeSelected(MatugenType),
+    MatugenModeSelected(MatugenMode),
+    MatugenContrastSelected(f64),
+
+    MatugenTypeEffect(MatugenType),
+    MatugenPreferenceEffect(MatugenPreference),
+    MatugenModeEffect(MatugenMode),
+    MatugenContrastEffect(f64),
 }
 
 #[derive(Debug)]
@@ -67,71 +110,218 @@ impl Component for ThemePickerMenuWidgetModel {
         gtk::Box {
             add_css_class: "theme-picker-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: 20,
 
+            // Header: title on the left, light/dark filter pushed to the right
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
-                set_margin_all: 26,
                 set_spacing: 20,
 
                 gtk::Label {
                     add_css_class: "label-xl-bold",
                     set_label: "Color Scheme",
-                    set_halign: gtk::Align::Start,
+                    set_hexpand: true,
+                    set_xalign: 0.0,
                 },
 
-                #[name = "theme_filter_dropdown"]
-                gtk::DropDown {
-                    set_width_request: 120,
+                gtk::Box {
+                    add_css_class: "linked",
+                    set_orientation: gtk::Orientation::Horizontal,
                     set_valign: gtk::Align::Center,
-                    set_halign: gtk::Align::End,
-                    set_model: Some(&model.theme_filters),
-                    #[watch]
-                    #[block_signal(filter_handler)]
-                    set_selected: ThemeFilter::all()
-                        .iter()
-                        .position(|f| f == &model.active_theme_filter)
-                        .unwrap_or(0) as u32,
-                    connect_selected_notify[sender] => move |dd| {
-                        let idx = dd.selected() as usize;
-                        if let Some(filter) = ThemeFilter::all().get(idx) {
-                            sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(*filter));
-                        }
-                    } @filter_handler,
+
+                    #[name = "filter_all"]
+                    gtk::ToggleButton {
+                        set_label: ThemeFilter::All.label(),
+                        #[watch]
+                        #[block_signal(filter_all_handler)]
+                        set_active: model.active_theme_filter == ThemeFilter::All,
+                        connect_toggled[sender] => move |b| {
+                            if b.is_active() {
+                                sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(ThemeFilter::All));
+                            }
+                        } @filter_all_handler,
+                    },
+
+                    #[name = "filter_light"]
+                    gtk::ToggleButton {
+                        set_label: ThemeFilter::Light.label(),
+                        #[watch]
+                        #[block_signal(filter_light_handler)]
+                        set_active: model.active_theme_filter == ThemeFilter::Light,
+                        connect_toggled[sender] => move |b| {
+                            if b.is_active() {
+                                sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(ThemeFilter::Light));
+                            }
+                        } @filter_light_handler,
+                    },
+
+                    #[name = "filter_dark"]
+                    gtk::ToggleButton {
+                        set_label: ThemeFilter::Dark.label(),
+                        #[watch]
+                        #[block_signal(filter_dark_handler)]
+                        set_active: model.active_theme_filter == ThemeFilter::Dark,
+                        connect_toggled[sender] => move |b| {
+                            if b.is_active() {
+                                sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(ThemeFilter::Dark));
+                            }
+                        } @filter_dark_handler,
+                    },
                 },
             },
 
-            gtk::Overlay {
-                add_overlay = &gtk::Box {
-                    add_css_class: "wallpaper-shadow",
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_can_target: false,
-                },
+            // Theme cards: wrapping grid that scrolls vertically.
+            // Grows with its content up to THEME_GRID_MAX_HEIGHT, then scrolls.
+            #[name = "scroll_window"]
+            gtk::ScrolledWindow {
+                add_css_class: "border-surface",
+                set_hexpand: true,
+                set_vexpand: false,
+                set_hscrollbar_policy: gtk::PolicyType::Never,
+                set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                set_propagate_natural_height: true,
+                set_max_content_height: THEME_GRID_MAX_HEIGHT,
 
-                #[name = "scroll_window"]
-                gtk::ScrolledWindow {
+                #[name = "flow_box"]
+                gtk::FlowBox {
+                    add_css_class: "wallpaper-grid",
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_selection_mode: gtk::SelectionMode::None,
+                    set_homogeneous: true,
+                    set_min_children_per_line: 1,
+                    set_max_children_per_line: 12,
+                    set_column_spacing: 8,
+                    set_row_spacing: 8,
+                    set_valign: gtk::Align::Start,
                     set_hexpand: true,
-                    set_vexpand: false,
-                    set_vscrollbar_policy: gtk::PolicyType::Never,
-                    set_hscrollbar_policy: gtk::PolicyType::External,
-                    set_propagate_natural_height: true,
-
-                    #[name = "flow_box"]
-                    gtk::FlowBox {
-                        add_css_class: "wallpaper-grid",
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_selection_mode: gtk::SelectionMode::None,
-                        set_homogeneous: true,
-                        set_min_children_per_line: 1,
-                        set_max_children_per_line: 1,
-                        set_column_spacing: 8,
-                        set_row_spacing: 8,
-                        set_valign: gtk::Align::Start,
-                        set_halign: gtk::Align::Start,
-                        set_activate_on_single_click: false,
-                    }
+                    set_activate_on_single_click: false,
+                    set_margin_top: 8,
+                    set_margin_bottom: 8,
                 }
-            }
+            },
+
+            // Matugen options: only relevant when the theme is generated from the wallpaper
+            gtk::Revealer {
+                set_transition_type: gtk::RevealerTransitionType::SlideDown,
+                #[watch]
+                set_reveal_child: model.current_theme == Themes::Wallpaper,
+
+                gtk::Box {
+                    add_css_class: "theme-options",
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_margin_start: 26,
+                    set_margin_end: 26,
+                    set_margin_top: 20,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 6,
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_label: "Scheme",
+                            set_xalign: 0.0,
+                        },
+
+                        gtk::DropDown {
+                            set_width_request: 160,
+                            set_model: Some(&model.matugen_types),
+                            #[watch]
+                            #[block_signal(type_handler)]
+                            set_selected: MatugenType::all()
+                                .iter()
+                                .position(|k| k == &model.active_matugen_type)
+                                .unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |dd| {
+                                let idx = dd.selected() as usize;
+                                if let Some(kind) = MatugenType::all().get(idx) {
+                                    sender.input(ThemePickerMenuWidgetInput::MatugenTypeSelected(*kind));
+                                }
+                            } @type_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 6,
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_label: "Preference",
+                            set_xalign: 0.0,
+                        },
+
+                        gtk::DropDown {
+                            set_width_request: 160,
+                            set_model: Some(&model.matugen_preferences),
+                            #[watch]
+                            #[block_signal(preference_handler)]
+                            set_selected: MatugenPreference::all()
+                                .iter()
+                                .position(|k| k == &model.active_matugen_preference)
+                                .unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |dd| {
+                                let idx = dd.selected() as usize;
+                                if let Some(kind) = MatugenPreference::all().get(idx) {
+                                    sender.input(ThemePickerMenuWidgetInput::MatugenPreferenceSelected(*kind));
+                                }
+                            } @preference_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 6,
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_label: "Mode",
+                            set_xalign: 0.0,
+                        },
+
+                        gtk::DropDown {
+                            set_width_request: 160,
+                            set_model: Some(&model.matugen_modes),
+                            #[watch]
+                            #[block_signal(mode_handler)]
+                            set_selected: MatugenMode::all()
+                                .iter()
+                                .position(|k| k == &model.active_matugen_mode)
+                                .unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |dd| {
+                                let idx = dd.selected() as usize;
+                                if let Some(kind) = MatugenMode::all().get(idx) {
+                                    sender.input(ThemePickerMenuWidgetInput::MatugenModeSelected(*kind));
+                                }
+                            } @mode_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 6,
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_label: "Contrast",
+                            set_xalign: 0.0,
+                        },
+
+                        gtk::SpinButton {
+                            set_range: (-1.0, 1.0),
+                            set_increments: (0.1, 0.1),
+                            set_digits: 2,
+                            #[watch]
+                            #[block_signal(matugen_contrast_handler)]
+                            set_value: model.matugen_contrast,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(ThemePickerMenuWidgetInput::MatugenContrastSelected(s.value()));
+                            } @matugen_contrast_handler,
+                        },
+                    },
+                },
+            },
         }
     }
 
@@ -144,26 +334,92 @@ impl Component for ThemePickerMenuWidgetModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.theme().theme().get();
+            let value = config_manager().config().theme().theme().get();
             sender_clone.input(ThemePickerMenuWidgetInput::ThemeEffect(value));
         });
 
-        let theme_filters = gtk::StringList::new(
-            &ThemeFilter::all()
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager()
+                .config()
+                .theme()
+                .matugen()
+                .scheme_type()
+                .get();
+            sender_clone.input(ThemePickerMenuWidgetInput::MatugenTypeEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager()
+                .config()
+                .theme()
+                .matugen()
+                .preference()
+                .get();
+            sender_clone.input(ThemePickerMenuWidgetInput::MatugenPreferenceEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().theme().matugen().mode().get();
+            sender_clone.input(ThemePickerMenuWidgetInput::MatugenModeEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().theme().matugen().contrast().get();
+            sender_clone.input(ThemePickerMenuWidgetInput::MatugenContrastEffect(
+                value.get(),
+            ));
+        });
+
+        let matugen_preferences = gtk::StringList::new(
+            &MatugenPreference::all()
                 .iter()
-                .map(|f| f.label())
+                .map(|p| p.label())
                 .collect::<Vec<_>>(),
         );
 
+        let matugen_types = gtk::StringList::new(
+            &MatugenType::all()
+                .iter()
+                .map(|p| p.label())
+                .collect::<Vec<_>>(),
+        );
+
+        let matugen_modes = gtk::StringList::new(
+            &MatugenMode::all()
+                .iter()
+                .map(|p| p.label())
+                .collect::<Vec<_>>(),
+        );
+
+        // Store field accessors take `self` by value, so start from a fresh
+        // handle for each read.
+        let matugen = || config_manager().config().theme().matugen();
+
         let mut model = ThemePickerMenuWidgetModel {
             theme_cards: None,
-            theme_filters,
             active_theme_filter: ThemeFilter::All,
+            current_theme: config_manager().config().theme().theme().get_untracked(),
+
+            matugen_preferences,
+            active_matugen_preference: matugen().preference().get_untracked(),
+            matugen_types,
+            active_matugen_type: matugen().scheme_type().get_untracked(),
+            matugen_modes,
+            active_matugen_mode: matugen().mode().get_untracked(),
+            matugen_contrast: matugen().contrast().get_untracked().get(),
+
             _effects: effects,
         };
 
         let widgets = view_output!();
+
+        // Make the three filter buttons behave like a radio group
+        widgets.filter_light.set_group(Some(&widgets.filter_all));
+        widgets.filter_dark.set_group(Some(&widgets.filter_all));
 
         let mut theme_cards = FactoryVecDeque::builder()
             .launch(widgets.flow_box.clone())
@@ -173,6 +429,8 @@ impl Component for ThemePickerMenuWidgetModel {
                 }
             });
 
+        // Cards are pushed once, in Themes::all() order. The light/dark filter
+        // relies on this: FlowBoxChild::index() maps straight back to Themes::all().
         {
             let mut guard = theme_cards.guard();
             for theme in Themes::all() {
@@ -181,8 +439,7 @@ impl Component for ThemePickerMenuWidgetModel {
         }
 
         model.theme_cards = Some(theme_cards);
-
-        wire_vertical_to_horizontal(&widgets.scroll_window, 64.0);
+        model.sync_card_selection(model.current_theme);
 
         ComponentParts { model, widgets }
     }
@@ -199,51 +456,57 @@ impl Component for ThemePickerMenuWidgetModel {
                 config_manager().update_config(|config| {
                     config.theme.theme = theme;
                 });
-
-                if let Some(theme_cards) = &mut self.theme_cards {
-                    let guard = theme_cards.guard();
-                    for i in 0..guard.len() {
-                        guard.send(i, ThemeCardInput::SelectionChanged(theme));
-                    }
-                }
+                self.current_theme = theme;
+                self.sync_card_selection(theme);
             }
             ThemePickerMenuWidgetInput::ThemeEffect(theme) => {
-                if let Some(theme_cards) = &mut self.theme_cards {
-                    let guard = theme_cards.guard();
-                    for i in 0..guard.len() {
-                        guard.send(i, ThemeCardInput::SelectionChanged(theme));
-                    }
-                }
+                self.current_theme = theme;
+                self.sync_card_selection(theme);
             }
             ThemePickerMenuWidgetInput::ThemeFilterSelected(filter) => {
                 self.active_theme_filter = filter;
-                let Some(theme_cards) = &mut self.theme_cards else {
-                    return;
-                };
+                // Hide non-matching cards instead of rebuilding the factory.
+                // set_filter_func re-runs the filter immediately.
+                widgets.flow_box.set_filter_func(move |child| {
+                    usize::try_from(child.index())
+                        .ok()
+                        .and_then(|i| Themes::all().get(i))
+                        .is_none_or(|theme| filter.matches(theme))
+                });
+            }
 
-                let mut guard = theme_cards.guard();
-                guard.clear();
+            ThemePickerMenuWidgetInput::MatugenPreferenceSelected(preference) => {
+                config_manager().update_config(|config| {
+                    config.theme.matugen.preference = preference;
+                });
+            }
+            ThemePickerMenuWidgetInput::MatugenTypeSelected(scheme_type) => {
+                config_manager().update_config(|config| {
+                    config.theme.matugen.scheme_type = scheme_type;
+                });
+            }
+            ThemePickerMenuWidgetInput::MatugenModeSelected(mode) => {
+                config_manager().update_config(|config| {
+                    config.theme.matugen.mode = mode;
+                });
+            }
+            ThemePickerMenuWidgetInput::MatugenContrastSelected(contrast) => {
+                config_manager().update_config(|config| {
+                    config.theme.matugen.contrast = MatugenContrast::new(contrast);
+                });
+            }
 
-                for theme in Themes::all() {
-                    let is_dark = static_theme(theme, None).map(|t| t.is_dark_mode);
-
-                    let matches = match (self.active_theme_filter, is_dark) {
-                        (ThemeFilter::All, _) => true,
-                        (ThemeFilter::Light, Some(false)) => true,
-                        (ThemeFilter::Dark, Some(true)) => true,
-                        _ => false,
-                    };
-
-                    if matches {
-                        guard.push_back(*theme);
-                    }
-                }
-
-                // Re-sync selection state on freshly populated cards
-                let current = config_manager().config().theme().theme().get_untracked();
-                for i in 0..guard.len() {
-                    guard.send(i, ThemeCardInput::SelectionChanged(current));
-                }
+            ThemePickerMenuWidgetInput::MatugenTypeEffect(matugen_type) => {
+                self.active_matugen_type = matugen_type;
+            }
+            ThemePickerMenuWidgetInput::MatugenPreferenceEffect(preference) => {
+                self.active_matugen_preference = preference;
+            }
+            ThemePickerMenuWidgetInput::MatugenModeEffect(matugen_mode) => {
+                self.active_matugen_mode = matugen_mode;
+            }
+            ThemePickerMenuWidgetInput::MatugenContrastEffect(matugen_contrast) => {
+                self.matugen_contrast = matugen_contrast;
             }
         }
 

@@ -301,6 +301,7 @@ fn rebuild_programs_list(
     for program in programs {
         let program_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
         program_box.add_css_class("border-surface");
+        program_box.add_css_class("padding-md");
 
         // Header label
         let label = gtk::Label::new(Some(&truncate(&program.name, 30)));

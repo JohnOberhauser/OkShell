@@ -14,7 +14,7 @@
 
 .wallpaper-grid {
     all: unset;
-    padding: 0 32px 0 32px;
+    padding: var(--padding-md);
 }
 
 .wallpaper-grid > child {
@@ -34,10 +34,4 @@
 
 .wallpaper-empty-message {
     padding: 0 20px 0 20px;
-}
-
-.wallpaper-shadow {
-    box-shadow:
-        inset 32px 0 16px -8px var(--surface),
-        inset -32px 0 16px -8px var(--surface);
 }

@@ -3,15 +3,10 @@ use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{
-    ConfigStoreFields, MatugenStoreFields, ThemeStoreFields, WallpaperStoreFields,
-};
+use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields, WallpaperStoreFields};
 use okshell_config::schema::content_fit::ContentFit;
-use okshell_config::schema::themes::{
-    MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes,
-};
+use okshell_config::schema::themes::Themes;
 use okshell_config::schema::wallpaper::ThemeFilterStrength;
-use okshell_utils::scroll_extensions::wire_vertical_to_horizontal;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
@@ -32,6 +27,11 @@ fn is_image_file(path: &std::path::Path) -> bool {
         })
 }
 
+/// Tinting the wallpaper with theme colors only makes sense for static themes.
+fn tint_available_for(theme: Themes) -> bool {
+    !matches!(theme, Themes::Wallpaper | Themes::Default)
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct WallpaperMenuWidgetModel {
     is_revealed: bool,
@@ -40,24 +40,16 @@ pub(crate) struct WallpaperMenuWidgetModel {
     list_store: gio::ListStore,
     _thumbnail_width: i32,
     thumbnail_height: i32,
+    /// Number of thumbnail rows visible before the grid scrolls.
     row_count: u32,
     filter: gtk::CustomFilter,
 
     wallpaper_directory: String,
     content_fit: ContentFit,
 
-    settings_visible_child: String,
-
+    tint_available: bool,
     apply_theme_filter: bool,
     filter_strength: f64,
-
-    matugen_preferences: gtk::StringList,
-    active_matugen_preference: MatugenPreference,
-    matugen_types: gtk::StringList,
-    active_matugen_type: MatugenType,
-    matugen_modes: gtk::StringList,
-    active_matugen_mode: MatugenMode,
-    matugen_contrast: f64,
 
     _effects: EffectScope,
 }
@@ -78,21 +70,11 @@ pub(crate) enum WallpaperMenuWidgetInput {
     ThemeFilterChanged(bool),
     FilterStrengthChanged(f64),
 
-    MatugenPreferenceSelected(MatugenPreference),
-    MatugenTypeSelected(MatugenType),
-    MatugenModeSelected(MatugenMode),
-    MatugenContrastSelected(f64),
-
     DirectoryEffect(String),
     ContentFitEffect(ContentFit),
     ThemeFilterEffect(bool),
     FilterStrengthEffect(f64),
     ThemeEffect(Themes),
-
-    MatugenTypeEffect(MatugenType),
-    MatugenPreferenceEffect(MatugenPreference),
-    MatugenModeEffect(MatugenMode),
-    MatugenContrastEffect(f64),
 }
 
 #[derive(Debug)]
@@ -120,45 +102,42 @@ impl Component for WallpaperMenuWidgetModel {
         gtk::Box {
             add_css_class: "wallpaper-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: 20,
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_margin_all: 26,
                 set_spacing: 20,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-
-                    set_hexpand: false,
-                    set_halign: gtk::Align::Start,
-
-                    gtk::Label {
-                        add_css_class: "label-xl-bold",
-                        set_label: "Wallpaper",
-                        set_xalign: 0.0,
-                    },
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        #[watch]
-                        set_label: model.wallpaper_directory.as_str(),
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    },
-                },
-
+                // Header: title + directory on the left, folder button on the right
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
-                    set_hexpand: true,
                     set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_hexpand: true,
+                        set_valign: gtk::Align::Center,
+
+                        gtk::Label {
+                            add_css_class: "label-xl-bold",
+                            set_label: "Wallpaper",
+                            set_xalign: 0.0,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            #[watch]
+                            set_label: model.wallpaper_directory.as_str(),
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
 
                     gtk::Button {
                         set_css_classes: &["ok-button-primary"],
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
+                        set_valign: gtk::Align::Center,
+                        set_tooltip_text: Some("Change wallpaper directory"),
                         connect_clicked[sender] => move |_| {
                             sender.input(WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked);
                         },
@@ -167,236 +146,146 @@ impl Component for WallpaperMenuWidgetModel {
                             set_icon_name: Some("folder-symbolic"),
                         }
                     },
+                },
 
-                    #[name = "search_entry"]
-                    gtk::Entry {
-                        add_css_class: "ok-entry-with-border",
-                        set_placeholder_text: Some("Search"),
-                        set_hexpand: true,
-                        connect_changed[sender] => move |entry| {
-                            sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
+                // Wallpaper display settings
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 10,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Fit",
                         },
-                        connect_activate[sender] => move |_| {
-                            sender.input(WallpaperMenuWidgetInput::SearchFilterActivate);
-                        },
-                        set_icon_from_icon_name: (
-                            gtk::EntryIconPosition::Secondary,
-                            Some("close-symbolic")
-                        ),
-                        set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
-                        connect_icon_press[sender] => move |_, pos| {
-                            if pos == gtk::EntryIconPosition::Secondary {
-                                sender.input(WallpaperMenuWidgetInput::ClearSearch);
-                            }
+
+                        gtk::DropDown {
+                            set_width_request: 150,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
+                            #[watch]
+                            #[block_signal(handler)]
+                            set_selected: model.content_fit.to_index(),
+                            connect_selected_notify[sender] => move |dd| {
+                                sender.input(WallpaperMenuWidgetInput::ContentFitChanged(
+                                    ContentFit::from_index(dd.selected())
+                                ));
+                            } @handler,
                         },
                     },
 
-                    gtk::DropDown {
-                        set_width_request: 150,
-                        set_halign: gtk::Align::Start,
-                        set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 10,
                         #[watch]
-                        #[block_signal(handler)]
-                        set_selected: model.content_fit.to_index(),
-                        connect_selected_notify[sender] => move |dd| {
-                            sender.input(WallpaperMenuWidgetInput::ContentFitChanged(
-                                ContentFit::from_index(dd.selected())
-                            ));
-                        } @handler,
+                        set_sensitive: model.tint_available,
+                        #[watch]
+                        set_tooltip_text: if model.tint_available {
+                            None
+                        } else {
+                            Some("Only available with a static theme")
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Tint wallpaper",
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            #[block_signal(apply_theme_filter_handler)]
+                            set_active: model.apply_theme_filter,
+                            connect_state_set[sender] => move |_, enabled| {
+                                sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
+                                glib::Propagation::Proceed
+                            } @apply_theme_filter_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 10,
+                        #[watch]
+                        set_sensitive: model.tint_available && model.apply_theme_filter,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Strength",
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 1.0),
+                            set_increments: (0.1, 0.1),
+                            set_digits: 2,
+                            #[watch]
+                            #[block_signal(filter_strength_handler)]
+                            set_value: model.filter_strength,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
+                            } @filter_strength_handler,
+                        },
                     },
                 },
 
-                gtk::Stack {
-                    #[watch]
-                    set_visible_child_name: model.settings_visible_child.as_str(),
-                    set_transition_type: gtk::StackTransitionType::Crossfade,
-
-                    add_named[Some("static")] = &gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_hexpand: false,
-                        set_width_request: 200,
-                        set_halign: gtk::Align::Start,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Switch {
-                                set_valign: gtk::Align::Center,
-                                #[watch]
-                                #[block_signal(apply_theme_filter_handler)]
-                                set_active: model.apply_theme_filter,
-                                connect_state_set[sender] => move |_, enabled| {
-                                    sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
-                                    glib::Propagation::Proceed
-                                } @apply_theme_filter_handler,
-                            }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Strength",
-                                set_hexpand: true,
-                            },
-
-                            gtk::SpinButton {
-                                set_valign: gtk::Align::Center,
-                                set_range: (0.0, 1.0),
-                                set_increments: (0.1, 0.1),
-                                set_digits: 2,
-                                #[watch]
-                                #[block_signal(filter_strength_handler)]
-                                set_value: model.filter_strength,
-                                connect_value_changed[sender] => move |s| {
-                                    sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
-                                } @filter_strength_handler,
-                            },
-                        },
+                // Search
+                #[name = "search_entry"]
+                gtk::Entry {
+                    add_css_class: "ok-entry-with-border",
+                    set_placeholder_text: Some("Search"),
+                    set_hexpand: true,
+                    connect_changed[sender] => move |entry| {
+                        sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
                     },
-
-                    add_named[Some("wallpaper")] = &gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_hexpand: false,
-                        set_width_request: 200,
-                        set_halign: gtk::Align::Start,
-                        set_spacing: 20,
-
-                        #[name = "matugen_type_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_types),
-                            #[watch]
-                            #[block_signal(type_handler)]
-                            set_selected: MatugenType::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_type)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenType::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenTypeSelected(*kind));
-                                }
-                            } @type_handler,
-                        },
-
-                        #[name = "matugen_preference_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_preferences),
-                            #[watch]
-                            #[block_signal(preference_handler)]
-                            set_selected: MatugenPreference::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_preference)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenPreference::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenPreferenceSelected(*kind));
-                                }
-                            } @preference_handler,
-                        },
-
-                        #[name = "matugen_mode_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_modes),
-                            #[watch]
-                            #[block_signal(mode_handler)]
-                            set_selected: MatugenMode::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_mode)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenMode::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenModeSelected(*kind));
-                                }
-                            } @mode_handler,
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Contrast",
-                                set_hexpand: true,
-                            },
-
-                            gtk::SpinButton {
-                                set_valign: gtk::Align::Center,
-                                set_range: (-1.0, 1.0),
-                                set_increments: (0.1, 0.1),
-                                set_digits: 2,
-                                #[watch]
-                                #[block_signal(matugen_contrast_handler)]
-                                set_value: model.matugen_contrast,
-                                connect_value_changed[sender] => move |s| {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenContrastSelected(s.value()));
-                                } @matugen_contrast_handler,
-                            },
-                        },
+                    connect_activate[sender] => move |_| {
+                        sender.input(WallpaperMenuWidgetInput::SearchFilterActivate);
                     },
-
-                    add_named[Some("none")] = &gtk::Box {}
+                    set_icon_from_icon_name: (
+                        gtk::EntryIconPosition::Secondary,
+                        Some("close-symbolic")
+                    ),
+                    set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
+                    connect_icon_press[sender] => move |_, pos| {
+                        if pos == gtk::EntryIconPosition::Secondary {
+                            sender.input(WallpaperMenuWidgetInput::ClearSearch);
+                        }
+                    },
                 },
             },
 
+            // Thumbnail grid: fixed height, scrolls vertically
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_height_request: (model.thumbnail_height * 3) + 24,
+                set_height_request: (model.thumbnail_height * model.row_count as i32) + 24,
 
-                gtk::Overlay {
+                #[name = "scroll_window"]
+                gtk::ScrolledWindow {
+                    add_css_class: "border-surface",
+                    set_hexpand: true,
+                    set_vexpand: true,
+                    #[watch]
+                    set_visible: !model.files.is_empty(),
+                    set_hscrollbar_policy: gtk::PolicyType::Never,
+                    set_vscrollbar_policy: gtk::PolicyType::Automatic,
 
-                    add_overlay = &gtk::Box {
-                        add_css_class: "wallpaper-shadow",
-                        set_hexpand: true,
-                        set_vexpand: true,
-                        set_can_target: false,
-                    },
-
-                    #[name = "scroll_window"]
-                    gtk::ScrolledWindow {
-                        set_hexpand: true,
-                        set_vexpand: false,
-                        set_vscrollbar_policy: gtk::PolicyType::Never,
-                        set_hscrollbar_policy: gtk::PolicyType::External,
-                        set_propagate_natural_height: true,
-
-                        #[name = "grid_view"]
-                        gtk::GridView {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            #[watch]
-                            set_visible: !model.files.is_empty(),
-                            set_max_columns: model.row_count,
-                            set_min_columns: model.row_count,
-                            add_css_class: "wallpaper-grid",
-                        }
-                    },
+                    #[name = "grid_view"]
+                    gtk::GridView {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_min_columns: 1,
+                        set_max_columns: 16,
+                        add_css_class: "wallpaper-grid",
+                    }
                 },
 
                 gtk::Label {
                     #[watch]
                     set_visible: model.files.is_empty(),
+                    set_vexpand: true,
+                    set_valign: gtk::Align::Center,
                     set_css_classes: &["wallpaper-empty-message", "label-medium-bold"],
                     set_label: "No wallpapers available",
                 },
@@ -425,6 +314,8 @@ impl Component for WallpaperMenuWidgetModel {
             let picture = gtk::Picture::new();
             picture.set_content_fit(gtk::ContentFit::Cover);
             picture.set_width_request(params.thumbnail_width);
+            // Fixed row height so the vertical grid has a steady rhythm
+            picture.set_height_request(params.thumbnail_height);
             picture.add_css_class("wallpaper-thumbnail");
             list_item.set_child(Some(&picture));
         });
@@ -522,27 +413,6 @@ impl Component for WallpaperMenuWidgetModel {
             unsafe { picture.set_data::<String>("loading-path", String::new()) };
         });
 
-        let matugen_preferences = gtk::StringList::new(
-            &MatugenPreference::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
-
-        let matugen_types = gtk::StringList::new(
-            &MatugenType::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
-
-        let matugen_modes = gtk::StringList::new(
-            &MatugenMode::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
-
         let mut effects = EffectScope::new();
         let sender_clone = sender.clone();
         effects.push(move |_| {
@@ -583,33 +453,9 @@ impl Component for WallpaperMenuWidgetModel {
             sender_clone.input(WallpaperMenuWidgetInput::ThemeEffect(value));
         });
 
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.theme().matugen().scheme_type().get();
-            sender_clone.input(WallpaperMenuWidgetInput::MatugenTypeEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.theme().matugen().preference().get();
-            sender_clone.input(WallpaperMenuWidgetInput::MatugenPreferenceEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.theme().matugen().mode().get();
-            sender_clone.input(WallpaperMenuWidgetInput::MatugenModeEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.theme().matugen().contrast().get();
-            sender_clone.input(WallpaperMenuWidgetInput::MatugenContrastEffect(value.get()));
-        });
+        // Store field accessors take `self` by value, so start from a fresh
+        // handle for each read.
+        let wallpaper_config = || config_manager().config().wallpaper();
 
         let model = WallpaperMenuWidgetModel {
             is_revealed: false,
@@ -622,51 +468,14 @@ impl Component for WallpaperMenuWidgetModel {
             filter,
 
             wallpaper_directory: "".to_string(),
-            content_fit: config_manager()
-                .config()
-                .wallpaper()
-                .content_fit()
-                .get_untracked(),
+            content_fit: wallpaper_config().content_fit().get_untracked(),
 
-            settings_visible_child: "none".to_string(),
-            apply_theme_filter: config_manager()
-                .config()
-                .wallpaper()
-                .apply_theme_filter()
-                .get_untracked(),
-            filter_strength: config_manager()
-                .config()
-                .wallpaper()
+            tint_available: tint_available_for(
+                config_manager().config().theme().theme().get_untracked(),
+            ),
+            apply_theme_filter: wallpaper_config().apply_theme_filter().get_untracked(),
+            filter_strength: wallpaper_config()
                 .theme_filter_strength()
-                .get_untracked()
-                .get(),
-
-            matugen_preferences,
-            active_matugen_preference: config_manager()
-                .config()
-                .theme()
-                .matugen()
-                .preference()
-                .get_untracked(),
-            matugen_types,
-            active_matugen_type: config_manager()
-                .config()
-                .theme()
-                .matugen()
-                .scheme_type()
-                .get_untracked(),
-            matugen_modes,
-            active_matugen_mode: config_manager()
-                .config()
-                .theme()
-                .matugen()
-                .mode()
-                .get_untracked(),
-            matugen_contrast: config_manager()
-                .config()
-                .theme()
-                .matugen()
-                .contrast()
                 .get_untracked()
                 .get(),
 
@@ -688,8 +497,6 @@ impl Component for WallpaperMenuWidgetModel {
                 sender_clone.input(WallpaperMenuWidgetInput::FileClicked(path));
             }
         });
-
-        wire_vertical_to_horizontal(&widgets.scroll_window, 64.0);
 
         ComponentParts { model, widgets }
     }
@@ -850,26 +657,6 @@ impl Component for WallpaperMenuWidgetModel {
                 .update_config(|config| {
                     config.wallpaper.theme_filter_strength = ThemeFilterStrength::new(strength)
                 }),
-            WallpaperMenuWidgetInput::MatugenPreferenceSelected(preference) => {
-                config_manager().update_config(|config| {
-                    config.theme.matugen.preference = preference;
-                });
-            }
-            WallpaperMenuWidgetInput::MatugenTypeSelected(scheme_type) => {
-                config_manager().update_config(|config| {
-                    config.theme.matugen.scheme_type = scheme_type;
-                });
-            }
-            WallpaperMenuWidgetInput::MatugenModeSelected(mode) => {
-                config_manager().update_config(|config| {
-                    config.theme.matugen.mode = mode;
-                });
-            }
-            WallpaperMenuWidgetInput::MatugenContrastSelected(contrast) => {
-                config_manager().update_config(|config| {
-                    config.theme.matugen.contrast = MatugenContrast::new(contrast);
-                });
-            }
 
             WallpaperMenuWidgetInput::ContentFitEffect(content_fit) => {
                 self.content_fit = content_fit;
@@ -897,25 +684,7 @@ impl Component for WallpaperMenuWidgetModel {
                 });
             }
             WallpaperMenuWidgetInput::ThemeEffect(theme) => {
-                if theme == Themes::Wallpaper {
-                    self.settings_visible_child = "wallpaper".to_string();
-                } else if theme == Themes::Default {
-                    self.settings_visible_child = "none".to_string();
-                } else {
-                    self.settings_visible_child = "static".to_string();
-                }
-            }
-            WallpaperMenuWidgetInput::MatugenTypeEffect(matugen_type) => {
-                self.active_matugen_type = matugen_type;
-            }
-            WallpaperMenuWidgetInput::MatugenPreferenceEffect(preference) => {
-                self.active_matugen_preference = preference;
-            }
-            WallpaperMenuWidgetInput::MatugenModeEffect(matugen_mode) => {
-                self.active_matugen_mode = matugen_mode;
-            }
-            WallpaperMenuWidgetInput::MatugenContrastEffect(matugen_contrast) => {
-                self.matugen_contrast = matugen_contrast;
+                self.tint_available = tint_available_for(theme);
             }
         }
 
