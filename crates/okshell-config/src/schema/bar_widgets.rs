@@ -71,6 +71,7 @@ pub struct CavaConfig {
     pub waves: u32,
     pub low_cutoff: u32,
     pub high_cutoff: u32,
+    pub flip_order: bool,
 }
 
 impl Default for CavaConfig {
@@ -85,6 +86,7 @@ impl Default for CavaConfig {
             waves: 0,
             low_cutoff: 50,
             high_cutoff: 10000,
+            flip_order: false,
         }
     }
 }

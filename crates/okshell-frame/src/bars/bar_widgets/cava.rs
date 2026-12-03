@@ -19,6 +19,7 @@ pub(crate) struct CavaModel {
     bar_width: i32,
     orientation: gtk::Orientation,
     bars: Vec<CavaBar>,
+    flip_order: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -87,6 +88,7 @@ impl Component for CavaModel {
             bar_width: config.bar_width as i32,
             orientation: params.orientation,
             bars: Vec::new(),
+            flip_order: config.flip_order,
         };
 
         let widgets = view_output!();
@@ -244,8 +246,10 @@ impl CavaModel {
         if self.bars.len() != values.len() {
             self.rebuild_bars(container, values.len());
         }
-        for (bar, value) in self.bars.iter().zip(values) {
-            let value = value.clamp(0.0, MAX_VALUE);
+        let last = values.len().saturating_sub(1);
+        for (i, bar) in self.bars.iter().enumerate() {
+            let index = if self.flip_order { last - i } else { i };
+            let value = values[index].clamp(0.0, MAX_VALUE);
             bar.start.set_value(value);
             bar.end.set_value(value);
         }
