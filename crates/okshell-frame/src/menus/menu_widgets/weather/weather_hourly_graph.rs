@@ -50,7 +50,6 @@ impl Component for WeatherHourlyGraphModel {
             add_css_class: "weather-menu-widget",
             set_transition_type: gtk::StackTransitionType::Crossfade,
             set_transition_duration: 250,
-            set_vhomogeneous: false,
 
             add_named[Some("loading")] = &gtk::Box {
                 set_hexpand: true,
