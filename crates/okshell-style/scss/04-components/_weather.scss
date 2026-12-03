@@ -29,3 +29,8 @@
     border: solid var(--border-width) var(--outline);
     padding: 8px;
 }
+
+.weather-error {
+    padding: 8px;
+    border-radius: var(--radius-widget);
+}

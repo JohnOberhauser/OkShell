@@ -63,29 +63,38 @@ impl Component for WeatherDailyGraphModel {
             },
 
             add_named[Some("error")] = &gtk::Box {
+                add_css_class: "border-surface",
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
-                set_spacing: 8,
+                set_vexpand: false,
 
-                gtk::Label {
-                    add_css_class: "label-medium-bold-error",
-                    #[watch]
-                    set_label: model.error_msg.as_str(),
-                    set_hexpand: true,
-                    set_xalign: 0.5,
-                },
-
-                gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    set_hexpand: false,
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 8,
+                    set_vexpand: true,
+                    set_valign: gtk::Align::Center,
                     set_halign: gtk::Align::Center,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(WeatherDailyGraphInput::RetryClicked);
-                    },
 
                     gtk::Label {
-                        add_css_class: "label-small",
-                        set_label: "Retry",
+                        set_css_classes: &["label-medium-bold-error", "weather-error"],
+                        #[watch]
+                        set_label: model.error_msg.as_str(),
+                        set_hexpand: true,
+                        set_xalign: 0.5,
+                    },
+
+                    gtk::Button {
+                        add_css_class: "ok-button-surface",
+                        set_hexpand: false,
+                        set_halign: gtk::Align::Center,
+                        connect_clicked[sender] => move |_| {
+                            sender.input(WeatherDailyGraphInput::RetryClicked);
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_label: "Retry",
+                        },
                     },
                 },
             },
