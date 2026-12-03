@@ -45,7 +45,8 @@ button.ok-button-surface {
         background-color: var(--surface);
     }
 }
-.ok-button-surface.selected {
+.ok-button-surface.selected,
+.ok-button-surface:checked {
     color: var(--on-primary);
     background-color: var(--primary);
     image,
@@ -53,7 +54,8 @@ button.ok-button-surface {
         color: var(--on-primary);
     }
 }
-button.ok-button-surface.selected {
+button.ok-button-surface.selected,
+button.ok-button-surface:checked {
     @include state-layers("--primary", "--on-primary");
 }
 button.ok-button-surface.ok-button-no-disabled {

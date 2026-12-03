@@ -124,9 +124,11 @@ impl Component for ThemePickerMenuWidgetModel {
                     add_css_class: "linked",
                     set_orientation: gtk::Orientation::Horizontal,
                     set_valign: gtk::Align::Center,
+                    set_overflow: gtk::Overflow::Hidden,
 
                     #[name = "filter_all"]
                     gtk::ToggleButton {
+                        add_css_class: "ok-button-surface",
                         set_label: ThemeFilter::All.label(),
                         #[watch]
                         #[block_signal(filter_all_handler)]
@@ -140,6 +142,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                     #[name = "filter_light"]
                     gtk::ToggleButton {
+                        add_css_class: "ok-button-surface",
                         set_label: ThemeFilter::Light.label(),
                         #[watch]
                         #[block_signal(filter_light_handler)]
@@ -153,6 +156,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                     #[name = "filter_dark"]
                     gtk::ToggleButton {
+                        add_css_class: "ok-button-surface",
                         set_label: ThemeFilter::Dark.label(),
                         #[watch]
                         #[block_signal(filter_dark_handler)]
