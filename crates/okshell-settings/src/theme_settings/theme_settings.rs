@@ -1,5 +1,5 @@
-use crate::theme_settings::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{
     ConfigStoreFields, FontStoreFields, IconsStoreFields, MatugenStoreFields, SizingStoreFields,
@@ -949,9 +949,16 @@ impl Component for ThemeSettingsModel {
 
                 #[name = "flow_box"]
                 gtk::FlowBox {
-                    set_max_children_per_line: 2,
-                    set_min_children_per_line: 2,
+                    add_css_class: "wallpaper-grid",
                     set_selection_mode: gtk::SelectionMode::None,
+                    set_homogeneous: true,
+                    set_min_children_per_line: 1,
+                    set_max_children_per_line: 12,
+                    set_column_spacing: 8,
+                    set_row_spacing: 8,
+                    set_valign: gtk::Align::Start,
+                    set_hexpand: true,
+                    set_activate_on_single_click: false,
                 }
             }
         }

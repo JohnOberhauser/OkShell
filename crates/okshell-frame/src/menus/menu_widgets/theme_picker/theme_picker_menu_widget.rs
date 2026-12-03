@@ -1,7 +1,5 @@
-use crate::menus::menu_widgets::theme_picker::theme_card::{
-    ThemeCardInput, ThemeCardModel, ThemeCardOutput,
-};
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields};
 use okshell_config::schema::themes::Themes;
@@ -119,10 +117,18 @@ impl Component for ThemePickerMenuWidgetModel {
                     set_propagate_natural_height: true,
 
                     #[name = "flow_box"]
-                    gtk::Box {
+                    gtk::FlowBox {
                         add_css_class: "wallpaper-grid",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 8,
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_selection_mode: gtk::SelectionMode::None,
+                        set_homogeneous: true,
+                        set_min_children_per_line: 1,
+                        set_max_children_per_line: 1,
+                        set_column_spacing: 8,
+                        set_row_spacing: 8,
+                        set_valign: gtk::Align::Start,
+                        set_halign: gtk::Align::Start,
+                        set_activate_on_single_click: false,
                     }
                 }
             }

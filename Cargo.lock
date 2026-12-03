@@ -3127,6 +3127,7 @@ dependencies = [
  "gtk4-layer-shell",
  "gtk4-session-lock",
  "okshell-config",
+ "okshell-matugen",
  "reactive_graph",
  "relm4",
  "time",

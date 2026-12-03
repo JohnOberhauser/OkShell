@@ -12,6 +12,7 @@ gtk4-layer-shell.workspace = true
 gtk4-session-lock.workspace = true
 futures.workspace = true
 okshell-config.workspace = true
+okshell-matugen.workspace = true
 reactive_graph.workspace = true
 relm4.workspace = true
 time.workspace = true

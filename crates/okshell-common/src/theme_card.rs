@@ -9,24 +9,24 @@ use relm4::prelude::FactoryComponent;
 use relm4::{FactorySender, gtk};
 
 #[derive(Debug)]
-pub(crate) struct ThemeCardModel {
-    pub(crate) theme: Themes,
-    pub(crate) is_selected: bool,
-    pub(crate) colors: Option<[String; 7]>,
+pub struct ThemeCardModel {
+    pub theme: Themes,
+    pub is_selected: bool,
+    pub colors: Option<[String; 7]>,
 }
 
 #[derive(Debug)]
-pub(crate) enum ThemeCardInput {
+pub enum ThemeCardInput {
     Clicked,
     SelectionChanged(Themes),
 }
 
 #[derive(Debug)]
-pub(crate) enum ThemeCardOutput {
+pub enum ThemeCardOutput {
     Selected(Themes),
 }
 
-#[relm4::factory(pub(crate))]
+#[relm4::factory(pub)]
 impl FactoryComponent for ThemeCardModel {
     type Init = Themes;
     type Input = ThemeCardInput;
@@ -37,25 +37,35 @@ impl FactoryComponent for ThemeCardModel {
     view! {
         #[root]
         gtk::Overlay {
+            set_width_request: 100,
             add_css_class: "theme-card",
             set_overflow: gtk::Overflow::Hidden,
 
             #[name = "bg"]
             gtk::DrawingArea {
                 set_hexpand: true,
-                set_height_request: 70,
+                set_height_request: 120,
                 set_can_target: false,
             },
 
             add_overlay = &gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
+                set_vexpand: false,
                 set_halign: gtk::Align::Fill,
-                set_valign: gtk::Align::Center,
+                set_valign: gtk::Align::Fill,
                 set_spacing: 4,
 
                 gtk::Label {
-                    add_css_class: "label-medium-bold",
+                    add_css_class: "label-small",
                     set_halign: gtk::Align::Center,
+                    set_valign: gtk::Align::Start,
+                    set_vexpand: true,
+                    set_margin_top: 4,
+                    set_margin_start: 4,
+                    set_margin_end: 4,
+                    set_wrap: true,
+                    set_justify: gtk::Justification::Center,
+                    set_xalign: 0.5,
                     #[watch]
                     set_markup: &if let Some(colors) = &self.colors {
                         format!("<span foreground=\"{}\">{}</span>", &colors[1], self.theme.label())
@@ -64,26 +74,20 @@ impl FactoryComponent for ThemeCardModel {
                     },
                 },
 
-                gtk::Label {
+                gtk::Image {
+                    add_css_class: "image-surface",
                     set_visible: self.theme == Themes::Default,
-                    add_css_class: "label-small",
                     set_halign: gtk::Align::Center,
-                    set_label: "Default colors with no extra style sheets.",
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    set_margin_start: 40,
-                    set_margin_end: 40,
+                    set_icon_name: Some("palette-symbolic"),
+                    set_pixel_size: 60,
                 },
 
-                gtk::Label {
+                gtk::Image {
+                    add_css_class: "image-surface",
                     set_visible: self.theme == Themes::Wallpaper,
-                    add_css_class: "label-small",
                     set_halign: gtk::Align::Center,
-                    set_label: "Generate colors based on the selected wallpaper.",
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    set_margin_start: 40,
-                    set_margin_end: 40,
+                    set_icon_name: Some("wallpaper-symbolic"),
+                    set_pixel_size: 60,
                 },
 
                 gtk::Box {
@@ -99,15 +103,24 @@ impl FactoryComponent for ThemeCardModel {
                         set_overflow: gtk::Overflow::Hidden,
                     },
                     #[name = "swatch2"] gtk::DrawingArea {
-                        set_size_request: (16, 16),
-                        add_css_class: "theme-card-swatch",
-                        set_overflow: gtk::Overflow::Hidden,
+                       set_size_request: (16, 16),
+                       add_css_class: "theme-card-swatch",
+                       set_overflow: gtk::Overflow::Hidden,
                     },
                     #[name = "swatch3"] gtk::DrawingArea {
                         set_size_request: (16, 16),
                         add_css_class: "theme-card-swatch",
                         set_overflow: gtk::Overflow::Hidden,
                     },
+                },
+
+                gtk::Box {
+                    set_visible: self.theme != Themes::Wallpaper && self.theme != Themes::Default,
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_halign: gtk::Align::Center,
+                    set_spacing: 8,
+                    add_css_class: "theme-swatches",
+
                     #[name = "swatch4"] gtk::DrawingArea {
                         set_size_request: (16, 16),
                         add_css_class: "theme-card-swatch",
@@ -124,6 +137,10 @@ impl FactoryComponent for ThemeCardModel {
                         set_overflow: gtk::Overflow::Hidden,
                     },
                 },
+
+                gtk::Box {
+                    set_height_request: 26,
+                }
             },
 
             add_overlay = &gtk::Box {
@@ -131,8 +148,10 @@ impl FactoryComponent for ThemeCardModel {
                     add_css_class: "image-surface",
                     set_icon_name: Some("check-circle-symbolic"),
                     set_halign: gtk::Align::Start,
+                    set_valign: gtk::Align::End,
                     set_pixel_size: 20,
-                    set_margin_start: 12,
+                    set_margin_start: 6,
+                    set_margin_bottom: 6,
                     #[watch]
                     set_visible: self.is_selected,
                 },
