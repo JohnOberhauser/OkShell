@@ -1,0 +1,709 @@
+//! A replacement for `gtk::Revealer` / `DiagonalRevealer` + `gtk::Stack` for frame menus.
+//!
+//! - Reveals/hides with a configurable style and easing (including overshooting curves
+//!   like back/elastic/spring, which GtkRevealer can't do).
+//! - Holds named children like a `gtk::Stack`, crossfades between them, and animates its
+//!   own size from the old child's size to the new one.
+//!
+//! The API mirrors the bits of `gtk::Stack` that `Frame` uses (`add_named`, `child_by_name`,
+//! `visible_child_name`, `set_visible_child_name`, `remove_all`).
+
+use okshell_config::schema::animation::{Easing, MenuAnimation, MenuAnimationStyle};
+use relm4::gtk::{self, glib, graphene, gsk, prelude::*, subclass::prelude::*};
+use std::cell::RefCell;
+
+/// Which edge/corner of the menu is attached to the bars, i.e. where it grows out of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RevealOrigin {
+    Top,
+    Bottom,
+    #[default]
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Anchor {
+    /// Axis isn't revealed; content centered.
+    None,
+    /// Grows from the start edge (left/top) toward the end.
+    Start,
+    /// Grows from the end edge (right/bottom) toward the start.
+    End,
+}
+
+impl RevealOrigin {
+    fn horizontal(self) -> Anchor {
+        match self {
+            RevealOrigin::Left | RevealOrigin::TopLeft | RevealOrigin::BottomLeft => Anchor::Start,
+            RevealOrigin::Right | RevealOrigin::TopRight | RevealOrigin::BottomRight => Anchor::End,
+            RevealOrigin::Top | RevealOrigin::Bottom => Anchor::None,
+        }
+    }
+
+    fn vertical(self) -> Anchor {
+        match self {
+            RevealOrigin::Top | RevealOrigin::TopLeft | RevealOrigin::TopRight => Anchor::Start,
+            RevealOrigin::Bottom | RevealOrigin::BottomLeft | RevealOrigin::BottomRight => {
+                Anchor::End
+            }
+            RevealOrigin::Left | RevealOrigin::Right => Anchor::None,
+        }
+    }
+}
+
+/// A value animating from `from` to `to`. The start time is latched on the first frame-clock
+/// tick after creation, so a stale clock time never causes a jump.
+#[derive(Debug, Clone, Copy)]
+struct Tween {
+    from: f64,
+    to: f64,
+    start_us: Option<i64>,
+    duration_us: i64,
+    easing: Easing,
+}
+
+impl Tween {
+    fn fixed(value: f64) -> Self {
+        Self {
+            from: value,
+            to: value,
+            start_us: Some(0),
+            duration_us: 0,
+            easing: Easing::Linear,
+        }
+    }
+
+    fn animate(from: f64, to: f64, duration_ms: u32, easing: Easing) -> Self {
+        if duration_ms == 0 || (from - to).abs() < f64::EPSILON {
+            return Self::fixed(to);
+        }
+        Self {
+            from,
+            to,
+            start_us: None,
+            duration_us: duration_ms as i64 * 1000,
+            easing,
+        }
+    }
+
+    fn begin(&mut self, now: i64) {
+        if self.start_us.is_none() {
+            self.start_us = Some(now);
+        }
+    }
+
+    fn progress(&self, now: i64) -> f64 {
+        match self.start_us {
+            None => 0.0,
+            Some(_) if self.duration_us <= 0 => 1.0,
+            Some(start) => ((now - start) as f64 / self.duration_us as f64).clamp(0.0, 1.0),
+        }
+    }
+
+    fn is_done(&self, now: i64) -> bool {
+        self.progress(now) >= 1.0
+    }
+
+    fn value(&self, now: i64) -> f64 {
+        let p = self.progress(now);
+        if p >= 1.0 {
+            self.to
+        } else {
+            self.from + (self.to - self.from) * self.easing.apply(p)
+        }
+    }
+}
+
+struct Page {
+    name: String,
+    widget: gtk::Widget,
+}
+
+pub struct State {
+    pages: Vec<Page>,
+    current: Option<gtk::Widget>,
+    previous: Option<gtk::Widget>,
+    origin: RevealOrigin,
+    config: MenuAnimation,
+    revealed: bool,
+    reveal: Tween,
+    width: Tween,
+    height: Tween,
+    crossfade: Tween,
+    child_min_width: i32,
+    child_min_height: i32,
+    /// Set by a child switch so the resize animates even if `animate_content_resize` is off.
+    switch_pending: bool,
+    now: i64,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            pages: Vec::new(),
+            current: None,
+            previous: None,
+            origin: RevealOrigin::default(),
+            config: MenuAnimation::default(),
+            revealed: false,
+            reveal: Tween::fixed(0.0),
+            width: Tween::fixed(0.0),
+            height: Tween::fixed(0.0),
+            crossfade: Tween::fixed(1.0),
+            child_min_width: 0,
+            child_min_height: 0,
+            switch_pending: false,
+            now: 0,
+        }
+    }
+}
+
+impl State {
+    fn tweens(&self) -> [Tween; 4] {
+        [self.reveal, self.width, self.height, self.crossfade]
+    }
+
+    fn fully_hidden(&self) -> bool {
+        !self.revealed && self.reveal.is_done(self.now)
+    }
+}
+
+mod imp {
+    use super::*;
+
+    #[derive(Default)]
+    pub struct MenuStack {
+        pub(super) state: RefCell<State>,
+        pub(super) tick_id: RefCell<Option<gtk::TickCallbackId>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for MenuStack {
+        const NAME: &'static str = "OkShellMenuStack";
+        type Type = super::MenuStack;
+        type ParentType = gtk::Widget;
+
+        fn class_init(klass: &mut Self::Class) {
+            klass.set_css_name("menu-stack");
+        }
+    }
+
+    impl ObjectImpl for MenuStack {
+        fn constructed(&self) {
+            self.parent_constructed();
+            self.obj().set_overflow(gtk::Overflow::Hidden);
+        }
+
+        fn dispose(&self) {
+            if let Some(id) = self.tick_id.take() {
+                id.remove();
+            }
+            let pages = {
+                let mut s = self.state.borrow_mut();
+                s.current = None;
+                s.previous = None;
+                std::mem::take(&mut s.pages)
+            };
+            for page in pages {
+                page.widget.unparent();
+            }
+        }
+    }
+
+    impl WidgetImpl for MenuStack {
+        fn request_mode(&self) -> gtk::SizeRequestMode {
+            gtk::SizeRequestMode::ConstantSize
+        }
+
+        fn compute_expand(&self, hexpand: &mut bool, vexpand: &mut bool) {
+            let s = self.state.borrow();
+            let mut h = false;
+            let mut v = false;
+            for page in &s.pages {
+                h |= page.widget.compute_expand(gtk::Orientation::Horizontal);
+                v |= page.widget.compute_expand(gtk::Orientation::Vertical);
+            }
+            *hexpand = h;
+            *vexpand = v;
+        }
+
+        fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
+            self.obj().measure_animated(orientation)
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, _baseline: i32) {
+            self.obj().allocate_children(width, height);
+        }
+
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            self.obj().snapshot_children(snapshot);
+        }
+
+        fn unmap(&self) {
+            self.parent_unmap();
+            self.obj().finish_animations();
+        }
+    }
+}
+
+glib::wrapper! {
+    pub struct MenuStack(ObjectSubclass<imp::MenuStack>)
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl Default for MenuStack {
+    fn default() -> Self {
+        Self::new(RevealOrigin::default())
+    }
+}
+
+impl MenuStack {
+    pub fn new(origin: RevealOrigin) -> Self {
+        let obj: Self = glib::Object::new();
+        obj.imp().state.borrow_mut().origin = origin;
+        obj
+    }
+
+    // ---------------------------------------------------------------- public API
+
+    pub fn set_origin(&self, origin: RevealOrigin) {
+        let changed = {
+            let mut s = self.imp().state.borrow_mut();
+            let changed = s.origin != origin;
+            s.origin = origin;
+            changed
+        };
+        if changed {
+            self.queue_resize();
+        }
+    }
+
+    /// Cheap to call every update (`#[watch]`), only stores the config when it changed.
+    /// Applies to the next animation that starts.
+    pub fn set_animation(&self, animation: MenuAnimation) {
+        let mut s = self.imp().state.borrow_mut();
+        if s.config != animation {
+            s.config = animation;
+        }
+    }
+
+    pub fn is_revealed(&self) -> bool {
+        self.imp().state.borrow().revealed
+    }
+
+    /// Cheap to call every update (`#[watch]`), no-op when unchanged.
+    pub fn set_revealed(&self, revealed: bool) {
+        let mapped = WidgetExt::is_mapped(self);
+        {
+            let mut s = self.imp().state.borrow_mut();
+            if s.revealed == revealed {
+                return;
+            }
+            s.revealed = revealed;
+            let now = s.now;
+            let target = if revealed { 1.0 } else { 0.0 };
+            s.reveal = if mapped {
+                let (duration, easing) = if revealed {
+                    (s.config.open_duration_ms, s.config.open_easing)
+                } else {
+                    (s.config.close_duration_ms, s.config.close_easing)
+                };
+                Tween::animate(s.reveal.value(now), target, duration, easing)
+            } else {
+                Tween::fixed(target)
+            };
+        }
+        self.update_child_visibility();
+        self.ensure_ticking();
+        self.queue_resize();
+    }
+
+    pub fn add_named(&self, child: &impl IsA<gtk::Widget>, name: Option<&str>) {
+        let widget: gtk::Widget = child.as_ref().clone();
+        if widget.parent().is_some() {
+            tracing::warn!("MenuStack::add_named: child already has a parent, unparenting it");
+            widget.unparent();
+        }
+        widget.set_child_visible(false);
+        widget.set_parent(self);
+        {
+            let mut s = self.imp().state.borrow_mut();
+            s.pages.push(Page {
+                name: name.unwrap_or_default().to_owned(),
+                widget: widget.clone(),
+            });
+            if s.current.is_none() {
+                s.current = Some(widget);
+            }
+        }
+        self.update_child_visibility();
+        self.queue_resize();
+    }
+
+    pub fn child_by_name(&self, name: &str) -> Option<gtk::Widget> {
+        self.imp()
+            .state
+            .borrow()
+            .pages
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| p.widget.clone())
+    }
+
+    pub fn visible_child_name(&self) -> Option<String> {
+        let s = self.imp().state.borrow();
+        let current = s.current.as_ref()?;
+        s.pages
+            .iter()
+            .find(|p| &p.widget == current)
+            .map(|p| p.name.clone())
+    }
+
+    pub fn set_visible_child_name(&self, name: &str) {
+        let Some(widget) = self.child_by_name(name) else {
+            return;
+        };
+        let mapped = WidgetExt::is_mapped(self);
+        {
+            let mut s = self.imp().state.borrow_mut();
+            if s.current.as_ref() == Some(&widget) {
+                return;
+            }
+            let now = s.now;
+            let on_screen = mapped && s.reveal.value(now) > 0.001;
+            if on_screen && s.config.crossfade_duration_ms > 0 {
+                s.previous = s.current.take();
+                s.crossfade = Tween::animate(
+                    0.0,
+                    1.0,
+                    s.config.crossfade_duration_ms,
+                    Easing::EaseInOutCubic,
+                );
+            } else {
+                s.previous = None;
+                s.crossfade = Tween::fixed(1.0);
+            }
+            s.current = Some(widget);
+            s.switch_pending = on_screen;
+        }
+        self.update_child_visibility();
+        self.ensure_ticking();
+        self.queue_resize();
+    }
+
+    pub fn remove_all(&self) {
+        let pages = {
+            let mut s = self.imp().state.borrow_mut();
+            s.current = None;
+            s.previous = None;
+            s.crossfade = Tween::fixed(1.0);
+            s.switch_pending = false;
+            std::mem::take(&mut s.pages)
+        };
+        for page in pages {
+            page.widget.unparent();
+        }
+        self.queue_resize();
+    }
+
+    // ---------------------------------------------------------------- animation plumbing
+
+    fn ensure_ticking(&self) {
+        if self.imp().tick_id.borrow().is_some() {
+            return;
+        }
+        let animating = {
+            let s = self.imp().state.borrow();
+            s.tweens().iter().any(|t| !t.is_done(s.now))
+        };
+        if !animating {
+            return;
+        }
+        let id = self.add_tick_callback(|stack, clock| {
+            if stack.on_tick(clock.frame_time()) {
+                stack.imp().tick_id.replace(None);
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+        self.imp().tick_id.replace(Some(id));
+    }
+
+    /// Returns true when every animation has finished.
+    fn on_tick(&self, now: i64) -> bool {
+        let done = {
+            let mut s = self.imp().state.borrow_mut();
+            s.now = now;
+            s.reveal.begin(now);
+            s.width.begin(now);
+            s.height.begin(now);
+            s.crossfade.begin(now);
+            if s.crossfade.is_done(now) {
+                s.previous = None;
+            }
+            let done = s.tweens().iter().all(|t| t.is_done(now));
+            if done {
+                s.switch_pending = false;
+            }
+            done
+        };
+        self.update_child_visibility();
+        self.queue_resize();
+        done
+    }
+
+    fn finish_animations(&self) {
+        {
+            let mut s = self.imp().state.borrow_mut();
+            s.reveal = Tween::fixed(s.reveal.to);
+            s.width = Tween::fixed(s.width.to);
+            s.height = Tween::fixed(s.height.to);
+            s.crossfade = Tween::fixed(1.0);
+            s.previous = None;
+            s.switch_pending = false;
+        }
+        self.update_child_visibility();
+    }
+
+    fn update_child_visibility(&self) {
+        let changes: Vec<(gtk::Widget, bool)> = {
+            let s = self.imp().state.borrow();
+            let now = s.now;
+            let shown = s.revealed || !s.reveal.is_done(now);
+            let fading = !s.crossfade.is_done(now);
+            s.pages
+                .iter()
+                .map(|p| {
+                    let is_current = s.current.as_ref() == Some(&p.widget);
+                    let is_previous = fading && s.previous.as_ref() == Some(&p.widget);
+                    (p.widget.clone(), shown && (is_current || is_previous))
+                })
+                .collect()
+        };
+        for (widget, visible) in changes {
+            if widget.is_child_visible() != visible {
+                widget.set_child_visible(visible);
+            }
+        }
+    }
+
+    /// Measures the current child and retargets the size tweens if its natural size changed.
+    fn sync_size_target(&self) {
+        let current = self.imp().state.borrow().current.clone();
+        let (min_w, nat_w, min_h, nat_h) = match &current {
+            Some(child) if child.is_visible() => {
+                let (min_w, nat_w, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
+                let (min_h, nat_h, _, _) = child.measure(gtk::Orientation::Vertical, nat_w);
+                (min_w, nat_w, min_h, nat_h)
+            }
+            _ => (0, 0, 0, 0),
+        };
+        let mapped = WidgetExt::is_mapped(self);
+
+        let changed = {
+            let mut guard = self.imp().state.borrow_mut();
+            let s = &mut *guard;
+            s.child_min_width = min_w;
+            s.child_min_height = min_h;
+            let now = s.now;
+            let on_screen = mapped && s.reveal.value(now) > 0.001;
+            let animate = on_screen && (s.config.animate_content_resize || s.switch_pending);
+            let duration = s.config.resize_duration_ms;
+            let easing = s.config.resize_easing;
+            let w = retarget(&mut s.width, nat_w as f64, animate, now, duration, easing);
+            let h = retarget(&mut s.height, nat_h as f64, animate, now, duration, easing);
+            w || h
+        };
+
+        if changed {
+            self.ensure_ticking();
+        }
+    }
+
+    // ---------------------------------------------------------------- layout & drawing
+
+    fn measure_animated(&self, orientation: gtk::Orientation) -> (i32, i32, i32, i32) {
+        self.sync_size_target();
+
+        let s = self.imp().state.borrow();
+        if s.fully_hidden() {
+            return (0, 0, -1, -1);
+        }
+        let now = s.now;
+        let reveal = s.reveal.value(now).max(0.0);
+        let (child_min, full, anchor) = match orientation {
+            gtk::Orientation::Horizontal => {
+                (s.child_min_width, s.width.value(now), s.origin.horizontal())
+            }
+            _ => (s.child_min_height, s.height.value(now), s.origin.vertical()),
+        };
+        let factor = if anchor == Anchor::None { 1.0 } else { reveal };
+        let natural = (full.max(0.0) * factor).round() as i32;
+        let minimum = (child_min as f64 * factor.min(1.0)).ceil() as i32;
+        (minimum.min(natural), natural, -1, -1)
+    }
+
+    fn allocate_children(&self, width: i32, height: i32) {
+        let (children, reveal, full_w, full_h, origin, style) = {
+            let s = self.imp().state.borrow();
+            let now = s.now;
+            let mut children = Vec::with_capacity(2);
+            if let Some(current) = &s.current {
+                children.push(current.clone());
+            }
+            if let Some(previous) = &s.previous
+                && !s.crossfade.is_done(now)
+            {
+                children.push(previous.clone());
+            }
+            (
+                children,
+                s.reveal.value(now),
+                s.width.value(now),
+                s.height.value(now),
+                s.origin,
+                s.config.style,
+            )
+        };
+
+        for child in children {
+            if !child.is_child_visible() || !child.is_visible() {
+                continue;
+            }
+
+            // The child keeps its full (size-animated) size while the container is clipped
+            // smaller during reveal. During overshoot the container is bigger, so the child is
+            // stretched to fill it (a little squash & stretch).
+            let (min_w, _, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
+            let child_w = (full_w.round() as i32).max(width).max(min_w);
+            let (min_h, _, _, _) = child.measure(gtk::Orientation::Vertical, child_w);
+            let child_h = (full_h.round() as i32).max(height).max(min_h);
+
+            let x = position_on_axis(origin.horizontal(), style, width, child_w);
+            let y = position_on_axis(origin.vertical(), style, height, child_h);
+
+            let mut transform = gsk::Transform::new();
+            if style == MenuAnimationStyle::Zoom {
+                let scale = reveal.max(0.001) as f32;
+                let pivot = graphene::Point::new(
+                    pivot_on_axis(origin.horizontal(), width),
+                    pivot_on_axis(origin.vertical(), height),
+                );
+                let back = graphene::Point::new(-pivot.x(), -pivot.y());
+                transform = transform
+                    .translate(&pivot)
+                    .scale(scale, scale)
+                    .translate(&back);
+            }
+            transform = transform.translate(&graphene::Point::new(x as f32, y as f32));
+
+            child.allocate(child_w, child_h, -1, Some(transform));
+        }
+    }
+
+    fn snapshot_children(&self, snapshot: &gtk::Snapshot) {
+        let width = WidgetExt::width(self);
+        let height = WidgetExt::height(self);
+        if width <= 0 || height <= 0 {
+            return;
+        }
+
+        let (current, previous, reveal, crossfade, fading, style) = {
+            let s = self.imp().state.borrow();
+            let now = s.now;
+            (
+                s.current.clone(),
+                s.previous.clone(),
+                s.reveal.value(now),
+                s.crossfade.value(now).clamp(0.0, 1.0),
+                !s.crossfade.is_done(now),
+                s.config.style,
+            )
+        };
+
+        let base = if style.fades() {
+            reveal.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+
+        snapshot.push_clip(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32));
+        if fading && let Some(previous) = &previous {
+            self.snapshot_with_opacity(previous, snapshot, base * (1.0 - crossfade));
+        }
+        if let Some(current) = &current {
+            let alpha = if fading { base * crossfade } else { base };
+            self.snapshot_with_opacity(current, snapshot, alpha);
+        }
+        snapshot.pop();
+    }
+
+    fn snapshot_with_opacity(&self, child: &gtk::Widget, snapshot: &gtk::Snapshot, opacity: f64) {
+        if opacity <= 0.0 {
+            return;
+        }
+        if opacity >= 1.0 {
+            self.snapshot_child(child, snapshot);
+            return;
+        }
+        snapshot.push_opacity(opacity);
+        self.snapshot_child(child, snapshot);
+        snapshot.pop();
+    }
+}
+
+fn retarget(
+    tween: &mut Tween,
+    target: f64,
+    animate: bool,
+    now: i64,
+    duration_ms: u32,
+    easing: Easing,
+) -> bool {
+    if (tween.to - target).abs() < 0.5 {
+        return false;
+    }
+    *tween = if animate {
+        Tween::animate(tween.value(now), target, duration_ms, easing)
+    } else {
+        Tween::fixed(target)
+    };
+    true
+}
+
+fn position_on_axis(anchor: Anchor, style: MenuAnimationStyle, container: i32, child: i32) -> i32 {
+    match anchor {
+        Anchor::None => (container - child) / 2,
+        // Sliding: the child's far edge follows the growing edge of the container.
+        // Otherwise: the child stays pinned to the bar edge and gets uncovered.
+        Anchor::Start => {
+            if style.slides() {
+                container - child
+            } else {
+                0
+            }
+        }
+        Anchor::End => {
+            if style.slides() {
+                0
+            } else {
+                container - child
+            }
+        }
+    }
+}
+
+fn pivot_on_axis(anchor: Anchor, container: i32) -> f32 {
+    match anchor {
+        Anchor::None => container as f32 / 2.0,
+        Anchor::Start => 0.0,
+        Anchor::End => container as f32,
+    }
+}

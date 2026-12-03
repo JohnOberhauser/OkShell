@@ -3,6 +3,7 @@ use crate::menu_settings::menu_widget_list::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
+use okshell_config::schema::animation::{Easing, MenuAnimation, MenuAnimationStyle};
 use okshell_config::schema::config::{
     ConfigStoreFields, MenuStoreFields, MenusStoreFields, ScreenshareMenuStoreFields,
     VerticalMenuExpansion,
@@ -39,6 +40,7 @@ pub(crate) struct MenuSettingsModel {
     screenshare_position: Position,
     left_menu_expansion_type: VerticalMenuExpansion,
     right_menu_expansion_type: VerticalMenuExpansion,
+    animation: MenuAnimation,
     _effects: EffectScope,
 }
 
@@ -68,6 +70,15 @@ pub(crate) enum MenuSettingsInput {
     ScreensharePositionChanged(Position),
     LeftMenuExpansionChanged(VerticalMenuExpansion),
     RightMenuExpansionChanged(VerticalMenuExpansion),
+    AnimationStyleChanged(MenuAnimationStyle),
+    AnimationOpenEasingChanged(Easing),
+    AnimationOpenDurationChanged(u32),
+    AnimationCloseEasingChanged(Easing),
+    AnimationCloseDurationChanged(u32),
+    AnimationResizeEasingChanged(Easing),
+    AnimationResizeDurationChanged(u32),
+    AnimationCrossfadeDurationChanged(u32),
+    AnimationContentResizeChanged(bool),
 
     QuickSettingsWidgetListEffect(Vec<MenuWidget>),
     QuickSettingsPositionEffect(Position),
@@ -93,6 +104,7 @@ pub(crate) enum MenuSettingsInput {
     ScreensharePositionEffect(Position),
     LeftMenuExpansionEffect(VerticalMenuExpansion),
     RightMenuExpansionEffect(VerticalMenuExpansion),
+    AnimationEffect(MenuAnimation),
 }
 
 #[derive(Debug)]
@@ -209,6 +221,362 @@ impl Component for MenuSettingsModel {
                                 VerticalMenuExpansion::from_index(dd.selected())
                             ));
                         } @right_expansion_handler,
+                    },
+                },
+
+                gtk::Separator {},
+
+                gtk::Label {
+                    add_css_class: "label-large-bold",
+                    set_label: "Menu Animation",
+                    set_halign: gtk::Align::Start,
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Animation Style",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How menus appear and disappear.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&MenuAnimationStyle::display_names())),
+                        #[watch]
+                        #[block_signal(anim_style_handler)]
+                        set_selected: model.animation.style.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationStyleChanged(
+                                MenuAnimationStyle::from_index(dd.selected())
+                            ));
+                        } @anim_style_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Open Easing",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The curve used when a menu opens. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        #[watch]
+                        #[block_signal(anim_open_easing_handler)]
+                        set_selected: model.animation.open_easing.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationOpenEasingChanged(
+                                Easing::from_index(dd.selected())
+                            ));
+                        } @anim_open_easing_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 8,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Open Duration",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How long opening a menu takes, in milliseconds.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 5000.0),
+                        set_increments: (10.0, 50.0),
+                        #[watch]
+                        #[block_signal(anim_open_duration_handler)]
+                        set_value: model.animation.open_duration_ms as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationOpenDurationChanged(s.value() as u32));
+                        } @anim_open_duration_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Close Easing",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The curve used when a menu closes.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        #[watch]
+                        #[block_signal(anim_close_easing_handler)]
+                        set_selected: model.animation.close_easing.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationCloseEasingChanged(
+                                Easing::from_index(dd.selected())
+                            ));
+                        } @anim_close_easing_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 8,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Close Duration",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How long closing a menu takes, in milliseconds.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 5000.0),
+                        set_increments: (10.0, 50.0),
+                        #[watch]
+                        #[block_signal(anim_close_duration_handler)]
+                        set_value: model.animation.close_duration_ms as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationCloseDurationChanged(s.value() as u32));
+                        } @anim_close_duration_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Resize Easing",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "The curve used when a menu changes size, like when switching between menus in the same position.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::DropDown {
+                        set_width_request: 150,
+                        set_valign: gtk::Align::Center,
+                        set_model: Some(&gtk::StringList::new(&Easing::display_names())),
+                        #[watch]
+                        #[block_signal(anim_resize_easing_handler)]
+                        set_selected: model.animation.resize_easing.to_index(),
+                        connect_selected_notify[sender] => move |dd| {
+                            sender.input(MenuSettingsInput::AnimationResizeEasingChanged(
+                                Easing::from_index(dd.selected())
+                            ));
+                        } @anim_resize_easing_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 8,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Resize Duration",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How long a menu takes to change size, in milliseconds.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 5000.0),
+                        set_increments: (10.0, 50.0),
+                        #[watch]
+                        #[block_signal(anim_resize_duration_handler)]
+                        set_value: model.animation.resize_duration_ms as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationResizeDurationChanged(s.value() as u32));
+                        } @anim_resize_duration_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 8,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Crossfade Duration",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "How long menus crossfade when switching between menus in the same position, in milliseconds.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 5000.0),
+                        set_increments: (10.0, 50.0),
+                        #[watch]
+                        #[block_signal(anim_crossfade_duration_handler)]
+                        set_value: model.animation.crossfade_duration_ms as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationCrossfadeDurationChanged(s.value() as u32));
+                        } @anim_crossfade_duration_handler,
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 20,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Animate Content Resizing",
+                            set_hexpand: true,
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            set_label: "Also animate size changes caused by a menu's own content, like lists expanding or search results filtering.",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::Switch {
+                        set_valign: gtk::Align::Center,
+                        #[watch]
+                        #[block_signal(anim_content_resize_handler)]
+                        set_active: model.animation.animate_content_resize,
+                        connect_active_notify[sender] => move |s| {
+                            sender.input(MenuSettingsInput::AnimationContentResizeChanged(s.is_active()));
+                        } @anim_content_resize_handler,
                     },
                 },
 
@@ -896,6 +1264,13 @@ impl Component for MenuSettingsModel {
         let sender_clone = sender.clone();
         effects.push(move |_| {
             let config = config_manager().config();
+            let value = config.menus().animation().get();
+            sender_clone.input(MenuSettingsInput::AnimationEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let config = config_manager().config();
             let value = config.menus().quick_settings_menu().position().get();
             sender_clone.input(MenuSettingsInput::QuickSettingsPositionEffect(value));
         });
@@ -1267,6 +1642,11 @@ impl Component for MenuSettingsModel {
                 .menus()
                 .right_menu_expansion_type()
                 .get_untracked(),
+            animation: config_manager()
+                .config()
+                .menus()
+                .animation()
+                .get_untracked(),
             _effects: effects,
         };
 
@@ -1426,6 +1806,60 @@ impl Component for MenuSettingsModel {
                     config.menus.right_menu_expansion_type = expansion_type;
                 });
             }
+            MenuSettingsInput::AnimationStyleChanged(style) => {
+                self.animation.style = style;
+                config_manager().update_config(|config| {
+                    config.menus.animation.style = style;
+                });
+            }
+            MenuSettingsInput::AnimationOpenEasingChanged(easing) => {
+                self.animation.open_easing = easing;
+                config_manager().update_config(|config| {
+                    config.menus.animation.open_easing = easing;
+                });
+            }
+            MenuSettingsInput::AnimationOpenDurationChanged(ms) => {
+                self.animation.open_duration_ms = ms;
+                config_manager().update_config(|config| {
+                    config.menus.animation.open_duration_ms = ms;
+                });
+            }
+            MenuSettingsInput::AnimationCloseEasingChanged(easing) => {
+                self.animation.close_easing = easing;
+                config_manager().update_config(|config| {
+                    config.menus.animation.close_easing = easing;
+                });
+            }
+            MenuSettingsInput::AnimationCloseDurationChanged(ms) => {
+                self.animation.close_duration_ms = ms;
+                config_manager().update_config(|config| {
+                    config.menus.animation.close_duration_ms = ms;
+                });
+            }
+            MenuSettingsInput::AnimationResizeEasingChanged(easing) => {
+                self.animation.resize_easing = easing;
+                config_manager().update_config(|config| {
+                    config.menus.animation.resize_easing = easing;
+                });
+            }
+            MenuSettingsInput::AnimationResizeDurationChanged(ms) => {
+                self.animation.resize_duration_ms = ms;
+                config_manager().update_config(|config| {
+                    config.menus.animation.resize_duration_ms = ms;
+                });
+            }
+            MenuSettingsInput::AnimationCrossfadeDurationChanged(ms) => {
+                self.animation.crossfade_duration_ms = ms;
+                config_manager().update_config(|config| {
+                    config.menus.animation.crossfade_duration_ms = ms;
+                });
+            }
+            MenuSettingsInput::AnimationContentResizeChanged(enabled) => {
+                self.animation.animate_content_resize = enabled;
+                config_manager().update_config(|config| {
+                    config.menus.animation.animate_content_resize = enabled;
+                });
+            }
             MenuSettingsInput::QuickSettingsWidgetListEffect(widgets) => {
                 self.quick_settings_widget_list_controller
                     .emit(MenuWidgetListInput::SetWidgetsEffect(widgets));
@@ -1504,6 +1938,9 @@ impl Component for MenuSettingsModel {
             }
             MenuSettingsInput::RightMenuExpansionEffect(expansion) => {
                 self.right_menu_expansion_type = expansion;
+            }
+            MenuSettingsInput::AnimationEffect(animation) => {
+                self.animation = animation;
             }
         }
 

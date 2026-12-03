@@ -1,19 +1,19 @@
 use crate::bars::bar::{BarInit, BarInput, BarModel, BarOutput, BarType};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_common::box_with_resize::BoxWithResize;
-use okshell_common::diagonal_revealer::DiagonalRevealer;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
+use okshell_config::schema::animation::MenuAnimation;
 use okshell_config::schema::config::*;
 use okshell_config::schema::position::Position;
 use reactive_graph::traits::*;
-use relm4::RelmRemoveAllExt;
 use relm4::gtk::{self, Widget, gdk, glib, prelude::*};
 use relm4::prelude::*;
 use tracing::info;
 
 use crate::frame_draw_widget::FrameDrawWidget;
 use crate::frame_spacer::{FrameSpacerInit, FrameSpacerInput, FrameSpacerModel};
+use crate::menu_stack::{MenuStack, RevealOrigin};
 use crate::menus::menu::MenuInput::ForwardHyprlandScreenshareReply;
 use crate::menus::menu::{MenuInit, MenuInput, MenuModel, MenuOutput, MenuType};
 
@@ -33,6 +33,7 @@ pub struct Frame {
     right_bar: Controller<BarModel>,
     left_menu_expansion_type: VerticalMenuExpansion,
     right_menu_expansion_type: VerticalMenuExpansion,
+    menu_animation: MenuAnimation,
     left_revealed: bool,
     right_revealed: bool,
     top_revealed: bool,
@@ -62,6 +63,7 @@ pub enum FrameInput {
     QueueFrameRedraw,
     SetLeftMenuExpansionType(VerticalMenuExpansion),
     SetRightMenuExpansionType(VerticalMenuExpansion),
+    SetMenuAnimation(MenuAnimation),
     RepositionMenus(
         Position,
         Position,
@@ -142,47 +144,40 @@ impl Component for Frame {
                             #[name = "left_revealer_container"]
                             append = &BoxWithResize::new() -> BoxWithResize {
 
-                                #[name = "left_revealer"]
-                                append = &gtk::Revealer {
-                                    set_transition_type: gtk::RevealerTransitionType::SlideRight,
-                                    #[watch]
-                                    set_reveal_child: model.left_revealed,
+                                append = &gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_vexpand: true,
+                                    set_hexpand: false,
 
-                                    gtk::Box {
-                                        set_orientation: gtk::Orientation::Vertical,
-                                        set_vexpand: true,
-                                        set_hexpand: false,
-
-                                        #[name = "top_left_expander"]
-                                        BoxWithResize::new() -> BoxWithResize {
-                                            set_hexpand: true,
-                                            #[watch]
-                                            set_vexpand: match model.left_menu_expansion_type {
-                                                VerticalMenuExpansion::AlwaysExpanded => {false}
-                                                VerticalMenuExpansion::ExpandBothWays => {true}
-                                                VerticalMenuExpansion::ExpandDown => {false}
-                                                VerticalMenuExpansion::ExpandUp => {true}
-                                            },
+                                    #[name = "top_left_expander"]
+                                    BoxWithResize::new() -> BoxWithResize {
+                                        set_hexpand: true,
+                                        #[watch]
+                                        set_vexpand: match model.left_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => {false}
+                                            VerticalMenuExpansion::ExpandBothWays => {true}
+                                            VerticalMenuExpansion::ExpandDown => {false}
+                                            VerticalMenuExpansion::ExpandUp => {true}
                                         },
+                                    },
 
-                                        #[name = "left_stack"]
-                                        gtk::Stack {
-                                            set_transition_type: gtk::StackTransitionType::Crossfade,
-                                            set_transition_duration: 200,
-                                            set_vhomogeneous: false,
-                                            set_hhomogeneous: false,
-                                        },
+                                    #[name = "left_stack"]
+                                    MenuStack::new(RevealOrigin::Left) -> MenuStack {
+                                        #[watch]
+                                        set_animation: model.menu_animation,
+                                        #[watch]
+                                        set_revealed: model.left_revealed,
+                                    },
 
-                                        #[name = "bottom_left_expander"]
-                                        BoxWithResize::new() -> BoxWithResize {
-                                            set_hexpand: true,
-                                            #[watch]
-                                            set_vexpand: match model.left_menu_expansion_type {
-                                                VerticalMenuExpansion::AlwaysExpanded => {false}
-                                                VerticalMenuExpansion::ExpandBothWays => {true}
-                                                VerticalMenuExpansion::ExpandDown => {true}
-                                                VerticalMenuExpansion::ExpandUp => {false}
-                                            },
+                                    #[name = "bottom_left_expander"]
+                                    BoxWithResize::new() -> BoxWithResize {
+                                        set_hexpand: true,
+                                        #[watch]
+                                        set_vexpand: match model.left_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => {false}
+                                            VerticalMenuExpansion::ExpandBothWays => {true}
+                                            VerticalMenuExpansion::ExpandDown => {true}
+                                            VerticalMenuExpansion::ExpandUp => {false}
                                         },
                                     },
                                 },
@@ -204,19 +199,12 @@ impl Component for Frame {
                                     #[name = "top_left_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "top_left_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "top_left_stack"]
+                                        append = &MenuStack::new(RevealOrigin::TopLeft) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.top_left_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "top_left_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
 
@@ -237,19 +225,12 @@ impl Component for Frame {
                                     #[name = "bottom_left_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "bottom_left_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "bottom_left_stack"]
+                                        append = &MenuStack::new(RevealOrigin::BottomLeft) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.bottom_left_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "bottom_left_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
 
@@ -278,19 +259,12 @@ impl Component for Frame {
                                     #[name = "top_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "top_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "top_stack"]
+                                        append = &MenuStack::new(RevealOrigin::Top) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.top_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "top_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
 
@@ -315,19 +289,12 @@ impl Component for Frame {
                                     #[name = "bottom_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "bottom_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "bottom_stack"]
+                                        append = &MenuStack::new(RevealOrigin::Bottom) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.bottom_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "bottom_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
 
@@ -356,19 +323,12 @@ impl Component for Frame {
                                     #[name = "top_right_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "top_right_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "top_right_stack"]
+                                        append = &MenuStack::new(RevealOrigin::TopRight) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.top_right_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "top_right_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
                                 },
@@ -389,19 +349,12 @@ impl Component for Frame {
                                     #[name = "bottom_right_revealer_container"]
                                     BoxWithResize::new() -> BoxWithResize {
 
-                                        #[name = "bottom_right_revealer"]
-                                        append = &DiagonalRevealer::new() {
+                                        #[name = "bottom_right_stack"]
+                                        append = &MenuStack::new(RevealOrigin::BottomRight) -> MenuStack {
+                                            #[watch]
+                                            set_animation: model.menu_animation,
                                             #[watch]
                                             set_revealed: model.bottom_right_revealed,
-
-                                            #[wrap(Some)]
-                                            #[name = "bottom_right_stack"]
-                                            set_child = &gtk::Stack {
-                                                set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
-                                                set_vhomogeneous: false,
-                                                set_hhomogeneous: false,
-                                            },
                                         },
                                     },
                                 },
@@ -414,47 +367,40 @@ impl Component for Frame {
                             #[name = "right_revealer_container"]
                             append = &BoxWithResize::new() -> BoxWithResize {
 
-                                #[name = "right_revealer"]
-                                append = &gtk::Revealer {
-                                    set_transition_type: gtk::RevealerTransitionType::SlideLeft,
-                                    #[watch]
-                                    set_reveal_child: model.right_revealed,
+                                append = &gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_vexpand: true,
+                                    set_hexpand: false,
 
-                                    gtk::Box {
-                                        set_orientation: gtk::Orientation::Vertical,
-                                        set_vexpand: true,
-                                        set_hexpand: false,
-
-                                        #[name = "top_right_expander"]
-                                        BoxWithResize::new() -> BoxWithResize {
-                                            set_hexpand: true,
-                                            #[watch]
-                                            set_vexpand: match model.right_menu_expansion_type {
-                                                VerticalMenuExpansion::AlwaysExpanded => {false}
-                                                VerticalMenuExpansion::ExpandBothWays => {true}
-                                                VerticalMenuExpansion::ExpandDown => {false}
-                                                VerticalMenuExpansion::ExpandUp => {true}
-                                            },
+                                    #[name = "top_right_expander"]
+                                    BoxWithResize::new() -> BoxWithResize {
+                                        set_hexpand: true,
+                                        #[watch]
+                                        set_vexpand: match model.right_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => {false}
+                                            VerticalMenuExpansion::ExpandBothWays => {true}
+                                            VerticalMenuExpansion::ExpandDown => {false}
+                                            VerticalMenuExpansion::ExpandUp => {true}
                                         },
+                                    },
 
-                                        #[name = "right_stack"]
-                                        gtk::Stack {
-                                            set_transition_type: gtk::StackTransitionType::Crossfade,
-                                            set_transition_duration: 200,
-                                            set_vhomogeneous: false,
-                                            set_hhomogeneous: false,
-                                        },
+                                    #[name = "right_stack"]
+                                    MenuStack::new(RevealOrigin::Right) -> MenuStack {
+                                        #[watch]
+                                        set_animation: model.menu_animation,
+                                        #[watch]
+                                        set_revealed: model.right_revealed,
+                                    },
 
-                                        #[name = "bottom_right_expander"]
-                                        BoxWithResize::new() -> BoxWithResize {
-                                            set_hexpand: true,
-                                            #[watch]
-                                            set_vexpand: match model.right_menu_expansion_type {
-                                                VerticalMenuExpansion::AlwaysExpanded => {false}
-                                                VerticalMenuExpansion::ExpandBothWays => {true}
-                                                VerticalMenuExpansion::ExpandDown => {true}
-                                                VerticalMenuExpansion::ExpandUp => {false}
-                                            },
+                                    #[name = "bottom_right_expander"]
+                                    BoxWithResize::new() -> BoxWithResize {
+                                        set_hexpand: true,
+                                        #[watch]
+                                        set_vexpand: match model.right_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => {false}
+                                            VerticalMenuExpansion::ExpandBothWays => {true}
+                                            VerticalMenuExpansion::ExpandDown => {true}
+                                            VerticalMenuExpansion::ExpandUp => {false}
                                         },
                                     },
                                 },
@@ -511,6 +457,7 @@ impl Component for Frame {
 
         let left_menu_expansion_type = untracked_config.menus.left_menu_expansion_type;
         let right_menu_expansion_type = untracked_config.menus.right_menu_expansion_type;
+        let menu_animation = untracked_config.menus.animation;
 
         let top_bar: Controller<BarModel> =
             Self::build_bar(&sender, BarType::Top, params.monitor.clone());
@@ -554,6 +501,14 @@ impl Component for Frame {
             let config = config.clone();
             let expansion_type = config.menus().right_menu_expansion_type().get();
             sender_clone.input(FrameInput::SetRightMenuExpansionType(expansion_type));
+        });
+
+        let config = base_config.clone();
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let config = config.clone();
+            let animation = config.menus().animation().get();
+            sender_clone.input(FrameInput::SetMenuAnimation(animation));
         });
 
         let menu_config = base_config.clone();
@@ -642,6 +597,7 @@ impl Component for Frame {
             right_bar,
             left_menu_expansion_type,
             right_menu_expansion_type,
+            menu_animation,
             left_revealed: false,
             right_revealed: false,
             top_revealed: false,
@@ -693,6 +649,9 @@ impl Component for Frame {
             }
             FrameInput::SetRightMenuExpansionType(expansion_type) => {
                 self.right_menu_expansion_type = expansion_type;
+            }
+            FrameInput::SetMenuAnimation(animation) => {
+                self.menu_animation = animation;
             }
             FrameInput::RepositionMenus(
                 clock_menu_position,

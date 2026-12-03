@@ -1,3 +1,4 @@
+use crate::schema::animation::MenuAnimation;
 use crate::schema::bar_widgets::{BarWidget, HyprlandWorkspacesConfig};
 use crate::schema::content_fit::ContentFit;
 use crate::schema::location_query::{LocationQueryConfig, OrdF64};
@@ -249,6 +250,7 @@ pub struct Menus {
     pub screenshare_menu: ScreenshareMenu,
     pub left_menu_expansion_type: VerticalMenuExpansion,
     pub right_menu_expansion_type: VerticalMenuExpansion,
+    pub animation: MenuAnimation,
 }
 
 impl Default for Menus {
@@ -340,6 +342,7 @@ impl Default for Menus {
             },
             left_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
             right_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
+            animation: MenuAnimation::default(),
         }
     }
 }
