@@ -12,10 +12,16 @@ use wayle_cava::{CavaService, InputMethod};
 const BAR_SPACING: i32 = 1;
 /// Cava values are normalized to 0.0..=1.0.
 const MAX_VALUE: f64 = 1.0;
-/// Frames whose loudest value is below this are treated as silence and not drawn.
-const SILENCE_THRESHOLD: f64 = 0.001;
+/// Frames whose loudest value is at or below this are fully hidden.
+const SILENCE_THRESHOLD: f64 = 0.02;
+/// Frames whose loudest value is at or above this are fully opaque; between
+/// this and `SILENCE_THRESHOLD` the waveform fades out.
+const FADE_OUT_LEVEL: f64 = 0.15;
 /// Used when the stroke node reports no border width.
 const DEFAULT_STROKE_WIDTH: f64 = 1.0;
+/// How far from the center line the waveform fades in, as a fraction of the
+/// full amplitude. At the center line it is fully transparent.
+const CENTER_FADE: f64 = 0.35;
 
 /// Settings not exposed in `CavaConfig`.
 const FRAMERATE: u32 = 30;
@@ -263,7 +269,11 @@ fn draw_waveform(
     if values.is_empty() {
         return;
     }
-    if values.iter().all(|v| *v < SILENCE_THRESHOLD) {
+    // Fade the whole shape out as the loudest value drops toward silence,
+    // instead of it popping out of existence at the threshold.
+    let peak = values.iter().fold(0.0_f64, |m, v| m.max(*v));
+    let visibility = fade_out(peak);
+    if visibility <= 0.0 {
         return;
     }
 
@@ -312,18 +322,48 @@ fn draw_waveform(
     smooth_through(cr, &lower);
     cr.close_path();
 
-    cr.set_source_rgba(
+    let (r, g, b, a) = (
         color.red() as f64,
         color.green() as f64,
         color.blue() as f64,
-        color.alpha() as f64,
+        color.alpha() as f64 * visibility,
     );
+
+    if fill || thickness <= 0.0 {
+        cr.set_source_rgba(r, g, b, a);
+    } else {
+        // Outline only: fade to transparent on the center line so quiet
+        // stretches (and the tapered ends) don't leave a flat line behind.
+        let fade = (amplitude * CENTER_FADE).max(stroke_width);
+        let gradient = if vertical {
+            cairo::LinearGradient::new(0.0, 0.0, thickness, 0.0)
+        } else {
+            cairo::LinearGradient::new(0.0, 0.0, 0.0, thickness)
+        };
+        let offset = |px: f64| (px / thickness).clamp(0.0, 1.0);
+        gradient.add_color_stop_rgba(0.0, r, g, b, a);
+        gradient.add_color_stop_rgba(offset(center - fade), r, g, b, a);
+        gradient.add_color_stop_rgba(offset(center), r, g, b, 0.0);
+        gradient.add_color_stop_rgba(offset(center + fade), r, g, b, a);
+        gradient.add_color_stop_rgba(1.0, r, g, b, a);
+        if cr.set_source(&gradient).is_err() {
+            cr.set_source_rgba(r, g, b, a);
+        }
+    }
     cr.set_line_width(stroke_width);
     cr.set_line_join(cairo::LineJoin::Round);
     if fill {
         let _ = cr.fill_preserve();
     }
     let _ = cr.stroke();
+}
+
+/// Opacity for a frame whose loudest value is `peak`: 0 at or below
+/// `SILENCE_THRESHOLD`, easing up to 1 at `FADE_OUT_LEVEL`.
+fn fade_out(peak: f64) -> f64 {
+    let t = ((peak - SILENCE_THRESHOLD) / (FADE_OUT_LEVEL - SILENCE_THRESHOLD)).clamp(0.0, 1.0);
+    // Smoothstep, so the fade has no hard corners at either end.
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Continues the current path through `points` (starting from `points[0]`,
