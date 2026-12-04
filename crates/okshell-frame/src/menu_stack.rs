@@ -167,6 +167,15 @@ pub struct State {
     crossfade: Tween,
     child_min_width: i32,
     child_min_height: i32,
+    /// The current child's natural size, unanimated.
+    natural_width: i32,
+    natural_height: i32,
+    /// How much space the parent actually has for us, learned when it gives us less than our
+    /// natural size at rest (e.g. a menu taller than the screen). Size animations run between
+    /// visible sizes so a 1500px menu on a 1000px screen doesn't animate (and overshoot) over
+    /// 500px nobody can see.
+    available_width: Option<i32>,
+    available_height: Option<i32>,
     /// Set by a child switch so the resize animates even if `animate_content_resize` is off.
     switch_pending: bool,
     now: i64,
@@ -188,6 +197,10 @@ impl Default for State {
             crossfade: Tween::fixed(1.0),
             child_min_width: 0,
             child_min_height: 0,
+            natural_width: 0,
+            natural_height: 0,
+            available_width: None,
+            available_height: None,
             switch_pending: false,
             now: 0,
         }
@@ -197,6 +210,29 @@ impl Default for State {
 impl State {
     fn tweens(&self) -> [Tween; 4] {
         [self.reveal, self.width, self.height, self.crossfade]
+    }
+
+    /// The size along one axis before the reveal factor: the animated value while a resize is
+    /// running, otherwise the real natural size (so the parent can tell us what fits).
+    fn full_size(&self, orientation: gtk::Orientation) -> f64 {
+        let (tween, natural) = match orientation {
+            gtk::Orientation::Horizontal => (&self.width, self.natural_width),
+            _ => (&self.height, self.natural_height),
+        };
+        if tween.is_done(self.now) {
+            natural as f64
+        } else {
+            tween.value(self.now).max(0.0)
+        }
+    }
+
+    /// Learned available space, or `fallback` (the window size) before anything is learned.
+    fn available(&self, orientation: gtk::Orientation, fallback: f64) -> f64 {
+        let available = match orientation {
+            gtk::Orientation::Horizontal => self.available_width,
+            _ => self.available_height,
+        };
+        available.map_or(fallback, |a| a as f64)
     }
 
     fn fully_hidden(&self) -> bool {
@@ -326,6 +362,26 @@ impl MenuStack {
         };
         if changed {
             self.queue_allocate();
+        }
+    }
+
+    /// Overrides whether the stack expands vertically. `None` restores the default, which is to
+    /// expand if any of its menus does (like `gtk::Stack`). When spacers around the stack decide
+    /// where the extra space goes (expand up/down/both ways), pass `Some(false)` so the stack
+    /// doesn't take a share of it and show it as empty space under shorter menus.
+    /// Cheap to `#[watch]`.
+    pub fn set_vexpand_override(&self, expand: Option<bool>) {
+        match expand {
+            Some(expand) => {
+                if !self.is_vexpand_set() || self.vexpands() != expand {
+                    self.set_vexpand(expand);
+                }
+            }
+            None => {
+                if self.is_vexpand_set() {
+                    self.set_vexpand_set(false);
+                }
+            }
         }
     }
 
@@ -561,25 +617,56 @@ impl MenuStack {
             _ => (0, 0, 0, 0),
         };
         let mapped = WidgetExt::is_mapped(self);
+        let window_w = self.window_size(gtk::Orientation::Horizontal);
+        let window_h = self.window_size(gtk::Orientation::Vertical);
 
         let changed = {
             let mut guard = self.imp().state.borrow_mut();
             let s = &mut *guard;
             s.child_min_width = min_w;
             s.child_min_height = min_h;
+            s.natural_width = nat_w;
+            s.natural_height = nat_h;
+            let avail_w = s.available(gtk::Orientation::Horizontal, window_w);
+            let avail_h = s.available(gtk::Orientation::Vertical, window_h);
             let now = s.now;
             let on_screen = mapped && s.reveal.value(now) > 0.001;
             let animate = on_screen && (s.config.animate_content_resize || s.switch_pending);
             let duration = s.config.resize_duration_ms;
             let curve = Curve::new(s.config.resize_ease, s.config.resize_ease_type, &s.config);
-            let w = retarget(&mut s.width, nat_w as f64, animate, now, duration, curve);
-            let h = retarget(&mut s.height, nat_h as f64, animate, now, duration, curve);
+            let w = retarget(
+                &mut s.width,
+                nat_w as f64,
+                avail_w,
+                animate,
+                now,
+                duration,
+                curve,
+            );
+            let h = retarget(
+                &mut s.height,
+                nat_h as f64,
+                avail_h,
+                animate,
+                now,
+                duration,
+                curve,
+            );
             w || h
         };
 
         if changed {
             self.ensure_ticking();
         }
+    }
+
+    /// The window size along an axis: an upper bound on the space we can ever get.
+    fn window_size(&self, orientation: gtk::Orientation) -> f64 {
+        let size = self.root().map_or(0, |root| match orientation {
+            gtk::Orientation::Horizontal => WidgetExt::width(root.upcast_ref::<gtk::Widget>()),
+            _ => WidgetExt::height(root.upcast_ref::<gtk::Widget>()),
+        });
+        if size > 0 { size as f64 } else { f64::INFINITY }
     }
 
     // ---------------------------------------------------------------- layout & drawing
@@ -594,10 +681,16 @@ impl MenuStack {
         let now = s.now;
         let reveal = s.reveal.value(now).max(0.0);
         let (child_min, full, anchor) = match orientation {
-            gtk::Orientation::Horizontal => {
-                (s.child_min_width, s.width.value(now), s.origin.horizontal())
-            }
-            _ => (s.child_min_height, s.height.value(now), s.origin.vertical()),
+            gtk::Orientation::Horizontal => (
+                s.child_min_width,
+                s.full_size(gtk::Orientation::Horizontal),
+                s.origin.horizontal(),
+            ),
+            _ => (
+                s.child_min_height,
+                s.full_size(gtk::Orientation::Vertical),
+                s.origin.vertical(),
+            ),
         };
         let factor = if anchor == Anchor::None { 1.0 } else { reveal };
         let natural = (full.max(0.0) * factor).round() as i32;
@@ -606,7 +699,39 @@ impl MenuStack {
     }
 
     fn allocate_children(&self, width: i32, height: i32) {
-        let (children, reveal, expected_w, expected_h, origin, style, cross_align) = {
+        // On axes the menu doesn't reveal along, an expanding stack should hand its whole
+        // allocation to the content, also mid-animation, so it doesn't change size at the end.
+        let origin_now = self.imp().state.borrow().origin;
+        let fill_w = origin_now.horizontal() == Anchor::None
+            && WidgetExt::compute_expand(self, gtk::Orientation::Horizontal);
+        let fill_h = origin_now.vertical() == Anchor::None
+            && WidgetExt::compute_expand(self, gtk::Orientation::Vertical);
+
+        {
+            let mut s = self.imp().state.borrow_mut();
+            let now = s.now;
+            let settled = s.revealed && s.reveal.is_done(now);
+            if settled && s.width.is_done(now) {
+                s.available_width = learn_available(s.available_width, width, s.natural_width);
+            }
+            if settled && s.height.is_done(now) {
+                s.available_height = learn_available(s.available_height, height, s.natural_height);
+            }
+        }
+        let window_w = self.window_size(gtk::Orientation::Horizontal);
+        let window_h = self.window_size(gtk::Orientation::Vertical);
+
+        let (
+            children,
+            reveal,
+            expected_w,
+            expected_h,
+            avail_w,
+            avail_h,
+            origin,
+            style,
+            cross_align,
+        ) = {
             let s = self.imp().state.borrow();
             let now = s.now;
             let mut children = Vec::with_capacity(2);
@@ -627,8 +752,10 @@ impl MenuStack {
                 }
             };
             // What measure() asked for this frame (including any overshoot).
-            let expected_w = (s.width.value(now).max(0.0) * factor(s.origin.horizontal())).round();
-            let expected_h = (s.height.value(now).max(0.0) * factor(s.origin.vertical())).round();
+            let expected_w =
+                (s.full_size(gtk::Orientation::Horizontal) * factor(s.origin.horizontal())).round();
+            let expected_h =
+                (s.full_size(gtk::Orientation::Vertical) * factor(s.origin.vertical())).round();
             // Content only tracks the moving edge while opening/closing. Once open, a resize
             // should uncover/cover content pinned to the bar instead of sliding it around.
             let style = if s.reveal.is_done(now) && s.config.style.slides() {
@@ -641,6 +768,8 @@ impl MenuStack {
                 reveal,
                 expected_w as i32,
                 expected_h as i32,
+                s.available(gtk::Orientation::Horizontal, window_w),
+                s.available(gtk::Orientation::Vertical, window_h),
                 s.origin,
                 style,
                 s.cross_align,
@@ -652,19 +781,12 @@ impl MenuStack {
                 continue;
             }
 
-            // Content always gets its own resting size so overshooting easings only move the
-            // container edge, never the content. The one exception is when the parent hands us
-            // more space than we asked for (hexpand/vexpand), which the content should fill.
+            // Content gets its own resting size so overshooting easings only move the container
+            // edge, never the content. See `content_size` for the exceptions.
             let (min_w, nat_w, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
-            let mut child_w = nat_w.max(min_w);
-            if width > expected_w + 1 {
-                child_w = child_w.max(width);
-            }
+            let child_w = content_size(min_w, nat_w, avail_w, width, expected_w, fill_w);
             let (min_h, nat_h, _, _) = child.measure(gtk::Orientation::Vertical, child_w);
-            let mut child_h = nat_h.max(min_h);
-            if height > expected_h + 1 {
-                child_h = child_h.max(height);
-            }
+            let child_h = content_size(min_h, nat_h, avail_h, height, expected_h, fill_h);
 
             let x = position_on_axis(origin.horizontal(), style, cross_align, width, child_w);
             let y = position_on_axis(origin.vertical(), style, cross_align, height, child_h);
@@ -742,21 +864,72 @@ impl MenuStack {
 
 fn retarget(
     tween: &mut Tween,
-    target: f64,
+    natural: f64,
+    available: f64,
     animate: bool,
     now: i64,
     duration_ms: u32,
     curve: Curve,
 ) -> bool {
+    let target = natural.min(available);
     if (tween.to - target).abs() < 0.5 {
         return false;
     }
     *tween = if animate {
-        Tween::animate(tween.value(now), target, duration_ms, curve)
+        let from = tween.value(now).min(available);
+        Tween::animate(from, target, duration_ms, curve)
     } else {
         Tween::fixed(target)
     };
     true
+}
+
+/// The size to give the content along one axis.
+///
+/// - `fill`: the stack is expanding on this axis, so the content takes the whole allocation.
+/// - The parent gave us less than we asked for (e.g. a menu taller than the screen): the content
+///   gets the space that's actually there, so scrolled windows scroll instead of being clipped.
+/// - The parent gave us more than we asked for: the content fills it.
+/// - Otherwise the content gets its natural size, even while the container overshoots.
+///
+/// Natural size is capped at the space known to be available, so content that will end up
+/// scrolling gets its final size from the first frame of a switch.
+fn content_size(
+    min: i32,
+    natural: i32,
+    available: f64,
+    allocated: i32,
+    expected: i32,
+    fill: bool,
+) -> i32 {
+    let natural = if available.is_finite() {
+        natural.min(available as i32)
+    } else {
+        natural
+    };
+    let size = if fill {
+        allocated
+    } else if allocated + 1 < expected {
+        natural.min(allocated)
+    } else if allocated > expected + 1 {
+        natural.max(allocated)
+    } else {
+        natural
+    };
+    size.max(min)
+}
+
+/// Update what we know about the space the parent has, from an allocation at rest.
+fn learn_available(known: Option<i32>, allocated: i32, natural: i32) -> Option<i32> {
+    if allocated + 1 < natural {
+        // Asked for more than we got: this is exactly the space there is.
+        Some(allocated)
+    } else if known.is_some_and(|known| allocated > known) {
+        // Got more than we thought was there; the space grew, so forget the old limit.
+        None
+    } else {
+        known
+    }
 }
 
 fn position_on_axis(

@@ -167,10 +167,17 @@ impl Component for Frame {
                                         set_animation: model.menu_animation,
                                         #[watch]
                                         set_cross_align: match model.left_menu_expansion_type {
-                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Fill,
+                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Start,
                                             VerticalMenuExpansion::ExpandBothWays => gtk::Align::Center,
                                             VerticalMenuExpansion::ExpandDown => gtk::Align::Start,
                                             VerticalMenuExpansion::ExpandUp => gtk::Align::End,
+                                        },
+                                        // The spacers above/below decide where extra space goes, so
+                                        // the stack must not grab a share of it (shows as padding).
+                                        #[watch]
+                                        set_vexpand_override: match model.left_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => None,
+                                            _ => Some(false),
                                         },
                                         #[watch]
                                         set_revealed: model.left_revealed,
@@ -397,10 +404,17 @@ impl Component for Frame {
                                         set_animation: model.menu_animation,
                                         #[watch]
                                         set_cross_align: match model.right_menu_expansion_type {
-                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Fill,
+                                            VerticalMenuExpansion::AlwaysExpanded => gtk::Align::Start,
                                             VerticalMenuExpansion::ExpandBothWays => gtk::Align::Center,
                                             VerticalMenuExpansion::ExpandDown => gtk::Align::Start,
                                             VerticalMenuExpansion::ExpandUp => gtk::Align::End,
+                                        },
+                                        // The spacers above/below decide where extra space goes, so
+                                        // the stack must not grab a share of it (shows as padding).
+                                        #[watch]
+                                        set_vexpand_override: match model.right_menu_expansion_type {
+                                            VerticalMenuExpansion::AlwaysExpanded => None,
+                                            _ => Some(false),
                                         },
                                         #[watch]
                                         set_revealed: model.right_revealed,
