@@ -49,6 +49,7 @@ pub mod seoul;
 pub mod solarized_dark;
 pub mod solarized_light;
 pub mod solitude;
+pub mod space_duck;
 pub mod sunset_cloud;
 pub mod synthwave_84;
 pub mod tokyo_night;

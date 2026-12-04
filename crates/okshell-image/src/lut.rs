@@ -60,6 +60,7 @@ const CLUT_SEOUL: &[u8] = include_bytes!("../cluts/seoul.bin");
 const CLUT_SOLARIZED_DARK: &[u8] = include_bytes!("../cluts/solarized_dark.bin");
 const CLUT_SOLARIZED_LIGHT: &[u8] = include_bytes!("../cluts/solarized_light.bin");
 const CLUT_SOLITUDE: &[u8] = include_bytes!("../cluts/solitude.bin");
+const CLUT_SPACE_DUCK: &[u8] = include_bytes!("../cluts/space_duck.bin");
 const CLUT_SUNSET_CLOUD: &[u8] = include_bytes!("../cluts/sunset_cloud.bin");
 const CLUT_SYNTHWAVE_84: &[u8] = include_bytes!("../cluts/synthwave_84.bin");
 const CLUT_TOKYO_NIGHT: &[u8] = include_bytes!("../cluts/tokyo_night.bin");
@@ -123,6 +124,7 @@ pub fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
         Themes::SolarizedDark => Some(CLUT_SOLARIZED_DARK),
         Themes::SolarizedLight => Some(CLUT_SOLARIZED_LIGHT),
         Themes::Solitude => Some(CLUT_SOLITUDE),
+        Themes::SpaceDuck => Some(CLUT_SPACE_DUCK),
         Themes::SunsetCloud => Some(CLUT_SUNSET_CLOUD),
         Themes::Synthwave84 => Some(CLUT_SYNTHWAVE_84),
         Themes::TokyoNight => Some(CLUT_TOKYO_NIGHT),

@@ -143,6 +143,7 @@ fn static_themes() -> Vec<(&'static str, Themes)> {
         ("solarized_dark", Themes::SolarizedDark),
         ("solarized_light", Themes::SolarizedLight),
         ("solitude", Themes::Solitude),
+        ("space_duck", Themes::SpaceDuck),
         ("sunset_cloud", Themes::SunsetCloud),
         ("synthwave_84", Themes::Synthwave84),
         ("tokyo_night", Themes::TokyoNight),

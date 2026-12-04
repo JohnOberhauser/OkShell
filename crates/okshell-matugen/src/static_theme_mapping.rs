@@ -50,6 +50,7 @@ use crate::static_themes::seoul::seoul;
 use crate::static_themes::solarized_dark::solarized_dark;
 use crate::static_themes::solarized_light::solarized_light;
 use crate::static_themes::solitude::solitude;
+use crate::static_themes::space_duck::space_duck;
 use crate::static_themes::sunset_cloud::sunset_cloud;
 use crate::static_themes::synthwave_84::synthwave84;
 use crate::static_themes::tokyo_night::tokyo_night;
@@ -113,6 +114,7 @@ pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenT
         Themes::SolarizedDark => Some(solarized_dark(okshell)),
         Themes::SolarizedLight => Some(solarized_light(okshell)),
         Themes::Solitude => Some(solitude(okshell)),
+        Themes::SpaceDuck => Some(space_duck(okshell)),
         Themes::SunsetCloud => Some(sunset_cloud(okshell)),
         Themes::Synthwave84 => Some(synthwave84(okshell)),
         Themes::TokyoNight => Some(tokyo_night(okshell)),
