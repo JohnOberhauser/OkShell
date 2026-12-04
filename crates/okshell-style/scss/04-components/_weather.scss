@@ -34,3 +34,8 @@
     padding: 8px;
     border-radius: var(--radius-widget);
 }
+
+.hourly-graph-icon,
+.daily-graph-icon {
+    color: var(--on-surface);
+}
