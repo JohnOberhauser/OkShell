@@ -125,6 +125,8 @@ fn static_themes() -> Vec<(&'static str, Themes)> {
         ("kanagawa_dragon", Themes::KanagawaDragon),
         ("kanagawa_lotus", Themes::KanagawaLotus),
         ("kanagawa_wave", Themes::KanagawaWave),
+        ("lucius_dark", Themes::LuciusDark),
+        ("lucius_light", Themes::LuciusLight),
         ("miasma", Themes::Miasma),
         ("monokai_classic", Themes::MonokaiClassic),
         ("nightfox", Themes::Nightfox),

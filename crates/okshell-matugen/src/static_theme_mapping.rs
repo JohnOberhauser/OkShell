@@ -32,6 +32,8 @@ use crate::static_themes::inky_pinky::inky_pinky;
 use crate::static_themes::kanagawa_dragon::kanagawa_dragon;
 use crate::static_themes::kanagawa_lotus::kanagawa_lotus;
 use crate::static_themes::kanagawa_wave::kanagawa_wave;
+use crate::static_themes::lucius_dark::lucius_dark;
+use crate::static_themes::lucius_light::lucius_light;
 use crate::static_themes::miasma::miasma;
 use crate::static_themes::monokai_classic::monokai_classic;
 use crate::static_themes::nightfox::nightfox;
@@ -97,6 +99,8 @@ pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenT
         Themes::KanagawaDragon => Some(kanagawa_dragon(okshell)),
         Themes::KanagawaLotus => Some(kanagawa_lotus(okshell)),
         Themes::KanagawaWave => Some(kanagawa_wave(okshell)),
+        Themes::LuciusDark => Some(lucius_dark(okshell)),
+        Themes::LuciusLight => Some(lucius_light(okshell)),
         Themes::Miasma => Some(miasma(okshell)),
         Themes::MonokaiClassic => Some(monokai_classic(okshell)),
         Themes::Nightfox => Some(nightfox(okshell)),

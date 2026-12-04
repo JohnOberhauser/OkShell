@@ -42,6 +42,8 @@ const CLUT_INKY_PINKY: &[u8] = include_bytes!("../cluts/inky_pinky.bin");
 const CLUT_KANAGAWA_DRAGON: &[u8] = include_bytes!("../cluts/kanagawa_dragon.bin");
 const CLUT_KANAGAWA_LOTUS: &[u8] = include_bytes!("../cluts/kanagawa_lotus.bin");
 const CLUT_KANAGAWA_WAVE: &[u8] = include_bytes!("../cluts/kanagawa_wave.bin");
+const CLUT_LUCIUS_DARK: &[u8] = include_bytes!("../cluts/lucius_dark.bin");
+const CLUT_LUCIUS_LIGHT: &[u8] = include_bytes!("../cluts/lucius_light.bin");
 const CLUT_MIASMA: &[u8] = include_bytes!("../cluts/miasma.bin");
 const CLUT_MONOKAI_CLASSIC: &[u8] = include_bytes!("../cluts/monokai_classic.bin");
 const CLUT_NIGHTFOX: &[u8] = include_bytes!("../cluts/nightfox.bin");
@@ -107,6 +109,8 @@ pub fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
         Themes::KanagawaDragon => Some(CLUT_KANAGAWA_DRAGON),
         Themes::KanagawaLotus => Some(CLUT_KANAGAWA_LOTUS),
         Themes::KanagawaWave => Some(CLUT_KANAGAWA_WAVE),
+        Themes::LuciusDark => Some(CLUT_LUCIUS_DARK),
+        Themes::LuciusLight => Some(CLUT_LUCIUS_LIGHT),
         Themes::Miasma => Some(CLUT_MIASMA),
         Themes::MonokaiClassic => Some(CLUT_MONOKAI_CLASSIC),
         Themes::Nightfox => Some(CLUT_NIGHTFOX),
