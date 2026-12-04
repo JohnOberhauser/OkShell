@@ -20,6 +20,7 @@ const CLUT_CATPPUCCIN_MOCHA: &[u8] = include_bytes!("../cluts/catppuccin_mocha.b
 const CLUT_CRIMSON_MOONLIGHT: &[u8] = include_bytes!("../cluts/crimson_moonlight.bin");
 const CLUT_CYBERPUNK: &[u8] = include_bytes!("../cluts/cyberpunk.bin");
 const CLUT_DESERT_POWER: &[u8] = include_bytes!("../cluts/desert_power.bin");
+const CLUT_DEUS: &[u8] = include_bytes!("../cluts/deus.bin");
 const CLUT_DRACULA: &[u8] = include_bytes!("../cluts/dracula.bin");
 const CLUT_ELDRITCH: &[u8] = include_bytes!("../cluts/eldritch.bin");
 const CLUT_ETHEREAL: &[u8] = include_bytes!("../cluts/ethereal.bin");
@@ -84,6 +85,7 @@ pub fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
         Themes::CrimsonMoonlight => Some(CLUT_CRIMSON_MOONLIGHT),
         Themes::Cyberpunk => Some(CLUT_CYBERPUNK),
         Themes::DesertPower => Some(CLUT_DESERT_POWER),
+        Themes::Deus => Some(CLUT_DEUS),
         Themes::Dracula => Some(CLUT_DRACULA),
         Themes::Eldritch => Some(CLUT_ELDRITCH),
         Themes::Ethereal => Some(CLUT_ETHEREAL),

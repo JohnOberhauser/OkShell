@@ -9,6 +9,7 @@ pub mod catppuccin_mocha;
 pub mod crimson_moonlight;
 pub mod cyberpunk;
 pub mod desert_power;
+pub mod deus;
 pub mod dracula;
 pub mod eldritch;
 pub mod ethereal;

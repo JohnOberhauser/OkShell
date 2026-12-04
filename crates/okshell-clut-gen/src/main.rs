@@ -103,6 +103,7 @@ fn static_themes() -> Vec<(&'static str, Themes)> {
         ("crimson_moonlight", Themes::CrimsonMoonlight),
         ("cyberpunk", Themes::Cyberpunk),
         ("desert_power", Themes::DesertPower),
+        ("deus", Themes::Deus),
         ("dracula", Themes::Dracula),
         ("eldritch", Themes::Eldritch),
         ("ethereal", Themes::Ethereal),

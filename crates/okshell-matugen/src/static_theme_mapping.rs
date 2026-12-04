@@ -10,6 +10,7 @@ use crate::static_themes::catppuccin_mocha::catppuccin_mocha;
 use crate::static_themes::crimson_moonlight::crimson_moonlight;
 use crate::static_themes::cyberpunk::cyberpunk;
 use crate::static_themes::desert_power::desert_power;
+use crate::static_themes::deus::deus;
 use crate::static_themes::dracula::dracula;
 use crate::static_themes::eldritch::eldritch;
 use crate::static_themes::ethereal::ethereal;
@@ -74,6 +75,7 @@ pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenT
         Themes::CrimsonMoonlight => Some(crimson_moonlight(okshell)),
         Themes::Cyberpunk => Some(cyberpunk(okshell)),
         Themes::DesertPower => Some(desert_power(okshell)),
+        Themes::Deus => Some(deus(okshell)),
         Themes::Dracula => Some(dracula(okshell)),
         Themes::Eldritch => Some(eldritch(okshell)),
         Themes::Ethereal => Some(ethereal(okshell)),
