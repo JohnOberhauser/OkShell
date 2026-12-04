@@ -9,10 +9,15 @@ use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use wayle_weather::{Astronomy, CurrentWeather, TemperatureUnit};
 
+const PLACEHOLDER: &str = "--";
+// Any icon from your icon set works here; it only needs to be the same size
+// as the real condition icons so the layout doesn't shift.
+const PLACEHOLDER_ICON: &str = "weather-clear-symbolic";
+
 #[derive(Debug, Clone)]
 pub(crate) struct CurrentModel {
-    current_weather: CurrentWeather,
-    astronomy: Astronomy,
+    current_weather: Option<CurrentWeather>,
+    astronomy: Option<Astronomy>,
     temperature_unit: TemperatureUnit,
     sunrise_time: String,
     sunset_time: String,
@@ -30,10 +35,7 @@ pub(crate) enum CurrentInput {
 #[derive(Debug)]
 pub(crate) enum CurrentOutput {}
 
-pub(crate) struct CurrentInit {
-    pub current_weather: CurrentWeather,
-    pub astronomy: Astronomy,
-}
+pub(crate) struct CurrentInit {}
 
 #[derive(Debug)]
 pub(crate) enum CurrentCommandOutput {}
@@ -72,20 +74,14 @@ impl Component for CurrentModel {
                         gtk::Image {
                             add_css_class: "current-weather-icon",
                             #[watch]
-                            set_icon_name: Some(get_weather_icon_name(
-                                &model.current_weather.condition,
-                                model.current_weather.is_day,
-                            )),
+                            set_icon_name: Some(model.icon_name()),
                             set_margin_end: 12,
                         },
 
                         gtk::Label {
                             add_css_class: "label-xl-bold",
                             #[watch]
-                            set_label: get_temperature_string(
-                                &model.current_weather.temperature,
-                                &model.temperature_unit
-                            ).as_str(),
+                            set_label: model.temperature().as_str(),
                         },
                     },
 
@@ -93,13 +89,7 @@ impl Component for CurrentModel {
                         add_css_class: "label-small",
                         set_align: gtk::Align::Start,
                         #[watch]
-                        set_label: format!(
-                            "Feels like: {}",
-                            get_temperature_string(
-                                &model.current_weather.feels_like,
-                                &model.temperature_unit
-                            )
-                        ).as_str(),
+                        set_label: model.feels_like().as_str(),
                     },
                 },
 
@@ -120,7 +110,8 @@ impl Component for CurrentModel {
 
                         gtk::Label {
                             add_css_class: "label-small-bold",
-                            set_label: model.current_weather.humidity.get().to_string().as_str(),
+                            #[watch]
+                            set_label: model.humidity().as_str(),
                         },
 
                         gtk::Label {
@@ -140,7 +131,8 @@ impl Component for CurrentModel {
 
                         gtk::Label {
                             add_css_class: "label-small-bold",
-                            set_label: model.current_weather.uv_index.get().to_string().as_str(),
+                            #[watch]
+                            set_label: model.uv_index().as_str(),
                         },
 
                         gtk::Label {
@@ -160,14 +152,13 @@ impl Component for CurrentModel {
 
                         gtk::Label {
                             add_css_class: "label-small-bold",
-                            set_label: get_wind_speed(
-                                &model.current_weather.wind_speed,
-                                &model.temperature_unit,
-                            ).as_str(),
+                            #[watch]
+                            set_label: model.wind_speed().as_str(),
                         },
 
                         gtk::Label {
                             add_css_class: "label-small",
+                            #[watch]
                             set_label: get_wind_speed_units_string(
                                 &model.temperature_unit,
                             ),
@@ -237,7 +228,7 @@ impl Component for CurrentModel {
     }
 
     fn init(
-        params: Self::Init,
+        _params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -263,31 +254,24 @@ impl Component for CurrentModel {
             sender_clone.input(CurrentInput::ChangeFormat(format_24_h));
         });
 
-        let config = base_config.clone();
-        let format_24_h = config.general().clock_format_24_h().get_untracked();
+        let format_24_h = base_config
+            .clone()
+            .general()
+            .clock_format_24_h()
+            .get_untracked();
 
-        let sunrise_time: String;
-        let sunset_time: String;
-
-        if format_24_h {
-            sunrise_time = params.astronomy.sunrise.format("%H:%M").to_string();
-            sunset_time = params.astronomy.sunset.format("%H:%M").to_string();
-        } else {
-            sunrise_time = params.astronomy.sunrise.format("%I:%M %p").to_string();
-            sunset_time = params.astronomy.sunset.format("%I:%M %p").to_string();
-        }
-
-        let model = CurrentModel {
-            current_weather: params.current_weather,
-            astronomy: params.astronomy,
+        let mut model = CurrentModel {
+            current_weather: None,
+            astronomy: None,
             temperature_unit: TemperatureUnit::from(
                 base_config.general().temperature_unit().get_untracked(),
             ),
-            sunrise_time,
-            sunset_time,
+            sunrise_time: String::new(),
+            sunset_time: String::new(),
             format_24_h,
             _effects: effects,
         };
+        model.refresh_times();
 
         let widgets = view_output!();
 
@@ -303,44 +287,83 @@ impl Component for CurrentModel {
     ) {
         match message {
             CurrentInput::Update(current_weather, astronomy) => {
-                self.current_weather = current_weather;
-                self.astronomy = astronomy;
-
-                let sunrise_time: String;
-                let sunset_time: String;
-
-                if self.format_24_h {
-                    sunrise_time = self.astronomy.sunrise.format("%H:%M").to_string();
-                    sunset_time = self.astronomy.sunset.format("%H:%M").to_string();
-                } else {
-                    sunrise_time = self.astronomy.sunrise.format("%I:%M %p").to_string();
-                    sunset_time = self.astronomy.sunset.format("%I:%M %p").to_string();
-                }
-
-                self.sunrise_time = sunrise_time;
-                self.sunset_time = sunset_time;
+                self.current_weather = Some(current_weather);
+                self.astronomy = Some(astronomy);
+                self.refresh_times();
             }
             CurrentInput::UpdateTemperatureUnit(temperature_unit) => {
                 self.temperature_unit = temperature_unit;
             }
             CurrentInput::ChangeFormat(format_24_h) => {
-                let sunrise_time: String;
-                let sunset_time: String;
-
-                if format_24_h {
-                    sunrise_time = self.astronomy.sunrise.format("%H:%M").to_string();
-                    sunset_time = self.astronomy.sunset.format("%H:%M").to_string();
-                } else {
-                    sunrise_time = self.astronomy.sunrise.format("%I:%M %p").to_string();
-                    sunset_time = self.astronomy.sunset.format("%I:%M %p").to_string();
-                }
-
-                self.sunrise_time = sunrise_time;
-                self.sunset_time = sunset_time;
                 self.format_24_h = format_24_h;
+                self.refresh_times();
             }
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl CurrentModel {
+    fn refresh_times(&mut self) {
+        let fmt = if self.format_24_h {
+            "%H:%M"
+        } else {
+            "%I:%M %p"
+        };
+        match &self.astronomy {
+            Some(astronomy) => {
+                self.sunrise_time = astronomy.sunrise.format(fmt).to_string();
+                self.sunset_time = astronomy.sunset.format(fmt).to_string();
+            }
+            None => {
+                self.sunrise_time = PLACEHOLDER.to_string();
+                self.sunset_time = PLACEHOLDER.to_string();
+            }
+        }
+    }
+
+    fn icon_name(&self) -> &str {
+        self.current_weather
+            .as_ref()
+            .map(|w| get_weather_icon_name(&w.condition, w.is_day))
+            .unwrap_or(PLACEHOLDER_ICON)
+    }
+
+    fn temperature(&self) -> String {
+        self.current_weather
+            .as_ref()
+            .map(|w| get_temperature_string(&w.temperature, &self.temperature_unit))
+            .unwrap_or_else(|| PLACEHOLDER.to_string())
+    }
+
+    fn feels_like(&self) -> String {
+        let value = self
+            .current_weather
+            .as_ref()
+            .map(|w| get_temperature_string(&w.feels_like, &self.temperature_unit))
+            .unwrap_or_else(|| PLACEHOLDER.to_string());
+        format!("Feels like: {value}")
+    }
+
+    fn humidity(&self) -> String {
+        self.current_weather
+            .as_ref()
+            .map(|w| w.humidity.get().to_string())
+            .unwrap_or_else(|| PLACEHOLDER.to_string())
+    }
+
+    fn uv_index(&self) -> String {
+        self.current_weather
+            .as_ref()
+            .map(|w| w.uv_index.get().to_string())
+            .unwrap_or_else(|| PLACEHOLDER.to_string())
+    }
+
+    fn wind_speed(&self) -> String {
+        self.current_weather
+            .as_ref()
+            .map(|w| get_wind_speed(&w.wind_speed, &self.temperature_unit))
+            .unwrap_or_else(|| PLACEHOLDER.to_string())
     }
 }

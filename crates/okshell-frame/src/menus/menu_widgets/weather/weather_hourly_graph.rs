@@ -14,10 +14,9 @@ enum LoadingState {
     Error,
 }
 
-/// Weather widget showing current conditions, the hourly graph, and the
-/// daily graph stacked in one vertical column (no paging).
+/// Weather widget showing the hourly graph.
 pub(crate) struct WeatherHourlyGraphModel {
-    hourly_graph_controller: Option<Controller<HourlyGraphModel>>,
+    hourly_graph_controller: Controller<HourlyGraphModel>,
     loading_state: LoadingState,
     error_msg: String,
 }
@@ -66,6 +65,8 @@ impl Component for WeatherHourlyGraphModel {
                 add_css_class: "border-surface",
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
+                // Stop the inner box's vexpand from propagating up to the
+                // stack, which would make the whole widget grab extra space.
                 set_vexpand: false,
 
                 gtk::Box {
@@ -79,13 +80,10 @@ impl Component for WeatherHourlyGraphModel {
                         set_css_classes: &["label-medium-bold-error", "weather-error"],
                         #[watch]
                         set_label: model.error_msg.as_str(),
-                        set_hexpand: true,
-                        set_xalign: 0.5,
                     },
 
                     gtk::Button {
                         add_css_class: "ok-button-surface",
-                        set_hexpand: false,
                         set_halign: gtk::Align::Center,
                         connect_clicked[sender] => move |_| {
                             sender.input(WeatherHourlyGraphInput::RetryClicked);
@@ -127,13 +125,23 @@ impl Component for WeatherHourlyGraphModel {
     ) -> ComponentParts<Self> {
         spawn_weather_watcher(&sender, || WeatherHourlyGraphCommandOutput::WeatherChanged);
 
+        // Build the graph up front with no data so the "loaded" child has its
+        // real height before the first fetch. Its draw funcs skip empty data.
+        let hourly_graph_controller = HourlyGraphModel::builder()
+            .launch(HourlyGraphInit {})
+            .detach();
+
         let model = WeatherHourlyGraphModel {
-            hourly_graph_controller: None,
+            hourly_graph_controller,
             loading_state: LoadingState::Loading,
             error_msg: "Error loading weather".to_string(),
         };
 
         let widgets = view_output!();
+
+        widgets
+            .column
+            .append(model.hourly_graph_controller.widget());
 
         ComponentParts { model, widgets }
     }
@@ -171,23 +179,10 @@ impl Component for WeatherHourlyGraphModel {
                     WeatherStatus::Loading => self.loading_state = LoadingState::Loading,
                     WeatherStatus::Loaded => {
                         if let Some(weather) = service.weather.get() {
-                            if let Some(controller) = &self.hourly_graph_controller {
-                                // Already built: push the new data to each widget.
-                                controller.emit(HourlyGraphInput::Update(
-                                    weather.hourly.clone(),
-                                    weather.astronomy.clone(),
-                                ));
-                            } else {
-                                let hourly_graph_controller = HourlyGraphModel::builder()
-                                    .launch(HourlyGraphInit {
-                                        hourly: weather.hourly.clone(),
-                                        astronomy: weather.astronomy.clone(),
-                                    })
-                                    .detach();
-                                widgets.column.append(hourly_graph_controller.widget());
-
-                                self.hourly_graph_controller = Some(hourly_graph_controller);
-                            }
+                            self.hourly_graph_controller.emit(HourlyGraphInput::Update(
+                                weather.hourly.clone(),
+                                weather.astronomy.clone(),
+                            ));
                         }
 
                         self.loading_state = LoadingState::Loaded

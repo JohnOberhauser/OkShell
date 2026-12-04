@@ -60,7 +60,8 @@ fn uv_y(g: &Geometry, uv: f64) -> f64 {
 
 pub(crate) struct HourlyGraphModel {
     hourly: Vec<HourlyForecast>,
-    astronomy: Astronomy,
+    /// None until the first update arrives.
+    astronomy: Option<Astronomy>,
     temperature_unit: TemperatureUnit,
     format_24_h: bool,
     /// Shared with both draw funcs. Rebuilt on input, read on every draw.
@@ -80,10 +81,9 @@ pub(crate) enum HourlyGraphInput {
 #[derive(Debug)]
 pub(crate) enum HourlyGraphOutput {}
 
-pub(crate) struct HourlyGraphInit {
-    pub hourly: Vec<HourlyForecast>,
-    pub astronomy: Astronomy,
-}
+/// Starts with no data; the graph keeps its full size and fills in on the
+/// first `HourlyGraphInput::Update`.
+pub(crate) struct HourlyGraphInit {}
 
 #[derive(Debug)]
 pub(crate) enum HourlyGraphCommandOutput {}
@@ -161,7 +161,7 @@ impl Component for HourlyGraphModel {
     }
 
     fn init(
-        params: Self::Init,
+        _params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -192,8 +192,8 @@ impl Component for HourlyGraphModel {
         let format_24_h = config.general().clock_format_24_h().get_untracked();
 
         let model = HourlyGraphModel {
-            hourly: params.hourly,
-            astronomy: params.astronomy,
+            hourly: Vec::new(),
+            astronomy: None,
             temperature_unit: TemperatureUnit::from(temperature_unit),
             format_24_h,
             data: Rc::new(RefCell::new(GraphData::default())),
@@ -224,7 +224,7 @@ impl Component for HourlyGraphModel {
         match message {
             HourlyGraphInput::Update(hourly, astronomy) => {
                 self.hourly = hourly;
-                self.astronomy = astronomy;
+                self.astronomy = Some(astronomy);
             }
             HourlyGraphInput::UpdateTemperatureUnit(unit) => self.temperature_unit = unit,
             HourlyGraphInput::ChangeFormat(format_24_h) => self.format_24_h = format_24_h,
@@ -261,7 +261,11 @@ impl HourlyGraphModel {
             points,
             scale,
             unit_label: temp_unit_label(unit),
-            sun_events: sun_events(&self.hourly, &self.astronomy),
+            sun_events: self
+                .astronomy
+                .as_ref()
+                .map(|astronomy| sun_events(&self.hourly, astronomy))
+                .unwrap_or_default(),
         };
 
         let width = content_width(self.hourly.len(), PX_PER_HOUR);

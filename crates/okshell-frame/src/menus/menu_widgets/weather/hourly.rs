@@ -26,9 +26,8 @@ pub(crate) enum HourlyInput {
 #[derive(Debug)]
 pub(crate) enum HourlyOutput {}
 
-pub(crate) struct HourlyInit {
-    pub hourly: Vec<HourlyForecast>,
-}
+/// Starts empty; items are created on the first `HourlyInput::Update`.
+pub(crate) struct HourlyInit {}
 
 #[derive(Debug)]
 pub(crate) enum HourlyCommandOutput {}
@@ -70,7 +69,7 @@ impl Component for HourlyModel {
     }
 
     fn init(
-        params: Self::Init,
+        _params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -88,7 +87,7 @@ impl Component for HourlyModel {
             )));
         });
 
-        let mut model = HourlyModel {
+        let model = HourlyModel {
             controllers: Vec::new(),
             temperature_unit: TemperatureUnit::from(
                 base_config.general().temperature_unit().get_untracked(),
@@ -97,22 +96,6 @@ impl Component for HourlyModel {
         };
 
         let widgets = view_output!();
-
-        let container = widgets.widget_container.clone();
-        let mut controllers: Vec<Controller<HourlyItemModel>> = Vec::new();
-
-        params.hourly.iter().for_each(|forecast| {
-            let controller = HourlyItemModel::builder()
-                .launch(HourlyItemInit {
-                    hourly: forecast.clone(),
-                })
-                .detach();
-
-            container.append(controller.widget());
-            controllers.push(controller);
-        });
-
-        model.controllers = controllers;
 
         wire_vertical_to_horizontal(&widgets.scroll_window, 32.0);
 

@@ -14,10 +14,9 @@ enum LoadingState {
     Error,
 }
 
-/// Weather widget showing current conditions, the hourly graph, and the
-/// daily graph stacked in one vertical column (no paging).
+/// Weather widget showing the daily graph.
 pub(crate) struct WeatherDailyGraphModel {
-    daily_graph_controller: Option<Controller<DailyGraphModel>>,
+    daily_graph_controller: Controller<DailyGraphModel>,
     loading_state: LoadingState,
     error_msg: String,
 }
@@ -66,6 +65,8 @@ impl Component for WeatherDailyGraphModel {
                 add_css_class: "border-surface",
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
+                // Stop the inner box's vexpand from propagating up to the
+                // stack, which would make the whole widget grab extra space.
                 set_vexpand: false,
 
                 gtk::Box {
@@ -79,13 +80,10 @@ impl Component for WeatherDailyGraphModel {
                         set_css_classes: &["label-medium-bold-error", "weather-error"],
                         #[watch]
                         set_label: model.error_msg.as_str(),
-                        set_hexpand: true,
-                        set_xalign: 0.5,
                     },
 
                     gtk::Button {
                         add_css_class: "ok-button-surface",
-                        set_hexpand: false,
                         set_halign: gtk::Align::Center,
                         connect_clicked[sender] => move |_| {
                             sender.input(WeatherDailyGraphInput::RetryClicked);
@@ -127,13 +125,21 @@ impl Component for WeatherDailyGraphModel {
     ) -> ComponentParts<Self> {
         spawn_weather_watcher(&sender, || WeatherDailyGraphCommandOutput::WeatherChanged);
 
+        // Build the graph up front with no data so the "loaded" child has its
+        // real height before the first fetch. Its draw funcs skip empty data.
+        let daily_graph_controller = DailyGraphModel::builder()
+            .launch(DailyGraphInit { daily: Vec::new() })
+            .detach();
+
         let model = WeatherDailyGraphModel {
-            daily_graph_controller: None,
+            daily_graph_controller,
             loading_state: LoadingState::Loading,
             error_msg: "Error loading weather".to_string(),
         };
 
         let widgets = view_output!();
+
+        widgets.column.append(model.daily_graph_controller.widget());
 
         ComponentParts { model, widgets }
     }
@@ -171,19 +177,8 @@ impl Component for WeatherDailyGraphModel {
                     WeatherStatus::Loading => self.loading_state = LoadingState::Loading,
                     WeatherStatus::Loaded => {
                         if let Some(weather) = service.weather.get() {
-                            if let Some(controller) = &self.daily_graph_controller {
-                                // Already built: push the new data to each widget.
-                                controller.emit(DailyGraphInput::Update(weather.daily.clone()));
-                            } else {
-                                let daily_graph_controller = DailyGraphModel::builder()
-                                    .launch(DailyGraphInit {
-                                        daily: weather.daily.clone(),
-                                    })
-                                    .detach();
-                                widgets.column.append(daily_graph_controller.widget());
-
-                                self.daily_graph_controller = Some(daily_graph_controller);
-                            }
+                            self.daily_graph_controller
+                                .emit(DailyGraphInput::Update(weather.daily.clone()));
                         }
 
                         self.loading_state = LoadingState::Loaded

@@ -26,9 +26,8 @@ pub(crate) enum DailyInput {
 #[derive(Debug)]
 pub(crate) enum DailyOutput {}
 
-pub(crate) struct DailyInit {
-    pub daily: Vec<DailyForecast>,
-}
+/// Starts empty; items are created on the first `DailyInput::Update`.
+pub(crate) struct DailyInit {}
 
 #[derive(Debug)]
 pub(crate) enum DailyCommandOutput {}
@@ -70,7 +69,7 @@ impl Component for DailyModel {
     }
 
     fn init(
-        params: Self::Init,
+        _params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -88,7 +87,7 @@ impl Component for DailyModel {
             )));
         });
 
-        let mut model = DailyModel {
+        let model = DailyModel {
             controllers: Vec::new(),
             temperature_unit: TemperatureUnit::from(
                 base_config.general().temperature_unit().get_untracked(),
@@ -97,22 +96,6 @@ impl Component for DailyModel {
         };
 
         let widgets = view_output!();
-
-        let container = widgets.widget_container.clone();
-        let mut controllers: Vec<Controller<DailyItemModel>> = Vec::new();
-
-        params.daily.iter().for_each(|forecast| {
-            let controller = DailyItemModel::builder()
-                .launch(DailyItemInit {
-                    daily: forecast.clone(),
-                })
-                .detach();
-
-            container.append(controller.widget());
-            controllers.push(controller);
-        });
-
-        model.controllers = controllers;
 
         wire_vertical_to_horizontal(&widgets.scroll_window, 32.0);
 
