@@ -6,7 +6,7 @@ use okshell_common::notification::{NotificationInit, NotificationModel, Notifica
 use okshell_services::notification_service;
 use okshell_utils::notifications::{spawn_dnd_watcher, spawn_notifications_watcher};
 use relm4::gtk::RevealerTransitionType;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::sync::Arc;
 use wayle_notification::core::notification::Notification;
@@ -99,6 +99,7 @@ impl Component for NotificationsModel {
                 set_label: "Empty",
             },
 
+            #[name = "scrolled_window"]
             gtk::ScrolledWindow {
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
                 set_hscrollbar_policy: gtk::PolicyType::Never,
@@ -161,6 +162,14 @@ impl Component for NotificationsModel {
         };
 
         let widgets = view_output!();
+
+        if let Some(viewport) = widgets
+            .scrolled_window
+            .child()
+            .and_downcast::<gtk::Viewport>()
+        {
+            viewport.set_scroll_to_focus(false);
+        }
 
         ComponentParts { model, widgets }
     }
