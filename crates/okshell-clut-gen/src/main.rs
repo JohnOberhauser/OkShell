@@ -5,8 +5,7 @@ use image::RgbImage;
 use lutgen::GenerateLut;
 use lutgen::interpolation::GaussianRemapper;
 use okshell_config::schema::themes::Themes;
-use okshell_matugen::json_struct::MatugenTheme;
-use okshell_matugen::static_theme_mapping::static_theme;
+use okshell_matugen::static_theme_mapping::static_palette;
 
 const HALD_LEVEL: u8 = 8;
 const GAUSSIAN_SHAPE: f64 = 96.0;
@@ -14,80 +13,21 @@ const GAUSSIAN_NEAREST: usize = 0;
 const LUM_FACTOR: f64 = 1.0;
 const PRESERVE: bool = false;
 
-fn extract_palette(theme: &MatugenTheme) -> Vec<[u8; 3]> {
-    let c = &theme.colors;
-    let b = &theme.base16;
+/// The theme's full hand-picked palette, as RGB triples.
+fn extract_palette(theme_variant: &Themes, name: &str) -> Vec<[u8; 3]> {
+    static_palette(theme_variant)
+        .unwrap_or_else(|| panic!("no static palette for {name}"))
+        .iter()
+        .map(|hex| parse_hex(hex))
+        .collect()
+}
 
-    let colors = vec![
-        c.background.default.as_rgb(),
-        c.error.default.as_rgb(),
-        c.error_container.default.as_rgb(),
-        c.inverse_on_surface.default.as_rgb(),
-        c.inverse_primary.default.as_rgb(),
-        c.inverse_surface.default.as_rgb(),
-        c.on_background.default.as_rgb(),
-        c.on_error.default.as_rgb(),
-        c.on_error_container.default.as_rgb(),
-        c.on_primary.default.as_rgb(),
-        c.on_primary_container.default.as_rgb(),
-        c.on_primary_fixed.default.as_rgb(),
-        c.on_primary_fixed_variant.default.as_rgb(),
-        c.on_secondary.default.as_rgb(),
-        c.on_secondary_container.default.as_rgb(),
-        c.on_secondary_fixed.default.as_rgb(),
-        c.on_secondary_fixed_variant.default.as_rgb(),
-        c.on_surface.default.as_rgb(),
-        c.on_surface_variant.default.as_rgb(),
-        c.on_tertiary.default.as_rgb(),
-        c.on_tertiary_container.default.as_rgb(),
-        c.on_tertiary_fixed.default.as_rgb(),
-        c.on_tertiary_fixed_variant.default.as_rgb(),
-        c.outline.default.as_rgb(),
-        c.outline_variant.default.as_rgb(),
-        c.primary.default.as_rgb(),
-        c.primary_container.default.as_rgb(),
-        c.primary_fixed.default.as_rgb(),
-        c.primary_fixed_dim.default.as_rgb(),
-        c.scrim.default.as_rgb(),
-        c.secondary.default.as_rgb(),
-        c.secondary_container.default.as_rgb(),
-        c.secondary_fixed.default.as_rgb(),
-        c.secondary_fixed_dim.default.as_rgb(),
-        c.shadow.default.as_rgb(),
-        c.source_color.default.as_rgb(),
-        c.surface.default.as_rgb(),
-        c.surface_bright.default.as_rgb(),
-        c.surface_container.default.as_rgb(),
-        c.surface_container_high.default.as_rgb(),
-        c.surface_container_highest.default.as_rgb(),
-        c.surface_container_low.default.as_rgb(),
-        c.surface_container_lowest.default.as_rgb(),
-        c.surface_dim.default.as_rgb(),
-        c.surface_tint.default.as_rgb(),
-        c.surface_variant.default.as_rgb(),
-        c.tertiary.default.as_rgb(),
-        c.tertiary_container.default.as_rgb(),
-        c.tertiary_fixed.default.as_rgb(),
-        c.tertiary_fixed_dim.default.as_rgb(),
-        b.base00.default.as_rgb(),
-        b.base01.default.as_rgb(),
-        b.base02.default.as_rgb(),
-        b.base03.default.as_rgb(),
-        b.base04.default.as_rgb(),
-        b.base05.default.as_rgb(),
-        b.base06.default.as_rgb(),
-        b.base07.default.as_rgb(),
-        b.base08.default.as_rgb(),
-        b.base09.default.as_rgb(),
-        b.base0a.default.as_rgb(),
-        b.base0b.default.as_rgb(),
-        b.base0c.default.as_rgb(),
-        b.base0d.default.as_rgb(),
-        b.base0e.default.as_rgb(),
-        b.base0f.default.as_rgb(),
-    ];
-
-    colors.into_iter().map(|(r, g, b)| [r, g, b]).collect()
+fn parse_hex(hex: &str) -> [u8; 3] {
+    let h = hex.trim_start_matches('#');
+    let channel = |i: usize| {
+        u8::from_str_radix(&h[i..i + 2], 16).unwrap_or_else(|_| panic!("invalid hex color {hex}"))
+    };
+    [channel(0), channel(2), channel(4)]
 }
 
 fn static_themes() -> Vec<(&'static str, Themes)> {
@@ -180,9 +120,7 @@ fn main() {
     let total = themes.len();
 
     for (i, (name, theme_variant)) in themes.iter().enumerate() {
-        let theme = static_theme(theme_variant, None)
-            .unwrap_or_else(|| panic!("static_theme returned None for {name}"));
-        let palette = extract_palette(&theme);
+        let palette = extract_palette(theme_variant, name);
         let clut = generate_clut(&palette);
         let raw = clut.into_raw();
 

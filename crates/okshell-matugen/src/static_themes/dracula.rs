@@ -1,21 +1,18 @@
 use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
 
-use palette::*;
-
-#[allow(dead_code)]
-mod palette {
-    pub const BACKGROUND: &str = "#282A36";
-    pub const CURRENT_LINE: &str = "#44475A";
-    pub const FOREGROUND: &str = "#F8F8F2";
-    pub const COMMENT: &str = "#6272A4";
-    pub const CYAN: &str = "#8BE9FD";
-    pub const GREEN: &str = "#50FA7B";
-    pub const ORANGE: &str = "#FFB86C";
-    pub const PINK: &str = "#FF79C6";
-    pub const PURPLE: &str = "#BD93F9";
-    pub const RED: &str = "#FF5555";
-    pub const YELLOW: &str = "#F1FA8C";
+theme_palette! {
+    BACKGROUND = "#282A36",
+    CURRENT_LINE = "#44475A",
+    FOREGROUND = "#F8F8F2",
+    COMMENT = "#6272A4",
+    CYAN = "#8BE9FD",
+    GREEN = "#50FA7B",
+    ORANGE = "#FFB86C",
+    PINK = "#FF79C6",
+    PURPLE = "#BD93F9",
+    RED = "#FF5555",
+    YELLOW = "#F1FA8C",
 }
 
 const ROLES: ThemeRoles = ThemeRoles {

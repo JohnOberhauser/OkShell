@@ -1,23 +1,20 @@
 use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
 
-use palette::*;
-
-#[allow(dead_code)]
-mod palette {
-    pub const VOID: &str = "#0A0A0A";
-    pub const ONYX: &str = "#141416";
-    pub const GRAPHITE: &str = "#322F3B";
-    pub const SLATE: &str = "#485362";
-    pub const PEWTER: &str = "#5A676B";
-    pub const FROST: &str = "#C8DCDC";
-    pub const MIST: &str = "#D2D9DB";
-    pub const ICE: &str = "#C4D8E2";
-    pub const CRIMSON: &str = "#D35F5F";
-    pub const POWDER: &str = "#A9D1D7";
-    pub const MINT: &str = "#8FECD5";
-    pub const CELESTE: &str = "#ADF0E9";
-    pub const TURQUOISE: &str = "#75DDDD";
+theme_palette! {
+    VOID = "#0A0A0A",
+    ONYX = "#141416",
+    GRAPHITE = "#322F3B",
+    SLATE = "#485362",
+    PEWTER = "#5A676B",
+    FROST = "#C8DCDC",
+    MIST = "#D2D9DB",
+    ICE = "#C4D8E2",
+    CRIMSON = "#D35F5F",
+    POWDER = "#A9D1D7",
+    MINT = "#8FECD5",
+    CELESTE = "#ADF0E9",
+    TURQUOISE = "#75DDDD",
 }
 
 const ROLES: ThemeRoles = ThemeRoles {

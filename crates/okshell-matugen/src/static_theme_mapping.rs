@@ -1,131 +1,156 @@
 use crate::json_struct::{MatugenTheme, OkShell};
-use crate::static_themes::bauhaus::bauhaus;
-use crate::static_themes::black_turq::black_turq;
-use crate::static_themes::bloodrust::blood_rust;
-use crate::static_themes::boo::boo;
-use crate::static_themes::catppuccin_frappe::catppuccin_frappe;
-use crate::static_themes::catppuccin_latte::catppuccin_latte;
-use crate::static_themes::catppuccin_macchiato::catppuccin_macchiato;
-use crate::static_themes::catppuccin_mocha::catppuccin_mocha;
-use crate::static_themes::crimson_moonlight::crimson_moonlight;
-use crate::static_themes::cyberpunk::cyberpunk;
-use crate::static_themes::desert_power::desert_power;
-use crate::static_themes::deus::deus;
-use crate::static_themes::dracula::dracula;
-use crate::static_themes::eldritch::eldritch;
-use crate::static_themes::ethereal::ethereal;
-use crate::static_themes::everforest_dark_hard::everforest_dark_hard;
-use crate::static_themes::everforest_dark_medium::everforest_dark_medium;
-use crate::static_themes::everforest_dark_soft::everforest_dark_soft;
-use crate::static_themes::everforest_light_hard::everforest_light_hard;
-use crate::static_themes::everforest_light_medium::everforest_light_medium;
-use crate::static_themes::everforest_light_soft::everforest_light_soft;
-use crate::static_themes::forest_stream::forest_stream;
-use crate::static_themes::gruvbox_dark_hard::gruvbox_dark_hard;
-use crate::static_themes::gruvbox_dark_medium::gruvbox_dark_medium;
-use crate::static_themes::gruvbox_dark_soft::gruvbox_dark_soft;
-use crate::static_themes::gruvbox_light_hard::gruvbox_light_hard;
-use crate::static_themes::gruvbox_light_medium::gruvbox_light_medium;
-use crate::static_themes::gruvbox_light_soft::gruvbox_light_soft;
-use crate::static_themes::hackerman::hackerman;
-use crate::static_themes::inky_pinky::inky_pinky;
-use crate::static_themes::kanagawa_dragon::kanagawa_dragon;
-use crate::static_themes::kanagawa_lotus::kanagawa_lotus;
-use crate::static_themes::kanagawa_wave::kanagawa_wave;
-use crate::static_themes::lucius_dark::lucius_dark;
-use crate::static_themes::lucius_light::lucius_light;
-use crate::static_themes::miasma::miasma;
-use crate::static_themes::monokai_classic::monokai_classic;
-use crate::static_themes::nightfox::nightfox;
-use crate::static_themes::nord_dark::nord_dark;
-use crate::static_themes::nord_light::nord_light;
-use crate::static_themes::oceanic_next::oceanic_next;
-use crate::static_themes::one_dark::one_dark;
-use crate::static_themes::osaka_jade::osaka_jade;
-use crate::static_themes::poimandres::poimandres;
-use crate::static_themes::radioactive::radioactive;
-use crate::static_themes::retro_82::retro_82;
-use crate::static_themes::rose_pine::rose_pine;
-use crate::static_themes::rose_pine_dawn::rose_pine_dawn;
-use crate::static_themes::rose_pine_moon::rose_pine_moon;
-use crate::static_themes::saga::saga;
-use crate::static_themes::seoul::seoul;
-use crate::static_themes::solarized_dark::solarized_dark;
-use crate::static_themes::solarized_light::solarized_light;
-use crate::static_themes::solitude::solitude;
-use crate::static_themes::space_duck::space_duck;
-use crate::static_themes::sunset_cloud::sunset_cloud;
-use crate::static_themes::synthwave_84::synthwave84;
-use crate::static_themes::tokyo_night::tokyo_night;
-use crate::static_themes::tokyo_night_light::tokyo_night_light;
-use crate::static_themes::tokyo_night_storm::tokyo_night_storm;
-use crate::static_themes::varda::varda;
+use crate::static_themes::{
+    bauhaus, black_turq, blood_rust, boo, catppuccin_frappe, catppuccin_latte,
+    catppuccin_macchiato, catppuccin_mocha, crimson_moonlight, cyberpunk, desert_power, deus,
+    dracula, eldritch, ethereal, everforest_dark_hard, everforest_dark_medium,
+    everforest_dark_soft, everforest_light_hard, everforest_light_medium, everforest_light_soft,
+    forest_stream, gruvbox_dark_hard, gruvbox_dark_medium, gruvbox_dark_soft, gruvbox_light_hard,
+    gruvbox_light_medium, gruvbox_light_soft, hackerman, inky_pinky, kanagawa_dragon,
+    kanagawa_lotus, kanagawa_wave, lucius_dark, lucius_light, miasma, monokai_classic, nightfox,
+    nord_dark, nord_light, oceanic_next, one_dark, osaka_jade, poimandres, radioactive, retro_82,
+    rose_pine, rose_pine_dawn, rose_pine_moon, saga, seoul, solarized_dark, solarized_light,
+    solitude, space_duck, sunset_cloud, synthwave_84, tokyo_night, tokyo_night_light,
+    tokyo_night_storm, varda,
+};
 use okshell_config::schema::themes::Themes;
 
 pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenTheme> {
     let okshell = okshell.unwrap_or_default();
     match theme {
         Themes::Default | Themes::Wallpaper => None,
-        Themes::Bauhaus => Some(bauhaus(okshell)),
-        Themes::BlackTurq => Some(black_turq(okshell)),
-        Themes::BloodRust => Some(blood_rust(okshell)),
-        Themes::Boo => Some(boo(okshell)),
-        Themes::CatppuccinFrappe => Some(catppuccin_frappe(okshell)),
-        Themes::CatppuccinLatte => Some(catppuccin_latte(okshell)),
-        Themes::CatppuccinMacchiato => Some(catppuccin_macchiato(okshell)),
-        Themes::CatppuccinMocha => Some(catppuccin_mocha(okshell)),
-        Themes::CrimsonMoonlight => Some(crimson_moonlight(okshell)),
-        Themes::Cyberpunk => Some(cyberpunk(okshell)),
-        Themes::DesertPower => Some(desert_power(okshell)),
-        Themes::Deus => Some(deus(okshell)),
-        Themes::Dracula => Some(dracula(okshell)),
-        Themes::Eldritch => Some(eldritch(okshell)),
-        Themes::Ethereal => Some(ethereal(okshell)),
-        Themes::EverforestDarkHard => Some(everforest_dark_hard(okshell)),
-        Themes::EverforestDarkMedium => Some(everforest_dark_medium(okshell)),
-        Themes::EverforestDarkSoft => Some(everforest_dark_soft(okshell)),
-        Themes::EverforestLightHard => Some(everforest_light_hard(okshell)),
-        Themes::EverforestLightMedium => Some(everforest_light_medium(okshell)),
-        Themes::EverforestLightSoft => Some(everforest_light_soft(okshell)),
-        Themes::ForestStream => Some(forest_stream(okshell)),
-        Themes::GruvboxDarkHard => Some(gruvbox_dark_hard(okshell)),
-        Themes::GruvboxDarkMedium => Some(gruvbox_dark_medium(okshell)),
-        Themes::GruvboxDarkSoft => Some(gruvbox_dark_soft(okshell)),
-        Themes::GruvboxLightHard => Some(gruvbox_light_hard(okshell)),
-        Themes::GruvboxLightMedium => Some(gruvbox_light_medium(okshell)),
-        Themes::GruvboxLightSoft => Some(gruvbox_light_soft(okshell)),
-        Themes::Hackerman => Some(hackerman(okshell)),
-        Themes::InkyPinky => Some(inky_pinky(okshell)),
-        Themes::KanagawaDragon => Some(kanagawa_dragon(okshell)),
-        Themes::KanagawaLotus => Some(kanagawa_lotus(okshell)),
-        Themes::KanagawaWave => Some(kanagawa_wave(okshell)),
-        Themes::LuciusDark => Some(lucius_dark(okshell)),
-        Themes::LuciusLight => Some(lucius_light(okshell)),
-        Themes::Miasma => Some(miasma(okshell)),
-        Themes::MonokaiClassic => Some(monokai_classic(okshell)),
-        Themes::Nightfox => Some(nightfox(okshell)),
-        Themes::NordDark => Some(nord_dark(okshell)),
-        Themes::NordLight => Some(nord_light(okshell)),
-        Themes::OceanicNext => Some(oceanic_next(okshell)),
-        Themes::OneDark => Some(one_dark(okshell)),
-        Themes::OsakaJade => Some(osaka_jade(okshell)),
-        Themes::Poimandres => Some(poimandres(okshell)),
-        Themes::Radioactive => Some(radioactive(okshell)),
-        Themes::Retro82 => Some(retro_82(okshell)),
-        Themes::RosePine => Some(rose_pine(okshell)),
-        Themes::RosePineDawn => Some(rose_pine_dawn(okshell)),
-        Themes::RosePineMoon => Some(rose_pine_moon(okshell)),
-        Themes::Saga => Some(saga(okshell)),
-        Themes::Seoul => Some(seoul(okshell)),
-        Themes::SolarizedDark => Some(solarized_dark(okshell)),
-        Themes::SolarizedLight => Some(solarized_light(okshell)),
-        Themes::Solitude => Some(solitude(okshell)),
-        Themes::SpaceDuck => Some(space_duck(okshell)),
-        Themes::SunsetCloud => Some(sunset_cloud(okshell)),
-        Themes::Synthwave84 => Some(synthwave84(okshell)),
-        Themes::TokyoNight => Some(tokyo_night(okshell)),
-        Themes::TokyoNightStorm => Some(tokyo_night_storm(okshell)),
-        Themes::TokyoNightLight => Some(tokyo_night_light(okshell)),
-        Themes::Varda => Some(varda(okshell)),
+        Themes::Bauhaus => Some(bauhaus::bauhaus(okshell)),
+        Themes::BlackTurq => Some(black_turq::black_turq(okshell)),
+        Themes::BloodRust => Some(blood_rust::blood_rust(okshell)),
+        Themes::Boo => Some(boo::boo(okshell)),
+        Themes::CatppuccinFrappe => Some(catppuccin_frappe::catppuccin_frappe(okshell)),
+        Themes::CatppuccinLatte => Some(catppuccin_latte::catppuccin_latte(okshell)),
+        Themes::CatppuccinMacchiato => Some(catppuccin_macchiato::catppuccin_macchiato(okshell)),
+        Themes::CatppuccinMocha => Some(catppuccin_mocha::catppuccin_mocha(okshell)),
+        Themes::CrimsonMoonlight => Some(crimson_moonlight::crimson_moonlight(okshell)),
+        Themes::Cyberpunk => Some(cyberpunk::cyberpunk(okshell)),
+        Themes::DesertPower => Some(desert_power::desert_power(okshell)),
+        Themes::Deus => Some(deus::deus(okshell)),
+        Themes::Dracula => Some(dracula::dracula(okshell)),
+        Themes::Eldritch => Some(eldritch::eldritch(okshell)),
+        Themes::Ethereal => Some(ethereal::ethereal(okshell)),
+        Themes::EverforestDarkHard => Some(everforest_dark_hard::everforest_dark_hard(okshell)),
+        Themes::EverforestDarkMedium => {
+            Some(everforest_dark_medium::everforest_dark_medium(okshell))
+        }
+        Themes::EverforestDarkSoft => Some(everforest_dark_soft::everforest_dark_soft(okshell)),
+        Themes::EverforestLightHard => Some(everforest_light_hard::everforest_light_hard(okshell)),
+        Themes::EverforestLightMedium => {
+            Some(everforest_light_medium::everforest_light_medium(okshell))
+        }
+        Themes::EverforestLightSoft => Some(everforest_light_soft::everforest_light_soft(okshell)),
+        Themes::ForestStream => Some(forest_stream::forest_stream(okshell)),
+        Themes::GruvboxDarkHard => Some(gruvbox_dark_hard::gruvbox_dark_hard(okshell)),
+        Themes::GruvboxDarkMedium => Some(gruvbox_dark_medium::gruvbox_dark_medium(okshell)),
+        Themes::GruvboxDarkSoft => Some(gruvbox_dark_soft::gruvbox_dark_soft(okshell)),
+        Themes::GruvboxLightHard => Some(gruvbox_light_hard::gruvbox_light_hard(okshell)),
+        Themes::GruvboxLightMedium => Some(gruvbox_light_medium::gruvbox_light_medium(okshell)),
+        Themes::GruvboxLightSoft => Some(gruvbox_light_soft::gruvbox_light_soft(okshell)),
+        Themes::Hackerman => Some(hackerman::hackerman(okshell)),
+        Themes::InkyPinky => Some(inky_pinky::inky_pinky(okshell)),
+        Themes::KanagawaDragon => Some(kanagawa_dragon::kanagawa_dragon(okshell)),
+        Themes::KanagawaLotus => Some(kanagawa_lotus::kanagawa_lotus(okshell)),
+        Themes::KanagawaWave => Some(kanagawa_wave::kanagawa_wave(okshell)),
+        Themes::LuciusDark => Some(lucius_dark::lucius_dark(okshell)),
+        Themes::LuciusLight => Some(lucius_light::lucius_light(okshell)),
+        Themes::Miasma => Some(miasma::miasma(okshell)),
+        Themes::MonokaiClassic => Some(monokai_classic::monokai_classic(okshell)),
+        Themes::Nightfox => Some(nightfox::nightfox(okshell)),
+        Themes::NordDark => Some(nord_dark::nord_dark(okshell)),
+        Themes::NordLight => Some(nord_light::nord_light(okshell)),
+        Themes::OceanicNext => Some(oceanic_next::oceanic_next(okshell)),
+        Themes::OneDark => Some(one_dark::one_dark(okshell)),
+        Themes::OsakaJade => Some(osaka_jade::osaka_jade(okshell)),
+        Themes::Poimandres => Some(poimandres::poimandres(okshell)),
+        Themes::Radioactive => Some(radioactive::radioactive(okshell)),
+        Themes::Retro82 => Some(retro_82::retro_82(okshell)),
+        Themes::RosePine => Some(rose_pine::rose_pine(okshell)),
+        Themes::RosePineDawn => Some(rose_pine_dawn::rose_pine_dawn(okshell)),
+        Themes::RosePineMoon => Some(rose_pine_moon::rose_pine_moon(okshell)),
+        Themes::Saga => Some(saga::saga(okshell)),
+        Themes::Seoul => Some(seoul::seoul(okshell)),
+        Themes::SolarizedDark => Some(solarized_dark::solarized_dark(okshell)),
+        Themes::SolarizedLight => Some(solarized_light::solarized_light(okshell)),
+        Themes::Solitude => Some(solitude::solitude(okshell)),
+        Themes::SpaceDuck => Some(space_duck::space_duck(okshell)),
+        Themes::SunsetCloud => Some(sunset_cloud::sunset_cloud(okshell)),
+        Themes::Synthwave84 => Some(synthwave_84::synthwave84(okshell)),
+        Themes::TokyoNight => Some(tokyo_night::tokyo_night(okshell)),
+        Themes::TokyoNightStorm => Some(tokyo_night_storm::tokyo_night_storm(okshell)),
+        Themes::TokyoNightLight => Some(tokyo_night_light::tokyo_night_light(okshell)),
+        Themes::Varda => Some(varda::varda(okshell)),
+    }
+}
+
+/// A static theme's full hand-picked palette (every named color, including ones no role
+/// uses). `None` for themes without a fixed palette (default, wallpaper).
+pub fn static_palette(theme: &Themes) -> Option<&'static [&'static str]> {
+    match theme {
+        Themes::Default | Themes::Wallpaper => None,
+        Themes::Bauhaus => Some(bauhaus::full_palette()),
+        Themes::BlackTurq => Some(black_turq::full_palette()),
+        Themes::BloodRust => Some(blood_rust::full_palette()),
+        Themes::Boo => Some(boo::full_palette()),
+        Themes::CatppuccinFrappe => Some(catppuccin_frappe::full_palette()),
+        Themes::CatppuccinLatte => Some(catppuccin_latte::full_palette()),
+        Themes::CatppuccinMacchiato => Some(catppuccin_macchiato::full_palette()),
+        Themes::CatppuccinMocha => Some(catppuccin_mocha::full_palette()),
+        Themes::CrimsonMoonlight => Some(crimson_moonlight::full_palette()),
+        Themes::Cyberpunk => Some(cyberpunk::full_palette()),
+        Themes::DesertPower => Some(desert_power::full_palette()),
+        Themes::Deus => Some(deus::full_palette()),
+        Themes::Dracula => Some(dracula::full_palette()),
+        Themes::Eldritch => Some(eldritch::full_palette()),
+        Themes::Ethereal => Some(ethereal::full_palette()),
+        Themes::EverforestDarkHard => Some(everforest_dark_hard::full_palette()),
+        Themes::EverforestDarkMedium => Some(everforest_dark_medium::full_palette()),
+        Themes::EverforestDarkSoft => Some(everforest_dark_soft::full_palette()),
+        Themes::EverforestLightHard => Some(everforest_light_hard::full_palette()),
+        Themes::EverforestLightMedium => Some(everforest_light_medium::full_palette()),
+        Themes::EverforestLightSoft => Some(everforest_light_soft::full_palette()),
+        Themes::ForestStream => Some(forest_stream::full_palette()),
+        Themes::GruvboxDarkHard => Some(gruvbox_dark_hard::full_palette()),
+        Themes::GruvboxDarkMedium => Some(gruvbox_dark_medium::full_palette()),
+        Themes::GruvboxDarkSoft => Some(gruvbox_dark_soft::full_palette()),
+        Themes::GruvboxLightHard => Some(gruvbox_light_hard::full_palette()),
+        Themes::GruvboxLightMedium => Some(gruvbox_light_medium::full_palette()),
+        Themes::GruvboxLightSoft => Some(gruvbox_light_soft::full_palette()),
+        Themes::Hackerman => Some(hackerman::full_palette()),
+        Themes::InkyPinky => Some(inky_pinky::full_palette()),
+        Themes::KanagawaDragon => Some(kanagawa_dragon::full_palette()),
+        Themes::KanagawaLotus => Some(kanagawa_lotus::full_palette()),
+        Themes::KanagawaWave => Some(kanagawa_wave::full_palette()),
+        Themes::LuciusDark => Some(lucius_dark::full_palette()),
+        Themes::LuciusLight => Some(lucius_light::full_palette()),
+        Themes::Miasma => Some(miasma::full_palette()),
+        Themes::MonokaiClassic => Some(monokai_classic::full_palette()),
+        Themes::Nightfox => Some(nightfox::full_palette()),
+        Themes::NordDark => Some(nord_dark::full_palette()),
+        Themes::NordLight => Some(nord_light::full_palette()),
+        Themes::OceanicNext => Some(oceanic_next::full_palette()),
+        Themes::OneDark => Some(one_dark::full_palette()),
+        Themes::OsakaJade => Some(osaka_jade::full_palette()),
+        Themes::Poimandres => Some(poimandres::full_palette()),
+        Themes::Radioactive => Some(radioactive::full_palette()),
+        Themes::Retro82 => Some(retro_82::full_palette()),
+        Themes::RosePine => Some(rose_pine::full_palette()),
+        Themes::RosePineDawn => Some(rose_pine_dawn::full_palette()),
+        Themes::RosePineMoon => Some(rose_pine_moon::full_palette()),
+        Themes::Saga => Some(saga::full_palette()),
+        Themes::Seoul => Some(seoul::full_palette()),
+        Themes::SolarizedDark => Some(solarized_dark::full_palette()),
+        Themes::SolarizedLight => Some(solarized_light::full_palette()),
+        Themes::Solitude => Some(solitude::full_palette()),
+        Themes::SpaceDuck => Some(space_duck::full_palette()),
+        Themes::SunsetCloud => Some(sunset_cloud::full_palette()),
+        Themes::Synthwave84 => Some(synthwave_84::full_palette()),
+        Themes::TokyoNight => Some(tokyo_night::full_palette()),
+        Themes::TokyoNightStorm => Some(tokyo_night_storm::full_palette()),
+        Themes::TokyoNightLight => Some(tokyo_night_light::full_palette()),
+        Themes::Varda => Some(varda::full_palette()),
     }
 }

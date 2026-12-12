@@ -1,36 +1,33 @@
 use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
 
-use palette::*;
-
-#[allow(dead_code)]
-mod palette {
-    pub const ROSEWATER: &str = "#DC8A78";
-    pub const FLAMINGO: &str = "#DD7878";
-    pub const PINK: &str = "#EA76CB";
-    pub const MAUVE: &str = "#8839EF";
-    pub const RED: &str = "#D20F39";
-    pub const MAROON: &str = "#E64553";
-    pub const PEACH: &str = "#FE640B";
-    pub const YELLOW: &str = "#DF8E1D";
-    pub const GREEN: &str = "#40A02B";
-    pub const TEAL: &str = "#179299";
-    pub const SKY: &str = "#04A5E5";
-    pub const SAPPHIRE: &str = "#209FB5";
-    pub const BLUE: &str = "#1E66F5";
-    pub const LAVENDER: &str = "#7287FD";
-    pub const TEXT: &str = "#4C4F69";
-    pub const SUBTEXT1: &str = "#5C5F77";
-    pub const SUBTEXT0: &str = "#6C6F85";
-    pub const OVERLAY2: &str = "#7C7F93";
-    pub const OVERLAY1: &str = "#8C8FA1";
-    pub const OVERLAY0: &str = "#9CA0B0";
-    pub const SURFACE2: &str = "#ACB0BE";
-    pub const SURFACE1: &str = "#BCC0CC";
-    pub const SURFACE0: &str = "#CCD0DA";
-    pub const BASE: &str = "#EFF1F5";
-    pub const MANTLE: &str = "#E6E9EF";
-    pub const CRUST: &str = "#DCE0E8";
+theme_palette! {
+    ROSEWATER = "#DC8A78",
+    FLAMINGO = "#DD7878",
+    PINK = "#EA76CB",
+    MAUVE = "#8839EF",
+    RED = "#D20F39",
+    MAROON = "#E64553",
+    PEACH = "#FE640B",
+    YELLOW = "#DF8E1D",
+    GREEN = "#40A02B",
+    TEAL = "#179299",
+    SKY = "#04A5E5",
+    SAPPHIRE = "#209FB5",
+    BLUE = "#1E66F5",
+    LAVENDER = "#7287FD",
+    TEXT = "#4C4F69",
+    SUBTEXT1 = "#5C5F77",
+    SUBTEXT0 = "#6C6F85",
+    OVERLAY2 = "#7C7F93",
+    OVERLAY1 = "#8C8FA1",
+    OVERLAY0 = "#9CA0B0",
+    SURFACE2 = "#ACB0BE",
+    SURFACE1 = "#BCC0CC",
+    SURFACE0 = "#CCD0DA",
+    BASE = "#EFF1F5",
+    MANTLE = "#E6E9EF",
+    CRUST = "#DCE0E8",
 }
 
 const ROLES: ThemeRoles = ThemeRoles {

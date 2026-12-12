@@ -261,3 +261,35 @@ pub fn build_base16(roles: &ThemeRoles, hues: &Base16Hues) -> Base16 {
         base0f: color(hues.brown),
     }
 }
+
+// ---- Palette ----------------------------------------------------------------
+
+/// Declares a theme's full palette as named constants, plus `palette::ALL` (every color,
+/// in declaration order) and a `full_palette()` accessor for tools like the CLUT generator.
+///
+/// ```ignore
+/// theme_palette! {
+///     INK = "#101318",
+///     PAPER = "#EAEFF5",
+/// }
+/// ```
+macro_rules! theme_palette {
+    ($($name:ident = $hex:literal),* $(,)?) => {
+        #[allow(dead_code)]
+        mod palette {
+            $(pub const $name: &str = $hex;)*
+
+            pub const ALL: &[&str] = &[$($name),*];
+        }
+
+        #[allow(unused_imports)]
+        use palette::*;
+
+        /// Every color in this theme's palette, including ones no role uses.
+        pub fn full_palette() -> &'static [&'static str] {
+            palette::ALL
+        }
+    };
+}
+
+pub(crate) use theme_palette;

@@ -1,26 +1,23 @@
 use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
 
-use palette::*;
-
-#[allow(dead_code)]
-mod palette {
-    pub const ABYSS: &str = "#060B1E";
-    pub const MIDNIGHT: &str = "#0E1530";
-    pub const DUSK: &str = "#3C486D";
-    pub const TWILIGHT: &str = "#6D7DB6";
-    pub const HAZE: &str = "#A3BFD1";
-    pub const MIST: &str = "#DFEAF0";
-    pub const PEACH: &str = "#FFCEAD";
-    pub const LAVENDER: &str = "#C2C4F0";
-    pub const PERIWINKLE: &str = "#7D82D9";
-    pub const ORCHID: &str = "#C89DC1";
-    pub const PETAL: &str = "#EAD7E7";
-    pub const BLUSH: &str = "#FAAAA9";
-    pub const EMBER: &str = "#ED5B5A";
-    pub const TANGERINE: &str = "#F99957";
-    pub const GOLD: &str = "#E9BB4F";
-    pub const SAGE: &str = "#92A593";
+theme_palette! {
+    ABYSS = "#060B1E",
+    MIDNIGHT = "#0E1530",
+    DUSK = "#3C486D",
+    TWILIGHT = "#6D7DB6",
+    HAZE = "#A3BFD1",
+    MIST = "#DFEAF0",
+    PEACH = "#FFCEAD",
+    LAVENDER = "#C2C4F0",
+    PERIWINKLE = "#7D82D9",
+    ORCHID = "#C89DC1",
+    PETAL = "#EAD7E7",
+    BLUSH = "#FAAAA9",
+    EMBER = "#ED5B5A",
+    TANGERINE = "#F99957",
+    GOLD = "#E9BB4F",
+    SAGE = "#92A593",
 }
 
 const ROLES: ThemeRoles = ThemeRoles {

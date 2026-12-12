@@ -1,27 +1,24 @@
 use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
 
-use palette::*;
-
-#[allow(dead_code)]
-mod palette {
-    pub const BG: &str = "#2C323B";
-    pub const BG_DARK: &str = "#242A32";
-    pub const GREY: &str = "#666666";
-    pub const GREY_DIM: &str = "#42464C";
-    pub const FG_DIM: &str = "#BABABA";
-    pub const FG: &str = "#EAEAEA";
-    pub const WHITE: &str = "#FFFFFF";
-    pub const RED: &str = "#D54E53";
-    pub const BRIGHT_RED: &str = "#EC3E45";
-    pub const ORANGE: &str = "#EDBF69";
-    pub const YELLOW: &str = "#E5C07B";
-    pub const GREEN: &str = "#98C379";
-    pub const BRIGHT_GREEN: &str = "#90C966";
-    pub const AQUA: &str = "#70C0BA";
-    pub const BLUE: &str = "#83A598";
-    pub const PURPLE: &str = "#C678DD";
-    pub const BRIGHT_PURPLE: &str = "#C858E9";
+theme_palette! {
+    BG = "#2C323B",
+    BG_DARK = "#242A32",
+    GREY = "#666666",
+    GREY_DIM = "#42464C",
+    FG_DIM = "#BABABA",
+    FG = "#EAEAEA",
+    WHITE = "#FFFFFF",
+    RED = "#D54E53",
+    BRIGHT_RED = "#EC3E45",
+    ORANGE = "#EDBF69",
+    YELLOW = "#E5C07B",
+    GREEN = "#98C379",
+    BRIGHT_GREEN = "#90C966",
+    AQUA = "#70C0BA",
+    BLUE = "#83A598",
+    PURPLE = "#C678DD",
+    BRIGHT_PURPLE = "#C858E9",
 }
 
 const ROLES: ThemeRoles = ThemeRoles {
