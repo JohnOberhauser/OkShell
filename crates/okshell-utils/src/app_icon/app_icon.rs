@@ -5,7 +5,26 @@ use okshell_image::lut::{apply_theme_filter, embedded_clut, rgba_to_texture};
 use relm4::gtk;
 use relm4::gtk::prelude::{AppInfoExt, Cast, FileExt};
 use relm4::gtk::{gio, glib};
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
+
+/// Names tried in the icon theme for okshell's own windows, in priority order.
+const SETTINGS_ICON_CANDIDATES: &[&str] = &[
+    "org.gnome.Settings",
+    "preferences-system",
+    "systemsettings",
+    "preferences-desktop",
+    "settings",
+];
+
+#[derive(Clone, Copy)]
+struct FilterParams {
+    should_recolor: bool,
+    color_theme: Themes,
+    filter_strength: f64,
+    monochrome_strength: f64,
+    contrast_strength: f64,
+}
 
 pub fn set_icon(
     app_info: &Option<DesktopAppInfo>,
@@ -18,51 +37,62 @@ pub fn set_icon(
     monochrome_strength: f64,
     contrast_strength: f64,
 ) {
-    let should_recolor = apply_filter && embedded_clut(color_theme).is_some();
+    let filter = FilterParams {
+        should_recolor: apply_filter && embedded_clut(color_theme).is_some(),
+        color_theme: *color_theme,
+        filter_strength,
+        monochrome_strength,
+        contrast_strength,
+    };
 
-    if let Some(class) = hyprland_class {
-        if class == "okshell" {
-            image.set_icon_name(Some("settings"));
-            return;
-        }
+    if hyprland_class.as_deref() == Some("okshell") {
+        let candidates = SETTINGS_ICON_CANDIDATES
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        // Falls back to the bundled "settings" icon if the theme has none of these
+        load_icon(image.clone(), theme, candidates, None, "settings", filter);
+        return;
     }
 
-    let app = match app_info {
-        Some(app) => app,
-        None => {
-            image.set_icon_name(Some("application-x-executable"));
-            return;
-        }
+    let Some(app) = app_info else {
+        image.set_icon_name(Some("application-x-executable"));
+        return;
     };
-    let icon = match app.icon() {
-        Some(icon) => icon,
-        None => {
-            image.set_icon_name(Some("application-x-executable"));
-            return;
-        }
+    let Some(icon) = app.icon() else {
+        image.set_icon_name(Some("application-x-executable"));
+        return;
     };
 
-    let image = image.clone();
-    let color_theme = *color_theme;
-    let hyprland_class = hyprland_class.clone();
-
-    // Also grab the direct file path if it's a FileIcon
     let file_icon_path = icon
         .downcast_ref::<gio::FileIcon>()
         .and_then(|fi| fi.file().path());
+    let candidates = resolve_icon_candidates(&icon, hyprland_class);
 
+    load_icon(
+        image.clone(),
+        theme,
+        candidates,
+        file_icon_path,
+        "application-x-executable",
+        filter,
+    );
+}
+
+fn load_icon(
+    image: gtk::Image,
+    theme: String,
+    candidates: Vec<String>,
+    file_icon_path: Option<PathBuf>,
+    fallback_icon_name: &'static str,
+    filter: FilterParams,
+) {
     glib::spawn_future_local(async move {
-        // Build/fetch the index off-thread (cached after first call)
-        let theme_clone = theme.clone();
-        let candidates = resolve_icon_candidates(&icon, &hyprland_class);
         let path = gio::spawn_blocking(move || {
-            let index = IconIndex::get_or_build(&theme_clone);
-            for name in &candidates {
-                if let Some(path) = index.lookup(name) {
-                    return Some(path.clone());
-                }
-            }
-            None
+            let index = IconIndex::get_or_build(&theme);
+            candidates
+                .iter()
+                .find_map(|name| index.lookup(name).cloned())
         })
         .await
         .ok()
@@ -70,41 +100,37 @@ pub fn set_icon(
         .or(file_icon_path);
 
         let Some(path) = path else {
-            image.set_icon_name(Some("application-x-executable"));
+            image.set_icon_name(Some(fallback_icon_name));
             return;
         };
 
-        if should_recolor {
-            let result = gio::spawn_blocking(move || {
+        let texture = if filter.should_recolor {
+            gio::spawn_blocking(move || {
                 let cancel = AtomicBool::new(false);
                 apply_theme_filter(
                     &path,
-                    &color_theme,
-                    filter_strength,
-                    contrast_strength,
-                    monochrome_strength,
+                    &filter.color_theme,
+                    filter.filter_strength,
+                    filter.contrast_strength,
+                    filter.monochrome_strength,
                     &cancel,
                 )
+                .and_then(|r| rgba_to_texture(&r.buf, r.width, r.height))
             })
-            .await;
-
-            if let Ok(Some(r)) = result
-                && let Some(texture) = rgba_to_texture(&r.buf, r.width, r.height)
-            {
-                image.set_paintable(Some(&texture));
-                return;
-            }
+            .await
+            .ok()
+            .flatten()
         } else {
-            let result =
-                gio::spawn_blocking(move || gtk::gdk::Texture::from_filename(&path).ok()).await;
+            gio::spawn_blocking(move || gtk::gdk::Texture::from_filename(&path).ok())
+                .await
+                .ok()
+                .flatten()
+        };
 
-            if let Ok(Some(texture)) = result {
-                image.set_paintable(Some(&texture));
-                return;
-            }
+        match texture {
+            Some(t) => image.set_paintable(Some(&t)),
+            None => image.set_icon_name(Some(fallback_icon_name)),
         }
-
-        image.set_icon_name(Some("application-x-executable"));
     });
 }
 
