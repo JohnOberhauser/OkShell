@@ -1014,6 +1014,10 @@ impl Component for BarSettingsModel {
 
         let widgets = view_output!();
 
+        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
+
         ComponentParts { model, widgets }
     }
 

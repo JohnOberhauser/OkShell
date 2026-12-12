@@ -11,6 +11,7 @@ use okshell_config::schema::config::{
 use okshell_config::schema::menu_widgets::MenuWidget;
 use okshell_config::schema::position::Position;
 use reactive_graph::prelude::{Get, GetUntracked};
+use relm4::gtk::glib::object::CastNone;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
@@ -1813,6 +1814,10 @@ impl Component for MenuSettingsModel {
         };
 
         let widgets = view_output!();
+
+        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
 
         ComponentParts { model, widgets }
     }
