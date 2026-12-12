@@ -5,7 +5,6 @@
 use crate::app_info::find_app_info;
 use crate::launch::launch_detached;
 use gio_unix::DesktopAppInfo;
-use gio_unix::prelude::*;
 use relm4::gtk::glib::{self, GString};
 use relm4::gtk::prelude::AppInfoExt;
 

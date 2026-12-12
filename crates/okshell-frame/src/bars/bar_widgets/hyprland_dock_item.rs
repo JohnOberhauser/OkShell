@@ -1,4 +1,5 @@
 use crate::bars::bar::BarType;
+use crate::common_widgets::hyprland_focus;
 use gio_unix::DesktopAppInfo;
 use okshell_cache::pinned_apps::{PinnedApp, pin_app, unpin_app};
 use okshell_config::config_manager::config_manager;
@@ -339,33 +340,7 @@ impl Component for HyprlandDockItemModel {
                 }
 
                 // Select the app.  Try to select a window on this workspace, otherwise any window.
-                let matching: Vec<_> = matching.into_iter().cloned().collect();
-                tokio::spawn(async move {
-                    let active_workspace = hyprland.active_workspace().await;
-                    let active_workspace_address =
-                        active_workspace.as_ref().map(|ws| ws.address.get());
-
-                    let clients_on_workspace: Vec<_> = matching
-                        .iter()
-                        .filter(|c| Some(c.workspace.get().address) == active_workspace_address)
-                        .collect();
-
-                    let client_to_focus = if clients_on_workspace.is_empty() {
-                        &matching[0]
-                    } else {
-                        clients_on_workspace[0]
-                    };
-
-                    let client_address = client_to_focus.address.get();
-
-                    let command = format!(
-                        "hl.dsp.focus({{ window = \"address:0x{}\" }})",
-                        client_address
-                    );
-                    if let Err(e) = hyprland.dispatch(&command).await {
-                        error!(error = %e, "Failed to focus client");
-                    }
-                });
+                hyprland_focus::focus_class(&self.class);
             }
             HyprlandDockItemInput::RightClicked => {
                 let hyprland = hyprland_service();
