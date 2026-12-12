@@ -1,6 +1,7 @@
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::{
     AppLauncherItemInit, AppLauncherItemInput, AppLauncherItemModel, AppLauncherItemOutput,
 };
+use crate::menus::menu_widgets::app_launcher::builtin;
 use gio_unix::DesktopAppInfo;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_cache::hidden_apps::{
@@ -15,7 +16,6 @@ use okshell_common::dynamic_box::generic_widget_controller::{
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeStoreFields};
-use okshell_utils::launch::launch_detached;
 use reactive_graph::traits::*;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
@@ -155,8 +155,7 @@ impl Component for AppLauncherModel {
         let sender_clone = sender.clone();
         let factory = DynamicBoxFactory::<AppItem, String> {
             id: Box::new(|item| {
-                item.app_info
-                    .id()
+                builtin::launcher_id(&item.app_info)
                     .map(|s| s.to_string())
                     .or_else(|| {
                         item.app_info
@@ -291,6 +290,10 @@ impl Component for AppLauncherModel {
                     .filter(|info| !info.is_hidden() && !info.is_nodisplay())
                     .collect();
 
+                if let Some(settings) = builtin::settings_app_info() {
+                    apps.push(settings);
+                }
+
                 apps.sort_by_key(|info| info.display_name().to_lowercase());
 
                 self.apps = apps;
@@ -304,7 +307,9 @@ impl Component for AppLauncherModel {
                 self.filtered_list = apps
                     .into_iter()
                     .filter(|info| {
-                        let id = info.id().map(|s| s.to_string()).unwrap_or_default();
+                        let id = builtin::launcher_id(info)
+                            .map(|s| s.to_string())
+                            .unwrap_or_default();
                         let is_hidden = is_hidden(&id);
                         if is_hidden && !show_hidden {
                             return false;
@@ -319,7 +324,9 @@ impl Component for AppLauncherModel {
                     .filtered_list
                     .iter()
                     .map(|info| {
-                        let id = info.id().map(|s| s.to_string()).unwrap_or_default();
+                        let id = builtin::launcher_id(info)
+                            .map(|s| s.to_string())
+                            .unwrap_or_default();
                         AppItem {
                             app_info: info.clone(),
                             hidden: is_hidden(&id),
@@ -339,7 +346,7 @@ impl Component for AppLauncherModel {
             }
             AppLauncherInput::Activate => {
                 if let Some(selected_app) = &self.selected_app {
-                    launch_detached(selected_app);
+                    builtin::launch(selected_app);
                 }
                 let _ = sender.output(AppLauncherOutput::CloseMenu);
             }
@@ -367,8 +374,11 @@ impl Component for AppLauncherModel {
                 if self.filtered_list.is_empty() {
                     return;
                 }
-                let current_id = self.selected_app.as_ref().and_then(|s| s.id());
-                let current_pos = self.filtered_list.iter().position(|a| a.id() == current_id);
+                let current_id = self.selected_app.as_ref().and_then(builtin::launcher_id);
+                let current_pos = self
+                    .filtered_list
+                    .iter()
+                    .position(|a| builtin::launcher_id(a) == current_id);
                 if let Some(pos) = current_pos {
                     if pos + 1 < self.filtered_list.len() {
                         self.selected_app = self.filtered_list[pos + 1].clone().into();
@@ -386,8 +396,11 @@ impl Component for AppLauncherModel {
                 if self.filtered_list.is_empty() {
                     return;
                 }
-                let current_id = self.selected_app.as_ref().and_then(|s| s.id());
-                let current_pos = self.filtered_list.iter().position(|a| a.id() == current_id);
+                let current_id = self.selected_app.as_ref().and_then(builtin::launcher_id);
+                let current_pos = self
+                    .filtered_list
+                    .iter()
+                    .position(|a| builtin::launcher_id(a) == current_id);
                 if let Some(pos) = current_pos {
                     if pos > 0 {
                         self.selected_app = self.filtered_list[pos - 1].clone().into();
@@ -408,10 +421,7 @@ impl Component for AppLauncherModel {
                         .as_ref()
                         .downcast_ref::<Controller<AppLauncherItemModel>>()
                     {
-                        let id = ctrl
-                            .model()
-                            .app_info
-                            .id()
+                        let id = builtin::launcher_id(&ctrl.model().app_info)
                             .map(|s| s.to_string())
                             .unwrap_or_default();
                         let is_hidden = is_hidden(&id);
@@ -503,7 +513,7 @@ impl Component for AppLauncherModel {
 
 impl AppLauncherModel {
     fn update_selected(&self) {
-        let selected_id = self.selected_app.as_ref().and_then(|s| s.id());
+        let selected_id = self.selected_app.as_ref().and_then(builtin::launcher_id);
         self.dynamic_box.model().for_each_entry(|_, entry| {
             if let Some(ctrl) = entry
                 .controller
@@ -521,7 +531,7 @@ impl AppLauncherModel {
         let selected_key = self
             .selected_app
             .as_ref()
-            .and_then(|s| s.id())
+            .and_then(builtin::launcher_id)
             .map(|s| s.to_string());
 
         let container = self.dynamic_box.widget().clone().upcast::<gtk::Widget>();
