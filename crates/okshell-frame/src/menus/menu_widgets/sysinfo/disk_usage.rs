@@ -23,7 +23,10 @@ const IGNORED_FS: &[&str] = &[
     "sysfs",
     "cgroup2",
     "fuse.portal",
+    "fuse.revokefs-fuse",
 ];
+
+const IGNORED_MOUNT_PREFIXES: &[&str] = &["/boot", "/efi", "/var/tmp", "/tmp", "/run"];
 
 // ---------------------------------------------------------------------------
 // Parent: "Disks" title + list of disks
@@ -134,7 +137,11 @@ impl DiskUsageModel {
             .get()
             .iter()
             .filter(|d| !IGNORED_FS.contains(&d.filesystem.as_str()))
-            .filter(|d| !d.mount_point.starts_with("/boot") && !d.mount_point.starts_with("/efi"))
+            .filter(|d| {
+                !IGNORED_MOUNT_PREFIXES
+                    .iter()
+                    .any(|p| d.mount_point.starts_with(p))
+            })
             // one entry per device: collapses all btrfs subvolumes into one
             .filter(|d| seen_devices.insert(d.name.clone()))
             .cloned()
@@ -200,8 +207,11 @@ impl FactoryComponent for DiskItemModel {
 
             gtk::Label {
                 add_css_class: "label-medium-bold",
+                set_ellipsize: gtk::pango::EllipsizeMode::Middle,
                 #[watch]
                 set_label: self.mount_label.as_str(),
+                #[watch]
+                set_tooltip_text: Some(self.mount_label.as_str()),
             },
 
             gtk::Box {
