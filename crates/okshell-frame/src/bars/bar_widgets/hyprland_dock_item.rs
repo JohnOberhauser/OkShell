@@ -6,8 +6,7 @@ use okshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeS
 use okshell_config::schema::themes::Themes;
 use okshell_services::hyprland_service;
 use okshell_utils::app_icon::app_icon::set_icon;
-use okshell_utils::app_info::find_app_info;
-use okshell_utils::launch::launch_detached;
+use okshell_utils::shell_apps;
 use okshell_utils::strings::truncate_string;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::glib::{self, variant::ToVariant};
@@ -229,7 +228,8 @@ impl Component for HyprlandDockItemModel {
         let class = params.class;
         let client_count = params.client_count;
 
-        let app_info = find_app_info(class.as_str());
+        // Includes OkShell's own settings window, which has no desktop file.
+        let app_info = shell_apps::app_info_for_class(class.as_str());
 
         let base_config = config_manager().config();
 
@@ -308,7 +308,7 @@ impl Component for HyprlandDockItemModel {
                 // Launch the app if it's not already running
                 if matching.is_empty() {
                     if let Some(app) = &self.app_info {
-                        launch_detached(app);
+                        shell_apps::launch(app);
                     }
                     return;
                 }
@@ -534,7 +534,9 @@ impl HyprlandDockItemModel {
         let class = self.class.clone();
         action.connect_activate(move |_, _| {
             pin_app(PinnedApp {
-                desktop_id: app.id().map(|id| id.to_string()).unwrap_or_default(),
+                desktop_id: shell_apps::launcher_id(&app)
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
                 hyprland_class: class.clone(),
             });
         });
@@ -552,7 +554,7 @@ impl HyprlandDockItemModel {
         let app = app.clone();
         action.connect_activate(move |_, _| {
             unpin_app(
-                app.id()
+                shell_apps::launcher_id(&app)
                     .map(|id| id.to_string())
                     .unwrap_or_default()
                     .as_str(),
@@ -571,7 +573,7 @@ fn add_launch_to_menu(
     let action = gio::SimpleAction::new("launch", None);
     let app = app.clone();
     action.connect_activate(move |_, _| {
-        launch_detached(&app);
+        shell_apps::launch(&app);
     });
     action_group.add_action(&action);
     menu.append(Some("Launch"), Some("main.launch"));
@@ -665,13 +667,18 @@ fn add_close_focused_to_menu(
 ) {
     let action = gio::SimpleAction::new("close-focused", None);
     let focused_client_address = focused_client.address.get();
+    let focused_client_class = focused_client.class.get().to_string();
     action.connect_activate(move |_, _| {
+        // OkShell's own windows are closed directly, not through Hyprland.
+        if shell_apps::close_shell_app(&focused_client_class) {
+            return;
+        }
         let address = focused_client_address.clone();
         tokio::spawn(async move {
             let hyprland = hyprland_service();
             let command = format!("closewindow address:0x{}", address);
             if let Err(e) = hyprland.dispatch(&command).await {
-                error!(error = %e, "Failed to switch workspace");
+                error!(error = %e, "Failed to close window");
             }
         });
     });
@@ -683,6 +690,10 @@ fn add_quit_to_menu(menu: &gio::Menu, action_group: &gio::SimpleActionGroup, cla
     let action = gio::SimpleAction::new("quit", None);
     let class = class.to_string();
     action.connect_activate(move |_, _| {
+        // OkShell's own windows are closed directly, not through Hyprland.
+        if shell_apps::close_shell_app(&class) {
+            return;
+        }
         let hyprland = hyprland_service();
         let clients = hyprland.clients.get();
         let matching: Vec<_> = clients

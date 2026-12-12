@@ -1,11 +1,11 @@
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::AppLauncherItemOutput::CloseMenu;
-use crate::menus::menu_widgets::app_launcher::builtin;
 use gio_unix::DesktopAppInfo;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeStoreFields};
 use okshell_config::schema::themes::Themes;
 use okshell_utils::app_icon::app_icon::set_icon;
+use okshell_utils::shell_apps;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::glib::GString;
 use relm4::gtk::prelude::{
@@ -112,7 +112,7 @@ impl Component for AppLauncherItemModel {
         let widgets = view_output!();
 
         let app_info = model.app_info.clone();
-        let icon_class = builtin::icon_class(&app_info);
+        let icon_class = shell_apps::icon_class(&app_info);
         set_icon(
             &Some(app_info),
             &icon_class,
@@ -160,7 +160,7 @@ impl Component for AppLauncherItemModel {
     ) {
         match message {
             AppLauncherItemInput::Clicked => {
-                builtin::launch(&self.app_info);
+                shell_apps::launch(&self.app_info);
                 let _ = sender.output(CloseMenu);
             }
             AppLauncherItemInput::RightClicked => {
@@ -171,7 +171,7 @@ impl Component for AppLauncherItemModel {
                 let action_group = gio::SimpleActionGroup::new();
                 let menu = gio::Menu::new();
 
-                if let Some(id) = builtin::launcher_id(&self.app_info) {
+                if let Some(id) = shell_apps::launcher_id(&self.app_info) {
                     let id = id.to_string();
                     if self.hidden {
                         let action = gio::SimpleAction::new("unhide", None);
@@ -214,7 +214,7 @@ impl Component for AppLauncherItemModel {
                 self.hidden = hidden;
             }
             AppLauncherItemInput::NewSelectedId(selected_id) => {
-                self.is_selected = builtin::launcher_id(&self.app_info) == selected_id;
+                self.is_selected = shell_apps::launcher_id(&self.app_info) == selected_id;
             }
             AppLauncherItemInput::ThemeChanged(
                 theme,
@@ -225,7 +225,7 @@ impl Component for AppLauncherItemModel {
                 contrast_strength,
             ) => {
                 let app_info = self.app_info.clone();
-                let icon_class = builtin::icon_class(&app_info);
+                let icon_class = shell_apps::icon_class(&app_info);
                 set_icon(
                     &Some(app_info),
                     &icon_class,

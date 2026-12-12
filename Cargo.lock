@@ -3474,6 +3474,7 @@ dependencies = [
  "okshell-idle",
  "okshell-image",
  "okshell-services",
+ "okshell-settings",
  "okshell-sounds",
  "regex",
  "relm4",
