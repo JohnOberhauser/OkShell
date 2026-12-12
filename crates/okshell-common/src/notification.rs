@@ -171,27 +171,38 @@ impl Component for NotificationModel {
 
         let widgets = view_output!();
 
-        let actions = &model.notification.actions.get();
-        if !actions.is_empty() {
-            for action in actions {
-                let btn = gtk::Button::with_label(&action.label);
-                btn.add_css_class("ok-button-primary");
+        let actions = model.notification.actions.get();
+        let has_other_actions = actions.iter().any(|a| a.id != "default");
 
-                let notification = model.notification.clone();
-                let key = action.id.clone();
-                let sender_clone = sender.clone();
-                btn.connect_clicked(move |_| {
-                    let notification = notification.clone();
-                    let key = key.clone();
-                    let sender_clone = sender_clone.clone();
-                    tokio::spawn(async move {
-                        let _ = notification.invoke(&key).await;
-                        let _ = sender_clone.output(NotificationOutput::ActionActivated);
-                    });
-                });
-
-                widgets.actions_container.append(&btn);
+        for action in actions.iter() {
+            // "default" only gets a button when it's the only action.
+            if action.id == "default" && has_other_actions {
+                continue;
             }
+
+            let label = if action.id == "default" || action.label.trim().is_empty() {
+                "Open"
+            } else {
+                action.label.as_str()
+            };
+
+            let btn = gtk::Button::with_label(label);
+            btn.add_css_class("ok-button-primary");
+
+            let notification = model.notification.clone();
+            let key = action.id.clone();
+            let sender_clone = sender.clone();
+            btn.connect_clicked(move |_| {
+                let notification = notification.clone();
+                let key = key.clone();
+                let sender_clone = sender_clone.clone();
+                tokio::spawn(async move {
+                    let _ = notification.invoke(&key).await;
+                    let _ = sender_clone.output(NotificationOutput::ActionActivated);
+                });
+            });
+
+            widgets.actions_container.append(&btn);
         }
 
         ComponentParts { model, widgets }
