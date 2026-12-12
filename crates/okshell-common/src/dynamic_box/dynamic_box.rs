@@ -1,8 +1,8 @@
 use crate::dynamic_box::generic_widget_controller::GenericWidgetController;
 use gtk::prelude::*;
-use relm4::gtk::{gdk, glib};
+use relm4::gtk::{gdk, glib, graphene};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::{
     collections::{HashMap, HashSet},
@@ -41,13 +41,22 @@ pub enum DynamicBoxInput<Item, Key> {
         to: Key,
     },
     /// Drag-to-reorder lifecycle (sent internally by the drag source / drop target).
-    DragBegin(Key),
+    /// `x`/`y` on `DragBegin` is the press point in the dragged child's coordinates.
+    DragBegin {
+        key: Key,
+        x: f64,
+        y: f64,
+    },
     DragMotion {
         x: f64,
         y: f64,
     },
+    /// Drop the item into the gap (also used when released outside the box).
     DragDrop,
-    DragEnd,
+    /// Put the item back where it started (Escape).
+    DragCancel,
+    /// The released item has finished gliding into its slot.
+    SettleDone,
 }
 
 impl<Item, Key> Debug for DynamicBoxInput<Item, Key> {
@@ -56,10 +65,11 @@ impl<Item, Key> Debug for DynamicBoxInput<Item, Key> {
             Self::SetItems(items) => f.debug_tuple("SetItems").field(&items.len()).finish(),
             Self::FinalizeRemoval(_) => write!(f, "FinalizeRemoval(..)"),
             Self::Reorder { .. } => write!(f, "Reorder(..)"),
-            Self::DragBegin(_) => write!(f, "DragBegin(..)"),
+            Self::DragBegin { x, y, .. } => write!(f, "DragBegin(.., {x}, {y})"),
             Self::DragMotion { x, y } => write!(f, "DragMotion({x}, {y})"),
             Self::DragDrop => write!(f, "DragDrop"),
-            Self::DragEnd => write!(f, "DragEnd"),
+            Self::DragCancel => write!(f, "DragCancel"),
+            Self::SettleDone => write!(f, "SettleDone"),
         }
     }
 }
@@ -74,7 +84,25 @@ struct DragState<Key> {
     key: Key,
     /// Insertion index among the non-dragged items.
     gap_index: usize,
+    /// Where the item started, so a cancel can glide it back.
+    start_index: usize,
     gaps: Rc<RefCell<GapAnimation>>,
+    /// Snapshot of the item, drawn in the float layer and moved along the box's axis.
+    picture: gtk::Picture,
+    /// Main-axis distance from the item's start edge to the press point.
+    grab_offset: f64,
+    /// Main-axis size of the item.
+    size: f64,
+    /// Cross-axis position of the item in the box (stays fixed while dragging).
+    cross_pos: f64,
+    /// The box's origin in float-layer coordinates.
+    origin: (f64, f64),
+    /// Current position of the floating item, in float-layer coordinates.
+    float_pos: Cell<(f64, f64)>,
+    /// Released and gliding into its slot; further drag input is ignored.
+    settling: bool,
+    /// Whether to apply the new order once settled (false after a cancel).
+    commit: bool,
 }
 
 /// Placeholder gaps, animated by hand rather than with revealers so that their total
@@ -139,6 +167,12 @@ impl GapAnimation {
     }
 }
 
+#[derive(Clone, Copy)]
+enum BoxEnd {
+    Start,
+    End,
+}
+
 fn new_gap_widget() -> gtk::Box {
     let gap = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     gap.set_can_target(false);
@@ -160,6 +194,28 @@ fn gap_main_size(gap: &gtk::Box, horizontal: bool) -> i32 {
     } else {
         gap.height_request()
     }
+}
+
+/// Where the current gap will start once the collapsing gaps before it are gone
+/// (main axis, box coordinates). Uses allocated sizes so it matches the bounds.
+fn settle_target(anim: &GapAnimation, root: &gtk::Box) -> Option<f64> {
+    let main_start = |b: graphene::Rect| if anim.horizontal { b.x() } else { b.y() } as f64;
+    let start = main_start(anim.current.compute_bounds(root)?);
+    let shrinking_before: i32 = anim
+        .collapsing
+        .iter()
+        .filter_map(|gap| {
+            let s = main_start(gap.widget.compute_bounds(root)?);
+            (s < start).then(|| {
+                if anim.horizontal {
+                    gap.widget.width()
+                } else {
+                    gap.widget.height()
+                }
+            })
+        })
+        .sum();
+    Some(start - shrinking_before as f64)
 }
 
 /// Runs the gap animation on the box's frame clock until it settles.
@@ -226,7 +282,13 @@ where
     retain_entries: bool,
     hidden: HashSet<Key>,
     allow_drag_and_drop: bool,
+    /// The box holding the items. The component root is an overlay around it.
+    items: gtk::Box,
+    /// Overlay layer the dragged item is drawn in, so it stays inside the box.
+    float_layer: gtk::Fixed,
     drag_key: Rc<RefCell<Option<Key>>>,
+    /// Press point of the pending drag, in the child's coordinates (set in `prepare`).
+    drag_start: Rc<Cell<(f64, f64)>>,
     drag: Option<DragState<Key>>,
     /// Items received while dragging; applied once the drag ends.
     pending_items: Option<Vec<Item>>,
@@ -250,12 +312,8 @@ where
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "dynamic-box",
-            set_orientation: model.orientation,
-            // With drag-and-drop, spacing lives inside each revealer (see `with_spacing`)
-            // so it animates with the item and gaps instead of popping in and out.
-            set_spacing: if model.allow_drag_and_drop { 0 } else { model.spacing },
+        gtk::Overlay {
+            add_css_class: "dynamic-box-overlay",
         }
     }
 
@@ -264,6 +322,19 @@ where
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        // With drag-and-drop, spacing lives inside each revealer (see `with_spacing`)
+        // so it animates with the item and gaps instead of popping in and out.
+        let spacing = if init.allow_drag_and_drop {
+            0
+        } else {
+            init.spacing
+        };
+        let items = gtk::Box::new(init.orientation, spacing);
+        items.add_css_class("dynamic-box");
+
+        let float_layer = gtk::Fixed::new();
+        float_layer.set_can_target(false);
+
         let model = DynamicBoxModel {
             factory: init.factory,
             orientation: init.orientation,
@@ -280,15 +351,20 @@ where
             retain_entries: init.retain_entries,
             hidden: HashSet::new(),
             allow_drag_and_drop: init.allow_drag_and_drop,
+            items,
+            float_layer,
             drag_key: Rc::new(RefCell::new(None)),
+            drag_start: Rc::new(Cell::new((0.0, 0.0))),
             drag: None,
             pending_items: None,
         };
 
         let widgets = view_output!();
 
+        root.set_child(Some(&model.items));
         if model.allow_drag_and_drop {
-            model.attach_drop_target(&root);
+            root.add_overlay(&model.float_layer);
+            model.attach_drop_target();
         }
 
         ComponentParts { model, widgets }
@@ -299,8 +375,9 @@ where
         _widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        root: &Self::Root,
+        _root: &Self::Root,
     ) {
+        let root = &self.items.clone();
         match message {
             DynamicBoxInput::SetItems(mut items) => {
                 if self.reverse {
@@ -341,20 +418,22 @@ where
                 self.sync_children(root);
                 let _ = sender.output(DynamicBoxOutput::Reordered(self.order.clone()));
             }
-            DynamicBoxInput::DragBegin(key) => {
-                self.begin_drag(root, key);
+            DynamicBoxInput::DragBegin { key, x, y } => {
+                self.begin_drag(root, key, x, y);
             }
             DynamicBoxInput::DragMotion { x, y } => {
                 self.drag_motion(root, x, y);
             }
             DynamicBoxInput::DragDrop => {
-                if let Some(order) = self.finish_drag(root, true) {
+                self.settle(root, true);
+            }
+            DynamicBoxInput::DragCancel => {
+                self.settle(root, false);
+            }
+            DynamicBoxInput::SettleDone => {
+                if let Some(order) = self.finish_drag(root) {
                     let _ = sender.output(DynamicBoxOutput::Reordered(order));
                 }
-            }
-            DynamicBoxInput::DragEnd => {
-                // No-op after a successful drop; restores the item if the drag was cancelled.
-                self.finish_drag(root, false);
             }
         }
     }
@@ -642,19 +721,36 @@ where
         wrapper.upcast()
     }
 
-    fn begin_drag(&mut self, root: &gtk::Box, key: Key) {
-        if self.drag.is_some() {
+    fn begin_drag(&mut self, root: &gtk::Box, key: Key, x: f64, y: f64) {
+        if self.drag.is_some() || self.exiting.contains(&key) || self.hidden.contains(&key) {
             return;
         }
-        let Some(source) = self.entries.get(&key).map(|e| e.revealer.clone()) else {
+        let Some(entry) = self.entries.get(&key) else {
+            return;
+        };
+        let source = entry.revealer.clone();
+        let Some(bounds) = source.compute_bounds(root) else {
             return;
         };
 
+        // Press point, from the child's coordinates into the box's.
+        let press = entry
+            .controller
+            .root_widget()
+            .compute_point(root, &graphene::Point::new(x as f32, y as f32))
+            .unwrap_or_else(|| graphene::Point::new(bounds.x(), bounds.y()));
+
         let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let (width, height) = (source.width(), source.height());
         let (size, cross) = if horizontal {
-            (source.width(), source.height())
+            (width, height)
         } else {
-            (source.height(), source.width())
+            (height, width)
+        };
+        let (item_main, item_cross, press_main) = if horizontal {
+            (bounds.x(), bounds.y(), press.x())
+        } else {
+            (bounds.y(), bounds.x(), press.y())
         };
 
         let others = self.others(&key);
@@ -665,15 +761,29 @@ where
             .filter(|k| others.contains(k))
             .count();
 
+        // Snapshot the item before hiding it; the snapshot is what moves with the pointer.
+        let image = gtk::WidgetPaintable::new(Some(&source)).current_image();
+        let picture = gtk::Picture::for_paintable(&image);
+        picture.set_can_shrink(false);
+        picture.set_size_request(width, height);
+        picture.add_css_class("dynamic_box_dragged");
+
+        let origin = root
+            .compute_point(&self.float_layer, &graphene::Point::zero())
+            .map_or((0.0, 0.0), |p| (p.x() as f64, p.y() as f64));
+
         // Swap the item for a full-size gap, so nothing moves yet.
         let current = new_gap_widget();
         set_gap_size(&current, horizontal, cross, size);
         root.insert_child_after(&current, Some(&source));
         source.set_visible(false);
 
+        self.float_layer.put(&picture, 0.0, 0.0);
+
         self.drag = Some(DragState {
             key,
             gap_index,
+            start_index: gap_index,
             gaps: Rc::new(RefCell::new(GapAnimation {
                 horizontal,
                 size,
@@ -682,19 +792,67 @@ where
                 collapsing: Vec::new(),
                 tick: None,
             })),
+            picture,
+            grab_offset: (press_main - item_main) as f64,
+            size: size as f64,
+            cross_pos: item_cross as f64,
+            origin,
+            float_pos: Cell::new((0.0, 0.0)),
+            settling: false,
+            commit: false,
         });
+
+        self.position_float(root, press_main as f64);
+    }
+
+    /// Moves the floating item to follow `pointer` (main axis, box coordinates), clamped to
+    /// the box. Returns the item's centre on the main axis, and which end it's pressed
+    /// against, if any.
+    fn position_float(&self, root: &gtk::Box, pointer: f64) -> Option<(f64, Option<BoxEnd>)> {
+        let drag = self.drag.as_ref()?;
+        let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let len = if horizontal {
+            root.width()
+        } else {
+            root.height()
+        } as f64;
+
+        let max = (len - drag.size).max(0.0);
+        let start = (pointer - drag.grab_offset).clamp(0.0, max);
+        let (x, y) = if horizontal {
+            (start, drag.cross_pos)
+        } else {
+            (drag.cross_pos, start)
+        };
+        let pos = (drag.origin.0 + x, drag.origin.1 + y);
+        self.float_layer.move_(&drag.picture, pos.0, pos.1);
+        drag.float_pos.set(pos);
+
+        // Within a pixel counts as touching, since motion stops when the pointer leaves the box.
+        let end = if start <= 1.0 {
+            Some(BoxEnd::Start)
+        } else if start >= max - 1.0 {
+            Some(BoxEnd::End)
+        } else {
+            None
+        };
+        Some((start + drag.size / 2.0, end))
     }
 
     fn drag_motion(&mut self, root: &gtk::Box, x: f64, y: f64) {
+        if self.drag.as_ref().is_none_or(|d| d.settling) {
+            return;
+        }
+        let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let Some((center, end)) = self.position_float(root, if horizontal { x } else { y }) else {
+            return;
+        };
         let Some(drag) = &self.drag else {
             return;
         };
-
-        let horizontal = self.orientation == gtk::Orientation::Horizontal;
-        let pointer = if horizontal { x } else { y };
         let others = self.others(&drag.key);
 
-        // Insertion index = how many item midpoints the pointer has passed.
+        // Insertion index = how many item midpoints the dragged item's centre has passed.
         let mut index = 0;
         for key in &others {
             let Some(bounds) = self
@@ -709,11 +867,19 @@ where
             } else {
                 bounds.y() + bounds.height() / 2.0
             };
-            if pointer > mid as f64 {
+            if center > mid as f64 {
                 index += 1;
             } else {
                 break;
             }
+        }
+
+        // At the very ends, the item's centre can only reach the outer item's midpoint, not
+        // pass it, so the first and last spots would be unreachable without this.
+        match end {
+            Some(BoxEnd::Start) => index = 0,
+            Some(BoxEnd::End) => index = others.len(),
+            None => {}
         }
 
         if index != drag.gap_index {
@@ -752,13 +918,77 @@ where
         ensure_ticking(&drag.gaps, root);
     }
 
-    /// Ends the drag. With `commit`, moves the item to the gap and returns the new order
-    /// if it changed; otherwise restores the item to its original spot.
-    fn finish_drag(&mut self, root: &gtk::Box, commit: bool) -> Option<Vec<Key>> {
+    /// Released: glide the floating item into its slot, then finish the drag.
+    /// A cancel first moves the gap back to where the item started.
+    fn settle(&mut self, root: &gtk::Box, commit: bool) {
+        let Some((key, gap_index, start_index)) = self
+            .drag
+            .as_ref()
+            .filter(|d| !d.settling)
+            .map(|d| (d.key.clone(), d.gap_index, d.start_index))
+        else {
+            return;
+        };
+
+        if !commit && gap_index != start_index {
+            let others = self.others(&key);
+            self.move_gap(root, &others, start_index.min(others.len()));
+        }
+
+        let Some(drag) = self.drag.as_mut() else {
+            return;
+        };
+        drag.settling = true;
+        drag.commit = commit;
+
+        let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let from = drag.float_pos.get();
+        let (origin, cross_pos) = (drag.origin, drag.cross_pos);
+        let gaps = drag.gaps.clone();
+        let picture = drag.picture.clone();
+        let layer = self.float_layer.clone();
+        let tx = self.finalize_tx.clone();
+        let duration_us = REORDER_ANIMATION_MS as f64 * 1000.0;
+        let start_us = Cell::new(None::<i64>);
+
+        root.add_tick_callback(move |root, clock| {
+            let now = clock.frame_time();
+            let start = start_us.get().unwrap_or(now);
+            start_us.set(Some(start));
+            let t = ((now - start) as f64 / duration_us).clamp(0.0, 1.0);
+            let eased = 1.0 - (1.0 - t).powi(3); // ease-out cubic
+
+            let (target, gaps_done) = {
+                let anim = gaps.borrow();
+                (settle_target(&anim, root), anim.collapsing.is_empty())
+            };
+            if let Some(main) = target {
+                let to = if horizontal {
+                    (origin.0 + main, origin.1 + cross_pos)
+                } else {
+                    (origin.0 + cross_pos, origin.1 + main)
+                };
+                let x = from.0 + (to.0 - from.0) * eased;
+                let y = from.1 + (to.1 - from.1) * eased;
+                layer.move_(&picture, x, y);
+            }
+
+            if t >= 1.0 && gaps_done {
+                let _ = tx.send(DynamicBoxInput::SettleDone);
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+    }
+
+    /// Ends the drag once settled. If committing, moves the item to the gap and returns
+    /// the new order if it changed; otherwise restores the item to its original spot.
+    fn finish_drag(&mut self, root: &gtk::Box) -> Option<Vec<Key>> {
         let drag = self.drag.take()?;
         let mut changed = None;
 
-        if commit {
+        if drag.commit {
             let others = self.others(&drag.key);
             let gap_index = drag.gap_index.min(others.len());
 
@@ -785,6 +1015,7 @@ where
         }
 
         drag.gaps.borrow_mut().remove_all(root);
+        self.float_layer.remove(&drag.picture);
 
         self.sync_children(root);
         if let Some(entry) = self.entries.get(&drag.key) {
@@ -803,38 +1034,54 @@ where
         source.set_actions(gdk::DragAction::MOVE);
 
         let drag_key = self.drag_key.clone();
+        let drag_start = self.drag_start.clone();
         let key_for_prepare = key.clone();
-        source.connect_prepare(move |_src, _x, _y| {
+        source.connect_prepare(move |_src, x, y| {
             *drag_key.borrow_mut() = Some(key_for_prepare.clone());
+            drag_start.set((x, y));
             // We still need to return *something* — an empty string is fine,
             // the real key travels via the Rc side channel.
             Some(gdk::ContentProvider::for_value(&"".to_value()))
         });
 
         let tx = self.finalize_tx.clone();
+        let drag_start = self.drag_start.clone();
         let key_for_begin = key.clone();
         source.connect_drag_begin(move |src, _drag| {
-            if let Some(w) = src.widget() {
-                // Static snapshot: the item is hidden while dragging, so the default
-                // (live) drag icon would go blank.
-                let icon = gtk::WidgetPaintable::new(Some(&w)).current_image();
-                src.set_icon(Some(&icon), w.width() / 2, w.height() / 2);
-            }
-            let _ = tx.send(DynamicBoxInput::DragBegin(key_for_begin.clone()));
+            // The item is drawn inside the box while dragging, so the cursor carries nothing.
+            src.set_icon(Some(&gdk::Paintable::new_empty(1, 1)), 0, 0);
+            let (x, y) = drag_start.get();
+            let _ = tx.send(DynamicBoxInput::DragBegin {
+                key: key_for_begin.clone(),
+                x,
+                y,
+            });
         });
 
+        // Escape puts the item back. Releasing outside the box still drops it into the gap,
+        // since that's where it's shown (that path arrives as drag-end below).
+        let tx = self.finalize_tx.clone();
+        source.connect_drag_cancel(move |_src, _drag, reason| {
+            if reason == gdk::DragCancelReason::UserCancelled {
+                let _ = tx.send(DynamicBoxInput::DragCancel);
+            }
+            false
+        });
+
+        // Emitted after a drop, a cancel, or a release outside the box. After DragCancel
+        // the drag is already finished, so DragDrop is a no-op.
         let drag_key = self.drag_key.clone();
         let tx = self.finalize_tx.clone();
         source.connect_drag_end(move |_src, _drag, _delete| {
             *drag_key.borrow_mut() = None;
-            let _ = tx.send(DynamicBoxInput::DragEnd);
+            let _ = tx.send(DynamicBoxInput::DragDrop);
         });
 
         child.add_controller(source);
     }
 
     /// One drop target on the box itself, so drops land anywhere, including on gaps.
-    fn attach_drop_target(&self, root: &gtk::Box) {
+    fn attach_drop_target(&self) {
         let target = gtk::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
 
         let drag_key = self.drag_key.clone();
@@ -848,17 +1095,11 @@ where
             gdk::DragAction::MOVE
         });
 
+        // Accept the drop; the reorder itself happens on drag-end.
         let drag_key = self.drag_key.clone();
-        let tx = self.finalize_tx.clone();
-        target.connect_drop(move |_target, _value, _x, _y| {
-            if drag_key.borrow().is_none() {
-                return false;
-            }
-            let _ = tx.send(DynamicBoxInput::DragDrop);
-            true
-        });
+        target.connect_drop(move |_target, _value, _x, _y| drag_key.borrow().is_some());
 
-        root.add_controller(target);
+        self.items.add_controller(target);
     }
 }
 
