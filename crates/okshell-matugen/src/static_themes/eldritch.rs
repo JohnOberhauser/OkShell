@@ -1,82 +1,57 @@
-use crate::json_struct::{Base16, Colors, MatugenTheme, OkShell, Palettes, color};
-use crate::color_math::mix;
+use crate::json_struct::{MatugenTheme, OkShell, Palettes};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+
+use palette::*;
+
+#[allow(dead_code)]
+mod palette {
+    pub const BACKGROUND: &str = "#212337";
+    pub const CURRENT_LINE: &str = "#323449";
+    pub const BORDER: &str = "#3D4060";
+    pub const FOREGROUND: &str = "#EBFAFA";
+    pub const COMMENT: &str = "#7081D0";
+    pub const CYAN: &str = "#04D1F9";
+    pub const GREEN: &str = "#37F499";
+    pub const ORANGE: &str = "#F7C67F";
+    pub const PINK: &str = "#F265B5";
+    pub const PURPLE: &str = "#A48CF2";
+    pub const RED: &str = "#F16C75";
+    pub const YELLOW: &str = "#F1FC79";
+}
+
+const ROLES: ThemeRoles = ThemeRoles {
+    is_dark_mode: true,
+    surface: BACKGROUND,
+    on_surface: FOREGROUND,
+    on_surface_variant: COMMENT,
+    primary: GREEN,
+    secondary: CYAN,
+    tertiary: PURPLE,
+    error: RED,
+    outline: COMMENT,
+    outline_variant: BORDER,
+    container_tint: None,
+};
+
+const HUES: Base16Hues = Base16Hues {
+    red: RED,
+    orange: ORANGE,
+    yellow: YELLOW,
+    green: GREEN,
+    cyan: CYAN,
+    blue: PURPLE,
+    purple: PINK,
+    brown: ORANGE,
+};
 
 pub fn eldritch(okshell: OkShell) -> MatugenTheme {
     MatugenTheme {
         okshell,
         image: String::new(),
-        is_dark_mode: true,
-        mode: "dark".to_string(),
-        base16: Base16 {
-            base00: color("#212337"),
-            base01: color("#323449"),
-            base02: color("#323449"),
-            base03: color("#7081d0"),
-            base04: color("#a48cf2"),
-            base05: color("#ebfafa"),
-            base06: color("#ebfafa"),
-            base07: color("#a48cf2"),
-            base08: color("#f16c75"),
-            base09: color("#f7c67f"),
-            base0a: color("#f1fc79"),
-            base0b: color("#37f499"),
-            base0c: color("#04d1f9"),
-            base0d: color("#a48cf2"),
-            base0e: color("#f265b5"),
-            base0f: color("#f7c67f"),
-        },
+        is_dark_mode: ROLES.is_dark_mode,
+        mode: if ROLES.is_dark_mode { "dark" } else { "light" }.to_string(),
+        base16: build_base16(&ROLES, &HUES),
         palettes: Palettes::default(),
-        colors: Colors {
-            surface: color("#212337"),
-            on_surface: color("#ebfafa"),
-            surface_variant: color("#2a2c40"),
-            on_surface_variant: color("#7081d0"),
-            surface_container_highest: color("#3d4060"),
-            surface_container_high: color("#373a54"),
-            surface_container: color("#323449"),
-            surface_container_low: color("#2a2c40"),
-            surface_container_lowest: color("#212337"),
-            inverse_surface: color("#ebfafa"),
-            inverse_on_surface: color("#212337"),
-            surface_tint: color("#37f499"),
-            primary: color("#37f499"),
-            on_primary: color("#212337"),
-            primary_container: mix("#212337", "#37f499", 0.20),
-            on_primary_container: color("#37f499"),
-            secondary: color("#04d1f9"),
-            on_secondary: color("#212337"),
-            secondary_container: mix("#212337", "#04d1f9", 0.20),
-            on_secondary_container: color("#04d1f9"),
-            tertiary: color("#a48cf2"),
-            on_tertiary: color("#212337"),
-            tertiary_container: mix("#212337", "#a48cf2", 0.20),
-            on_tertiary_container: color("#a48cf2"),
-            error: color("#f16c75"),
-            on_error: color("#212337"),
-            error_container: mix("#212337", "#f16c75", 0.20),
-            on_error_container: color("#f16c75"),
-            outline: color("#7081d0"),
-            outline_variant: color("#3d4060"),
-            background: color("#212337"),
-            on_background: color("#ebfafa"),
-            inverse_primary: color("#37f499"),
-            primary_fixed: color("#37f499"),
-            primary_fixed_dim: color("#04d1f9"),
-            on_primary_fixed: color("#212337"),
-            on_primary_fixed_variant: color("#ebfafa"),
-            secondary_fixed: color("#04d1f9"),
-            secondary_fixed_dim: color("#7081d0"),
-            on_secondary_fixed: color("#212337"),
-            on_secondary_fixed_variant: color("#ebfafa"),
-            tertiary_fixed: color("#a48cf2"),
-            tertiary_fixed_dim: color("#f265b5"),
-            on_tertiary_fixed: color("#212337"),
-            on_tertiary_fixed_variant: color("#ebfafa"),
-            scrim: color("#212337"),
-            shadow: color("#212337"),
-            source_color: color("#37f499"),
-            surface_bright: color("#3d4060"),
-            surface_dim: color("#212337"),
-        },
+        colors: build_colors(&ROLES),
     }
 }

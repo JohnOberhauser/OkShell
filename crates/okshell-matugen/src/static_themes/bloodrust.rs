@@ -1,82 +1,58 @@
-use crate::json_struct::{Base16, Colors, MatugenTheme, OkShell, Palettes, color};
-use crate::color_math::mix;
+use crate::json_struct::{MatugenTheme, OkShell, Palettes};
+use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors};
+
+use palette::*;
+
+#[allow(dead_code)]
+mod palette {
+    pub const STORM: &str = "#1F2932";
+    pub const DEEP: &str = "#222E38";
+    pub const HARBOR: &str = "#25323D";
+    pub const DUSK: &str = "#293642";
+    pub const SLATE: &str = "#2C3A47";
+    pub const BASIN: &str = "#2F3E4C";
+    pub const ASH: &str = "#AFB3BD";
+    pub const BLOOD: &str = "#7C545F";
+    pub const RUST: &str = "#5E4D52";
+    pub const OLIVE: &str = "#7C7C54";
+    pub const MOSS: &str = "#547C71";
+    pub const TEAL: &str = "#54737C";
+    pub const PLUM: &str = "#72547C";
+}
+
+const ROLES: ThemeRoles = ThemeRoles {
+    is_dark_mode: true,
+    surface: STORM,
+    on_surface: ASH,
+    on_surface_variant: ASH,
+    primary: BLOOD,
+    secondary: TEAL,
+    tertiary: MOSS,
+    error: BLOOD,
+    outline: BASIN,
+    outline_variant: SLATE,
+    container_tint: None,
+};
+
+const HUES: Base16Hues = Base16Hues {
+    red: BLOOD,
+    orange: RUST,
+    yellow: OLIVE,
+    green: MOSS,
+    cyan: TEAL,
+    blue: TEAL,
+    purple: PLUM,
+    brown: BLOOD,
+};
 
 pub fn blood_rust(okshell: OkShell) -> MatugenTheme {
     MatugenTheme {
         okshell,
         image: String::new(),
-        is_dark_mode: true,
-        mode: "dark".to_string(),
-        base16: Base16 {
-            base00: color("#1F2932"),
-            base01: color("#222E38"),
-            base02: color("#25323D"),
-            base03: color("#293642"),
-            base04: color("#2C3A47"),
-            base05: color("#AFB3BD"),
-            base06: color("#AFB3BD"),
-            base07: color("#AFB3BD"),
-            base08: color("#7C545F"),
-            base09: color("#5E4D52"),
-            base0a: color("#7C7C54"),
-            base0b: color("#547C71"),
-            base0c: color("#54737C"),
-            base0d: color("#54737C"),
-            base0e: color("#72547C"),
-            base0f: color("#7C545F"),
-        },
+        is_dark_mode: ROLES.is_dark_mode,
+        mode: if ROLES.is_dark_mode { "dark" } else { "light" }.to_string(),
+        base16: build_base16(&ROLES, &HUES),
         palettes: Palettes::default(),
-        colors: Colors {
-            surface: color("#1F2932"),
-            on_surface: color("#AFB3BD"),
-            surface_variant: color("#222E38"),
-            on_surface_variant: color("#AFB3BD"),
-            surface_container_highest: color("#324351"),
-            surface_container_high: color("#2F3E4C"),
-            surface_container: color("#2C3A47"),
-            surface_container_low: color("#25323D"),
-            surface_container_lowest: color("#1F2932"),
-            inverse_surface: color("#AFB3BD"),
-            inverse_on_surface: color("#1F2932"),
-            surface_tint: color("#7C545F"),
-            primary: color("#7C545F"),
-            on_primary: color("#AFB3BD"),
-            primary_container: mix("#1F2932", "#7C545F", 0.20),
-            on_primary_container: color("#7C545F"),
-            secondary: color("#54737C"),
-            on_secondary: color("#AFB3BD"),
-            secondary_container: mix("#1F2932", "#54737C", 0.20),
-            on_secondary_container: color("#54737C"),
-            tertiary: color("#547C71"),
-            on_tertiary: color("#AFB3BD"),
-            tertiary_container: mix("#1F2932", "#547C71", 0.20),
-            on_tertiary_container: color("#547C71"),
-            error: color("#7C545F"),
-            on_error: color("#AFB3BD"),
-            error_container: mix("#1F2932", "#7C545F", 0.20),
-            on_error_container: color("#7C545F"),
-            outline: color("#2F3E4C"),
-            outline_variant: color("#2C3A47"),
-            background: color("#1F2932"),
-            on_background: color("#AFB3BD"),
-            inverse_primary: color("#5E4D52"),
-            primary_fixed: color("#7C545F"),
-            primary_fixed_dim: color("#7C545F"),
-            on_primary_fixed: color("#AFB3BD"),
-            on_primary_fixed_variant: color("#AFB3BD"),
-            secondary_fixed: color("#54737C"),
-            secondary_fixed_dim: color("#54737C"),
-            on_secondary_fixed: color("#AFB3BD"),
-            on_secondary_fixed_variant: color("#AFB3BD"),
-            tertiary_fixed: color("#547C71"),
-            tertiary_fixed_dim: color("#547C71"),
-            on_tertiary_fixed: color("#AFB3BD"),
-            on_tertiary_fixed_variant: color("#AFB3BD"),
-            scrim: color("#1F2932"),
-            shadow: color("#1F2932"),
-            source_color: color("#7C545F"),
-            surface_bright: color("#324351"),
-            surface_dim: color("#1F2932"),
-        },
+        colors: build_colors(&ROLES),
     }
 }
