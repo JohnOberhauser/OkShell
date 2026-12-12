@@ -112,9 +112,11 @@ The lockscreen shares the same wallpaper as your desktop.
 I recommend setting session lock xray to true in your hyprland config for a smooth animation when locking and unlocking.
 
 ```
-misc {
-    session_lock_xray = true
-}
+hl.config({
+    misc = {
+        session_lock_xray               = true,
+    },
+})
 ```
 
 ### Polkit Agent
