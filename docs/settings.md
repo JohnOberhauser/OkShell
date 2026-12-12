@@ -2,12 +2,15 @@
 
 ![screenshot](/assets/settings.png)
 
-
 ### Changing settings
 
 All configuration settings can be changed in the settings window.
-To open the settings window use `okshellctl settings`.
-Or click the Quick Action Settings menu widget.
+
+You can open the settings window in the following ways:
+
+- Open the `OkShell Settings` app from the app launcher.
+- Use the CLI command `okshellctl settings`.
+- Click the Quick Action Settings menu widget.
 
 You can also edit the yaml config file directly in `~/.config/okshell/profiles/default.yaml`
 
