@@ -593,9 +593,12 @@ impl BarModel {
                     .launch(MemoryUsageInit {})
                     .detach(),
             ),
-            BarWidget::QuickSettings => Box::new(
+            BarWidget::QuickSettings(config) => Box::new(
                 QuickSettingsModel::builder()
-                    .launch(QuickSettingsInit { orientation })
+                    .launch(QuickSettingsInit {
+                        orientation,
+                        config: config.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         QuickSettingOutput::Clicked => BarOutput::MainMenuClicked,
                     }),

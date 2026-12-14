@@ -2,7 +2,12 @@ use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
 use crate::bar_settings::hyprland_workspaces_config::{
     HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
 };
-use okshell_config::schema::bar_widgets::{BarWidget, CavaConfig, HyprlandWorkspacesConfig};
+use crate::bar_settings::quick_settings_config::{
+    QuickSettingsConfigModel, QuickSettingsConfigOutput,
+};
+use okshell_config::schema::bar_widgets::{
+    BarWidget, CavaConfig, HyprlandWorkspacesConfig, QuickSettingsConfig,
+};
 use relm4::factory::{DynamicIndex, FactoryComponent};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, Controller, FactorySender, gtk};
@@ -19,12 +24,14 @@ pub struct ActiveWidgetModel {
 enum ConfigController {
     Cava(Controller<CavaConfigModel>),
     HyprlandWorkspaces(Controller<HyprlandWorkspacesConfigModel>),
+    QuickSettings(Controller<QuickSettingsConfigModel>),
 }
 
 #[derive(Debug)]
 pub enum ActiveWidgetInput {
     CavaChanged(CavaConfig),
     HyprlandWorkspacesChanged(HyprlandWorkspacesConfig),
+    QuickSettingsChanged(QuickSettingsConfig),
 }
 
 #[derive(Debug)]
@@ -121,6 +128,7 @@ impl FactoryComponent for ActiveWidgetModel {
         match &self.config_controller {
             Some(ConfigController::Cava(c)) => widgets.config_area.append(c.widget()),
             Some(ConfigController::HyprlandWorkspaces(c)) => widgets.config_area.append(c.widget()),
+            Some(ConfigController::QuickSettings(c)) => widgets.config_area.append(c.widget()),
             None => {}
         }
 
@@ -136,6 +144,11 @@ impl FactoryComponent for ActiveWidgetModel {
             }
             ActiveWidgetInput::HyprlandWorkspacesChanged(config) => {
                 if let BarWidget::HyprlandWorkspaces(current) = &mut self.widget {
+                    *current = config;
+                }
+            }
+            ActiveWidgetInput::QuickSettingsChanged(config) => {
+                if let BarWidget::QuickSettings(current) = &mut self.widget {
                     *current = config;
                 }
             }
@@ -166,6 +179,15 @@ impl ActiveWidgetModel {
                     .forward(sender.input_sender(), |output| match output {
                         HyprlandWorkspacesConfigOutput::Changed(c) => {
                             ActiveWidgetInput::HyprlandWorkspacesChanged(c)
+                        }
+                    }),
+            )),
+            BarWidget::QuickSettings(config) => Some(ConfigController::QuickSettings(
+                QuickSettingsConfigModel::builder()
+                    .launch(config.clone())
+                    .forward(sender.input_sender(), |output| match output {
+                        QuickSettingsConfigOutput::Changed(c) => {
+                            ActiveWidgetInput::QuickSettingsChanged(c)
                         }
                     }),
             )),

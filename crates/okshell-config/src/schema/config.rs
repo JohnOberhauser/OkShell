@@ -1,12 +1,11 @@
 use crate::schema::animation::MenuAnimation;
-use crate::schema::bar_widgets::{BarWidget, HyprlandWorkspacesConfig};
+use crate::schema::bar_widgets::{BarWidget, HyprlandWorkspacesConfig, QuickSettingsConfig};
 use crate::schema::content_fit::ContentFit;
 use crate::schema::location_query::{LocationQueryConfig, OrdF64};
 use crate::schema::menu_widgets::{
     MenuWidget, QuickActionWidget, QuickActionsConfig, SpacerConfig,
 };
 use crate::schema::position::{NotificationPosition, Position};
-use crate::schema::quick_settings_icon::QuickSettingsIcon;
 use crate::schema::temperature::TemperatureUnitConfig;
 use crate::schema::themes::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes, WindowOpacity,
@@ -164,7 +163,6 @@ impl Default for Matugen {
 #[serde(default)]
 pub struct Bars {
     pub frame: Frame,
-    pub widgets: BarWidgets,
     pub top_bar: HorizontalBar,
     pub bottom_bar: HorizontalBar,
     pub left_bar: VerticalBar,
@@ -175,14 +173,13 @@ impl Default for Bars {
     fn default() -> Self {
         Self {
             frame: Frame::default(),
-            widgets: BarWidgets::default(),
             top_bar: HorizontalBar::default(),
             bottom_bar: HorizontalBar::default(),
             left_bar: VerticalBar {
                 minimum_width: 58,
                 reveal_by_default: true,
                 top_widgets: vec![
-                    BarWidget::QuickSettings,
+                    BarWidget::QuickSettings(QuickSettingsConfig::default()),
                     BarWidget::CpuUsage,
                     BarWidget::MemoryUsage,
                     BarWidget::DiskUsage,
@@ -205,34 +202,6 @@ impl Default for Bars {
                 ],
             },
             right_bar: VerticalBar::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
-#[serde(default)]
-pub struct BarWidgets {
-    pub quick_settings: QuickSettingsBarWidget,
-}
-
-impl Default for BarWidgets {
-    fn default() -> Self {
-        Self {
-            quick_settings: QuickSettingsBarWidget::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
-#[serde(default)]
-pub struct QuickSettingsBarWidget {
-    pub icon: QuickSettingsIcon,
-}
-
-impl Default for QuickSettingsBarWidget {
-    fn default() -> Self {
-        Self {
-            icon: QuickSettingsIcon::Arch,
         }
     }
 }

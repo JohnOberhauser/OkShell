@@ -1,8 +1,9 @@
-use reactive_stores::{KeyMap, PatchField, Store, StorePath};
+use reactive_stores::{KeyMap, Patch, PatchField, Store, StorePath};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::location_query::OrdF64;
+use crate::schema::quick_settings_icon::QuickSettingsIcon;
 use crate::schema::widget_enum::widget_enum;
 
 widget_enum! {
@@ -27,7 +28,7 @@ widget_enum! {
         Network => "Network",
         Notifications => "Notifications",
         PowerProfile => "Power Profile",
-        QuickSettings => "Quick Settings",
+        QuickSettings(QuickSettingsConfig) => "Quick Settings",
         Reboot => "Reboot",
         RecordingIndicator => "Recording Indicator",
         Screenshot => "Screenshot",
@@ -121,4 +122,18 @@ impl CavaStyle {
 pub struct HyprlandWorkspacesConfig {
     pub font: String,
     pub use_letters: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
+#[serde(default)]
+pub struct QuickSettingsConfig {
+    pub icon: QuickSettingsIcon,
+}
+
+impl Default for QuickSettingsConfig {
+    fn default() -> Self {
+        Self {
+            icon: QuickSettingsIcon::Arch,
+        }
+    }
 }
