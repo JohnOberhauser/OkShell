@@ -1,4 +1,5 @@
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::settings_clamp::SettingsClamp;
 use okshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
 };
@@ -73,266 +74,362 @@ impl Component for GeneralSettingsModel {
             set_hexpand: true,
             set_vexpand: true,
 
-            gtk::Box {
-                add_css_class: "settings-page",
-                set_orientation: gtk::Orientation::Vertical,
+            SettingsClamp::new(720) {
                 set_hexpand: true,
-                set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Profile",
-                    set_halign: gtk::Align::Start,
-                },
+                #[wrap(Some)]
+                set_child = &gtk::Box {
+                    add_css_class: "settings-page",
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 24,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    #[name = "profile_dropdown"]
-                    gtk::DropDown {
-                        set_hexpand: true,
-                        set_model: Some(&model.available_profiles),
-                        set_selected: (0..model.available_profiles.n_items())
-                            .find(|&i| model.available_profiles.string(i).as_deref() == model.active_profile.as_deref())
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(GeneralSettingsInput::ActiveProfileSelected(selected));
-                        },
-                    },
-
-                    gtk::Button {
-                        set_css_classes: &["label-medium", "ok-button-primary"],
-                        set_label: "New Profile",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(GeneralSettingsInput::NewProfileClicked);
-                        },
-                    },
-
-                    gtk::Button {
-                        set_css_classes: &["label-medium", "ok-button-primary"],
-                        #[watch]
-                        set_sensitive: model.available_profiles.n_items() > 1,
-                        set_label: "Delete Profile",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(GeneralSettingsInput::DeleteProfileClicked);
-                        },
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Clock",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "24 hour time format",
-                        set_hexpand: true,
-                    },
-
-                    gtk::Switch {
-                        #[watch]
-                        #[block_signal(time_format_handler)]
-                        set_active: model.time_format_24_h,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(GeneralSettingsInput::TimeFormat24HToggled(enabled));
-                            glib::Propagation::Proceed
-                        } @time_format_handler,
-                    }
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Weather",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
+                    // ── Profile ─────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Profile",
                             set_halign: gtk::Align::Start,
-                            set_label: "Location Query Type",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "How to determine the location.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Active profile",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Each profile keeps its own configuration.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                #[name = "profile_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_profiles),
+                                    set_selected: (0..model.available_profiles.n_items())
+                                        .find(|&i| model.available_profiles.string(i).as_deref() == model.active_profile.as_deref())
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(GeneralSettingsInput::ActiveProfileSelected(selected));
+                                    },
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Manage profiles",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Create a new profile or delete the active one.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 8,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Button {
+                                        set_css_classes: &["label-medium", "ok-button-surface"],
+                                        set_label: "Delete",
+                                        #[watch]
+                                        set_sensitive: model.available_profiles.n_items() > 1,
+                                        connect_clicked[sender] => move |_| {
+                                            sender.input(GeneralSettingsInput::DeleteProfileClicked);
+                                        },
+                                    },
+
+                                    gtk::Button {
+                                        set_css_classes: &["label-medium", "ok-button-primary"],
+                                        set_label: "New",
+                                        connect_clicked[sender] => move |_| {
+                                            sender.input(GeneralSettingsInput::NewProfileClicked);
+                                        },
+                                    },
+                                },
+                            },
                         },
                     },
 
-                    #[name = "location_query_type_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.location_query_types),
-                        #[watch]
-                        #[block_signal(lqt_handler)]
-                        set_selected: LocationQueryType::all()
-                            .iter()
-                            .position(|k| k == &model.active_location_query_type)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(kind) = LocationQueryType::all().get(idx) {
-                                sender.input(GeneralSettingsInput::LocationQueryTypeSelected(*kind));
-                            }
-                        } @lqt_handler,
-                    },
-                },
-
-                gtk::Box {
-                    #[watch]
-                    set_visible: model.active_location_query_type == LocationQueryType::Coordinates,
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
+                    // ── Clock ───────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Clock",
                             set_halign: gtk::Align::Start,
-                            set_label: "Lat Lon",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            #[watch]
-                            set_label: model.location_lat_lon.as_str(),
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "24-hour time",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Show 13:00 instead of 1:00 PM.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(time_format_handler)]
+                                    set_active: model.time_format_24_h,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(GeneralSettingsInput::TimeFormat24HToggled(enabled));
+                                        glib::Propagation::Proceed
+                                    } @time_format_handler,
+                                },
+                            },
                         },
                     },
 
-                    gtk::Button {
-                        set_css_classes: &["label-medium", "ok-button-primary"],
-                        set_label: "Change Coordinates",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(GeneralSettingsInput::ChangeCoordinatesClicked);
-                        },
-                    },
-                },
-
-                gtk::Box {
-                    #[watch]
-                    set_visible: model.active_location_query_type == LocationQueryType::City,
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
+                    // ── Weather ─────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Weather",
                             set_halign: gtk::Align::Start,
-                            set_label: "City, Country",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            #[watch]
-                            set_label: model.location_city.as_str(),
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Button {
-                        set_css_classes: &["label-medium", "ok-button-primary"],
-                        set_label: "Change Location",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(GeneralSettingsInput::ChangeCityClicked);
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Location source",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "How to determine the location.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                #[name = "location_query_type_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.location_query_types),
+                                    #[watch]
+                                    #[block_signal(lqt_handler)]
+                                    set_selected: LocationQueryType::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_location_query_type)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let idx = dd.selected() as usize;
+                                        if let Some(kind) = LocationQueryType::all().get(idx) {
+                                            sender.input(GeneralSettingsInput::LocationQueryTypeSelected(*kind));
+                                        }
+                                    } @lqt_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                #[watch]
+                                set_visible: model.active_location_query_type == LocationQueryType::Coordinates,
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Coordinates",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        #[watch]
+                                        set_label: model.location_lat_lon.as_str(),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_label: "Change",
+                                    set_valign: gtk::Align::Center,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ChangeCoordinatesClicked);
+                                    },
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                #[watch]
+                                set_visible: model.active_location_query_type == LocationQueryType::City,
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "City",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        #[watch]
+                                        set_label: model.location_city.as_str(),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_label: "Change",
+                                    set_valign: gtk::Align::Center,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ChangeCityClicked);
+                                    },
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Units",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Units for temperatures and other weather values.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                #[name = "weather_unit_type_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.weather_unit_types),
+                                    #[watch]
+                                    #[block_signal(unit_handler)]
+                                    set_selected: TemperatureUnitConfig::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_weather_unit_type)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let idx = dd.selected() as usize;
+                                        if let Some(kind) = TemperatureUnitConfig::all().get(idx) {
+                                            sender.input(GeneralSettingsInput::WeatherUnitTypeSelected(*kind));
+                                        }
+                                    } @unit_handler,
+                                },
+                            },
                         },
                     },
                 },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Weather units",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Units in which weather information should be displayed.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    #[name = "weather_unit_type_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.weather_unit_types),
-                        #[watch]
-                        #[block_signal(unit_handler)]
-                        set_selected: TemperatureUnitConfig::all()
-                            .iter()
-                            .position(|k| k == &model.active_weather_unit_type)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(kind) = TemperatureUnitConfig::all().get(idx) {
-                                sender.input(GeneralSettingsInput::WeatherUnitTypeSelected(*kind));
-                            }
-                        } @unit_handler,
-                    },
-                },
-            }
+            },
         }
     }
 
@@ -524,7 +621,12 @@ impl Component for GeneralSettingsModel {
                     self.active_location_query_type = LocationQueryType::Coordinates;
                 }
                 LocationQueryConfig::City { name, country } => {
-                    self.location_city = format!("{}, {}", name, country);
+                    self.location_city = match (name.is_empty(), country.is_empty()) {
+                        (true, true) => "Not set".to_string(),
+                        (false, true) => name,
+                        (true, false) => country,
+                        (false, false) => format!("{}, {}", name, country),
+                    };
                     self.active_location_query_type = LocationQueryType::City;
                 }
             },

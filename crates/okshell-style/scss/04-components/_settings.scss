@@ -78,6 +78,36 @@
 }
 
 .settings-page {
-    padding: 20px;
+    padding: 24px 16px;
     background-color: var(--surface);
+}
+
+// ── Grouped settings rows ───────────────────────────────────────────────
+
+.settings-section-title {
+    margin-left: 4px;
+}
+
+.settings-group {
+    background-color: color-mix(in srgb, var(--on-surface) 4%, var(--surface));
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+}
+
+.settings-row {
+    padding: 12px 16px;
+    min-height: 40px;
+
+    &:not(:last-child) {
+        border-bottom: solid var(--border-width)
+            color-mix(in srgb, var(--outline) 50%, transparent);
+    }
+}
+
+.settings-row-title {
+    color: var(--on-surface);
+}
+
+.settings-row-subtitle {
+    color: color-mix(in srgb, var(--on-surface) 70%, transparent);
 }
