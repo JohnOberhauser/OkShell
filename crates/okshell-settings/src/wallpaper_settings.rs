@@ -1,10 +1,11 @@
+use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, WallpaperStoreFields};
 use okshell_config::schema::content_fit::ContentFit;
 use okshell_config::schema::wallpaper::ThemeFilterStrength;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::prelude::{BoxExt, ButtonExt, FileExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, FileExt, OrientableExt, WidgetExt};
 use relm4::gtk::{gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -55,161 +56,202 @@ impl Component for WallpaperSettingsModel {
             set_hexpand: true,
             set_vexpand: true,
 
-            gtk::Box {
-                add_css_class: "settings-page",
-                set_orientation: gtk::Orientation::Vertical,
+            SettingsClamp::new(720) {
                 set_hexpand: true,
-                set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Wallpaper Directory",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        #[watch]
-                        set_label: model.wallpaper_directory.as_str(),
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    },
-
-                    gtk::Button {
-                        set_css_classes: &["label-medium", "ok-button-primary"],
-                        set_label: "Change Directory",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WallpaperSettingsInput::ChangeWallpaperDirectoryClicked);
-                        },
-                    },
-
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                #[wrap(Some)]
+                set_child = &gtk::Box {
+                    add_css_class: "settings-page",
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 24,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Wallpaper",
                             set_halign: gtk::Align::Start,
-                            set_label: "Content fit",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "How the wallpaper should fit into the space.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Folder",
+                                        set_halign: gtk::Align::Start,
+                                    },
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_ellipsize: gtk::pango::EllipsizeMode::Middle,
+                                        #[watch]
+                                        set_label: model.directory_label(),
+                                        #[watch]
+                                        set_tooltip_text: Some(model.directory_label()),
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_label: "Change",
+                                    set_valign: gtk::Align::Center,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(WallpaperSettingsInput::ChangeWallpaperDirectoryClicked);
+                                    },
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Content fit",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "How the wallpaper fills the screen.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
+                                    #[watch]
+                                    #[block_signal(content_fit_handler)]
+                                    set_selected: model.content_fit.to_index(),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        sender.input(WallpaperSettingsInput::ContentFitChanged(ContentFit::from_index(dd.selected())));
+                                    } @content_fit_handler,
+                                },
+                            },
                         },
                     },
-
-                    gtk::DropDown {
-                        set_width_request: 150,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
-                        #[watch]
-                        #[block_signal(handler)]
-                        set_selected: model.content_fit.to_index(),
-                        connect_selected_notify[sender] => move |dd| {
-                            sender.input(WallpaperSettingsInput::ContentFitChanged(
-                                ContentFit::from_index(dd.selected())
-                            ));
-                        } @handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
                             set_label: "Theme filter",
-                            set_hexpand: true,
+                            set_halign: gtk::Align::Start,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Apply a filter to the wallpaper when a static theme is selected. Wallpaper transitions may take longer with this enabled.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Theme filter",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Tint the wallpaper to match a static color scheme. Wallpaper transitions may take longer with this on.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(apply_theme_filter_handler)]
+                                    set_active: model.apply_theme_filter,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(WallpaperSettingsInput::ThemeFilterChanged(enabled));
+                                        glib::Propagation::Proceed
+                                    } @apply_theme_filter_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.apply_theme_filter,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Filter strength",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Higher values apply the theme colors more strongly.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(filter_strength_handler)]
+                                    set_value: model.filter_strength,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(WallpaperSettingsInput::FilterStrengthChanged(s.value()));
+                                    } @filter_strength_handler,
+                                },
+                            },
                         },
                     },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(apply_theme_filter_handler)]
-                        set_active: model.apply_theme_filter,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(WallpaperSettingsInput::ThemeFilterChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @apply_theme_filter_handler,
-                    }
                 },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Theme filter strength",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "A higher value will more aggressively apply theme colors.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(filter_strength_handler)]
-                        set_value: model.filter_strength,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(WallpaperSettingsInput::FilterStrengthChanged(s.value()));
-                        } @filter_strength_handler,
-                    },
-                },
-            }
+            },
         }
     }
 
@@ -255,7 +297,11 @@ impl Component for WallpaperSettingsModel {
         });
 
         let model = WallpaperSettingsModel {
-            wallpaper_directory: "".to_string(),
+            wallpaper_directory: config_manager()
+                .config()
+                .wallpaper()
+                .wallpaper_dir()
+                .get_untracked(),
             content_fit: config_manager()
                 .config()
                 .wallpaper()
@@ -276,6 +322,10 @@ impl Component for WallpaperSettingsModel {
         };
 
         let widgets = view_output!();
+
+        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
 
         ComponentParts { model, widgets }
     }
@@ -334,5 +384,15 @@ impl Component for WallpaperSettingsModel {
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl WallpaperSettingsModel {
+    fn directory_label(&self) -> &str {
+        if self.wallpaper_directory.is_empty() {
+            "Not set"
+        } else {
+            &self.wallpaper_directory
+        }
     }
 }
