@@ -1,9 +1,10 @@
+use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, NotificationsStoreFields};
 use okshell_config::schema::position::NotificationPosition;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, CastNone, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone)]
@@ -46,93 +47,105 @@ impl Component for NotificationSettingsModel {
             set_hexpand: true,
             set_vexpand: true,
 
-            gtk::Box {
-                add_css_class: "settings-page",
-                set_orientation: gtk::Orientation::Vertical,
+            SettingsClamp::new(720) {
                 set_hexpand: true,
-                set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Notifications",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                #[wrap(Some)]
+                set_child = &gtk::Box {
+                    add_css_class: "settings-page",
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 24,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Popups",
                             set_halign: gtk::Align::Start,
-                            set_label: "Position",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Where popup notifications should be positioned.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Position",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Where popup notifications appear.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&gtk::StringList::new(&NotificationPosition::display_names())),
+                                    #[watch]
+                                    #[block_signal(position_handler)]
+                                    set_selected: model.position.to_index(),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        sender.input(NotificationSettingsInput::PositionChanged(NotificationPosition::from_index(dd.selected())));
+                                    } @position_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Margin",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Space around the popups, in pixels.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1000.0),
+                                    set_increments: (1.0, 10.0),
+                                    #[watch]
+                                    #[block_signal(window_margin_handler)]
+                                    set_value: model.window_margins as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(NotificationSettingsInput::WindowMarginChanged(s.value() as i32));
+                                    } @window_margin_handler,
+                                },
+                            },
                         },
-                    },
-
-                    gtk::DropDown {
-                        set_width_request: 150,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&NotificationPosition::display_names())),
-                        #[watch]
-                        #[block_signal(handler)]
-                        set_selected: model.position.to_index(),
-                        connect_selected_notify[sender] => move |dd| {
-                            sender.input(NotificationSettingsInput::PositionChanged(
-                                NotificationPosition::from_index(dd.selected())
-                            ));
-                        } @handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Popup Window Margins",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "The margin around the popups window.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1000.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(window_margin_handler)]
-                        set_value: model.window_margins as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(NotificationSettingsInput::WindowMarginChanged(s.value() as i32));
-                        } @window_margin_handler,
                     },
                 },
             },
@@ -178,6 +191,10 @@ impl Component for NotificationSettingsModel {
         };
 
         let widgets = view_output!();
+
+        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
 
         ComponentParts { model, widgets }
     }
