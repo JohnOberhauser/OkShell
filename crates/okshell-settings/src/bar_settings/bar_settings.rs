@@ -273,7 +273,7 @@ impl Component for BarSettingsModel {
         // Hand the page over to the navigator, which wraps it in a
         // scrolled, width-clamped page and becomes the root's only child.
         root.remove(&widgets.root_page);
-        model.navigator.push_root(&widgets.root_page);
+        model.navigator.push_root("Bar", &widgets.root_page);
         root.append(&model.navigator.widget());
 
         ComponentParts { model, widgets }

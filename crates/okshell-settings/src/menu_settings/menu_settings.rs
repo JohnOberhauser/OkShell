@@ -58,12 +58,6 @@ impl Component for MenuSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 8,
 
-                    gtk::Label {
-                        set_css_classes: &["label-large-bold", "settings-section-title"],
-                        set_label: "Menus",
-                        set_halign: gtk::Align::Start,
-                    },
-
                     gtk::Box {
                         add_css_class: "settings-group",
                         set_orientation: gtk::Orientation::Vertical,
@@ -495,7 +489,7 @@ impl Component for MenuSettingsModel {
         let widgets = view_output!();
 
         root.remove(&widgets.root_page);
-        model.navigator.push_root(&widgets.root_page);
+        model.navigator.push_root("Menus", &widgets.root_page);
         root.append(&model.navigator.widget());
 
         ComponentParts { model, widgets }

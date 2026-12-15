@@ -132,6 +132,12 @@ impl Component for ThemeSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 24,
 
+                    gtk::Label {
+                        set_css_classes: &["label-xl-bold", "settings-page-title"],
+                        set_label: "Theme",
+                        set_halign: gtk::Align::Start,
+                    },
+
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,

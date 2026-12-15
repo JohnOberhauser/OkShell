@@ -65,15 +65,15 @@ impl Component for WallpaperSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 24,
 
+                    gtk::Label {
+                        set_css_classes: &["label-xl-bold", "settings-page-title"],
+                        set_label: "Wallpaper",
+                        set_halign: gtk::Align::Start,
+                    },
+
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,
-
-                        gtk::Label {
-                            set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Wallpaper",
-                            set_halign: gtk::Align::Start,
-                        },
 
                         gtk::Box {
                             add_css_class: "settings-group",

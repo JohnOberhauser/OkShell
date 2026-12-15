@@ -4,8 +4,49 @@ use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::theme_settings::theme_settings::{ThemeSettingsInit, ThemeSettingsModel};
 use crate::wallpaper_settings::{WallpaperSettingsInit, WallpaperSettingsModel};
-use relm4::gtk::prelude::{BoxExt, GtkWindowExt, OrientableExt, ToggleButtonExt, WidgetExt};
+use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+
+/// One entry in the sidebar: stack page name, label, icon.
+struct Section {
+    name: &'static str,
+    label: &'static str,
+    icon: &'static str,
+}
+
+/// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
+const SECTIONS: [Section; 6] = [
+    Section {
+        name: "general",
+        label: "General",
+        icon: "settings-symbolic",
+    },
+    Section {
+        name: "theme",
+        label: "Theme",
+        icon: "palette-symbolic",
+    },
+    Section {
+        name: "wallpaper",
+        label: "Wallpaper",
+        icon: "wallpaper-symbolic",
+    },
+    Section {
+        name: "bar",
+        label: "Bar",
+        icon: "sidebar-symbolic",
+    },
+    Section {
+        name: "menus",
+        label: "Menus",
+        icon: "square-symbolic",
+    },
+    Section {
+        name: "notifications",
+        label: "Notifications",
+        icon: "notification-symbolic",
+    },
+];
 
 pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
@@ -38,6 +79,8 @@ impl Component for SettingsWindowModel {
         #[root]
         gtk::Window {
             add_css_class: "settings-window",
+            // What Hyprland window rules, `hyprctl clients` and task switchers see.
+            set_title: Some("OkShell Settings"),
             set_decorated: true,
             set_resizable: true,
             set_visible: true,
@@ -53,142 +96,23 @@ impl Component for SettingsWindowModel {
                     set_spacing: 4,
                     set_hexpand: false,
 
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label {
-                            add_css_class: "label-large-bold",
-                            set_margin_start: 8,
-                            set_margin_bottom: 8,
-                            set_margin_end: 8,
-                            set_margin_top: 8,
-                            set_label: "Settings",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                    gtk::Label {
+                        add_css_class: "label-large-bold",
+                        set_margin_start: 8,
+                        set_margin_bottom: 8,
+                        set_margin_end: 8,
+                        set_margin_top: 8,
+                        set_label: "Settings",
+                        set_halign: gtk::Align::Start,
                     },
 
                     gtk::Separator {},
 
-                    #[name = "general_btn"]
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_active: true,
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("general"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("settings-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "General",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
-                    },
-
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_group: Some(&general_btn),
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("theme"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("palette-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "Theme",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
-                    },
-
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_group: Some(&general_btn),
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("wallpaper"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("wallpaper-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "Wallpaper",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
-                    },
-
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_group: Some(&general_btn),
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("bar"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("sidebar-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "Bar",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
-                    },
-
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_group: Some(&general_btn),
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("menus"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("square-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "Menus",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
-                    },
-
-                    gtk::ToggleButton {
-                        add_css_class: "sidebar-button",
-                        set_group: Some(&general_btn),
-                        connect_toggled[stack] => move |b| {
-                            if b.is_active() { stack.set_visible_child_name("notifications"); }
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 12,
-                            gtk::Image { set_icon_name: Some("notification-symbolic") },
-                            gtk::Label {
-                                add_css_class: "label-medium",
-                                set_label: "Notifications",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
-                        },
+                    // Filled from SECTIONS in init().
+                    #[name = "sidebar_buttons"]
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 4,
                     },
                 },
 
@@ -209,77 +133,91 @@ impl Component for SettingsWindowModel {
         root: Self::Root,
         _sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let general_settings_controller = GeneralSettingsModel::builder()
-            .launch(GeneralSettingsInit {})
-            .detach();
-
-        let wallpaper_settings_controller = WallpaperSettingsModel::builder()
-            .launch(WallpaperSettingsInit {})
-            .detach();
-
-        let theme_settings_controller = ThemeSettingsModel::builder()
-            .launch(ThemeSettingsInit {})
-            .detach();
-
-        let bar_settings_controller = BarSettingsModel::builder()
-            .launch(BarSettingsInit {})
-            .detach();
-
-        let menu_settings_controller = MenuSettingsModel::builder()
-            .launch(MenuSettingsInit {})
-            .detach();
-
-        let notification_settings_controller = NotificationSettingsModel::builder()
-            .launch(NotificationSettingsInit {})
-            .detach();
-
         let model = SettingsWindowModel {
-            general_settings_controller,
-            wallpaper_settings_controller,
-            theme_settings_controller,
-            bar_settings_controller,
-            menu_settings_controller,
-            notification_settings_controller,
+            general_settings_controller: GeneralSettingsModel::builder()
+                .launch(GeneralSettingsInit {})
+                .detach(),
+            wallpaper_settings_controller: WallpaperSettingsModel::builder()
+                .launch(WallpaperSettingsInit {})
+                .detach(),
+            theme_settings_controller: ThemeSettingsModel::builder()
+                .launch(ThemeSettingsInit {})
+                .detach(),
+            bar_settings_controller: BarSettingsModel::builder()
+                .launch(BarSettingsInit {})
+                .detach(),
+            menu_settings_controller: MenuSettingsModel::builder()
+                .launch(MenuSettingsInit {})
+                .detach(),
+            notification_settings_controller: NotificationSettingsModel::builder()
+                .launch(NotificationSettingsInit {})
+                .detach(),
         };
 
         let widgets = view_output!();
 
-        // widgets.sidebar.set_stack(&widgets.stack);
+        for section in &SECTIONS {
+            widgets
+                .stack
+                .add_titled(&model.page(section.name), Some(section.name), section.label);
+        }
 
-        widgets.stack.add_titled(
-            model.general_settings_controller.widget(),
-            Some("general"),
-            "General",
-        );
+        // The first button is the radio group leader and starts active.
+        let mut group_leader: Option<gtk::ToggleButton> = None;
+        for section in &SECTIONS {
+            let button = sidebar_button(section.label, section.icon);
+            button.set_group(group_leader.as_ref());
 
-        widgets.stack.add_titled(
-            model.theme_settings_controller.widget(),
-            Some("theme"),
-            "Theme",
-        );
+            let stack = widgets.stack.clone();
+            let name = section.name;
+            button.connect_toggled(move |b| {
+                if b.is_active() {
+                    stack.set_visible_child_name(name);
+                }
+            });
 
-        widgets.stack.add_titled(
-            model.wallpaper_settings_controller.widget(),
-            Some("wallpaper"),
-            "Wallpaper",
-        );
-
-        widgets
-            .stack
-            .add_titled(model.bar_settings_controller.widget(), Some("bar"), "Bar");
-
-        widgets.stack.add_titled(
-            model.menu_settings_controller.widget(),
-            Some("menus"),
-            "Menus",
-        );
-
-        widgets.stack.add_titled(
-            model.notification_settings_controller.widget(),
-            Some("notifications"),
-            "Notifications",
-        );
+            widgets.sidebar_buttons.append(&button);
+            if group_leader.is_none() {
+                button.set_active(true);
+                group_leader = Some(button);
+            }
+        }
 
         ComponentParts { model, widgets }
     }
+}
+
+impl SettingsWindowModel {
+    /// The page widget for a `SECTIONS` entry.
+    fn page(&self, name: &str) -> gtk::Widget {
+        match name {
+            "general" => self.general_settings_controller.widget().clone().upcast(),
+            "theme" => self.theme_settings_controller.widget().clone().upcast(),
+            "wallpaper" => self.wallpaper_settings_controller.widget().clone().upcast(),
+            "bar" => self.bar_settings_controller.widget().clone().upcast(),
+            "menus" => self.menu_settings_controller.widget().clone().upcast(),
+            "notifications" => self
+                .notification_settings_controller
+                .widget()
+                .clone()
+                .upcast(),
+            other => unreachable!("no settings page for sidebar section {other:?}"),
+        }
+    }
+}
+
+fn sidebar_button(label: &str, icon: &str) -> gtk::ToggleButton {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    content.append(&gtk::Image::from_icon_name(icon));
+
+    let text = gtk::Label::new(Some(label));
+    text.add_css_class("label-medium");
+    text.set_halign(gtk::Align::Start);
+    text.set_hexpand(true);
+    content.append(&text);
+
+    let button = gtk::ToggleButton::new();
+    button.add_css_class("sidebar-button");
+    button.set_child(Some(&content));
+    button
 }

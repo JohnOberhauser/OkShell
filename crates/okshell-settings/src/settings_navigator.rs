@@ -3,6 +3,9 @@
 //! Every page gets the full clamped width. Nested settings (a widget's config,
 //! widgets inside a menu widget, ...) are pushed as new pages with a back
 //! button instead of being nested inline.
+//!
+//! Besides the back button, Escape, Alt+Left and the mouse's back button go
+//! back one page.
 
 use crate::settings_clamp::SettingsClamp;
 use relm4::gtk;
@@ -14,6 +17,9 @@ use std::fmt;
 use std::rc::{Rc, Weak};
 
 const PAGE_MAXIMUM_WIDTH: i32 = 720;
+
+/// GDK button number of the "back" side button on most mice.
+const MOUSE_BACK_BUTTON: u32 = 8;
 
 /// Identifies a pushed page so its owner can close it later.
 pub type PageId = u64;
@@ -78,7 +84,45 @@ impl SettingsNavigator {
             }
         });
 
-        Self { inner }
+        let navigator = Self { inner };
+        navigator.install_back_shortcuts(&stack);
+        navigator
+    }
+
+    /// Escape / Alt+Left on the keyboard and the mouse's back button go back
+    /// one page. They do nothing on the root page, so Escape still reaches
+    /// whatever else might want it there.
+    fn install_back_shortcuts(&self, stack: &gtk::Stack) {
+        let weak = Rc::downgrade(&self.inner);
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            let is_back = key == gtk::gdk::Key::Escape
+                || (key == gtk::gdk::Key::Left
+                    && modifiers.contains(gtk::gdk::ModifierType::ALT_MASK));
+            match weak.upgrade() {
+                Some(inner) if is_back => {
+                    if (SettingsNavigator { inner }).pop() {
+                        gtk::glib::Propagation::Stop
+                    } else {
+                        gtk::glib::Propagation::Proceed
+                    }
+                }
+                _ => gtk::glib::Propagation::Proceed,
+            }
+        });
+        stack.add_controller(keys);
+
+        let weak = Rc::downgrade(&self.inner);
+        let mouse_back = gtk::GestureClick::new();
+        mouse_back.set_button(MOUSE_BACK_BUTTON);
+        mouse_back.connect_pressed(move |gesture, _, _, _| {
+            if let Some(inner) = weak.upgrade()
+                && (SettingsNavigator { inner }).pop()
+            {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+            }
+        });
+        stack.add_controller(mouse_back);
     }
 
     /// The widget to put in your layout.
@@ -86,9 +130,13 @@ impl SettingsNavigator {
         self.inner.borrow().stack.clone()
     }
 
-    /// Sets the first page. It has no header or back button.
-    pub fn push_root(&self, content: &impl IsA<gtk::Widget>) -> PageId {
-        self.push_page(None, content.upcast_ref::<gtk::Widget>(), None)
+    /// Sets the first page. It gets the page `title` but no back button.
+    pub fn push_root(&self, title: &str, content: &impl IsA<gtk::Widget>) -> PageId {
+        self.push_page(
+            Header::Root(title),
+            content.upcast_ref::<gtk::Widget>(),
+            None,
+        )
     }
 
     /// Pushes a page with a back button, `title`, and an optional dim
@@ -101,7 +149,7 @@ impl SettingsNavigator {
         keepalive: Option<Box<dyn Any>>,
     ) -> PageId {
         self.push_page(
-            Some((title, subtitle)),
+            Header::Child { title, subtitle },
             content.upcast_ref::<gtk::Widget>(),
             keepalive,
         )
@@ -123,14 +171,16 @@ impl SettingsNavigator {
         self.push(title, subtitle, &widget, Some(Box::new(controller)))
     }
 
-    /// Goes back one page. The root page is never popped.
-    pub fn pop(&self) {
+    /// Goes back one page. The root page is never popped. Returns whether a
+    /// page was popped.
+    pub fn pop(&self) -> bool {
         let inner = self.inner.borrow_mut();
         if inner.pages.len() <= 1 {
-            return;
+            return false;
         }
         let top = inner.pages.len() - 1;
         self.close_from(inner, top);
+        true
     }
 
     /// Closes the page `id` and everything pushed on top of it.
@@ -164,15 +214,13 @@ impl SettingsNavigator {
 
     fn push_page(
         &self,
-        header: Option<(&str, Option<&str>)>,
+        header: Header<'_>,
         content: &gtk::Widget,
         keepalive: Option<Box<dyn Any>>,
     ) -> PageId {
         let page_box = gtk::Box::new(gtk::Orientation::Vertical, 24);
         page_box.add_css_class("settings-page");
-        if let Some((title, subtitle)) = header {
-            page_box.append(&self.build_header(title, subtitle));
-        }
+        page_box.append(&self.build_header(header));
         page_box.append(content);
 
         let clamp = SettingsClamp::new(PAGE_MAXIMUM_WIDTH);
@@ -210,26 +258,34 @@ impl SettingsNavigator {
         id
     }
 
-    fn build_header(&self, title: &str, subtitle: Option<&str>) -> gtk::Box {
-        let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        header.add_css_class("settings-nav-header");
+    fn build_header(&self, header: Header<'_>) -> gtk::Box {
+        let (title, subtitle) = match header {
+            Header::Root(title) => (title, None),
+            Header::Child { title, subtitle } => (title, subtitle),
+        };
 
-        let back = gtk::Button::from_icon_name("menu-left-symbolic");
-        back.add_css_class("ok-button-surface");
-        back.set_valign(gtk::Align::Center);
-        back.set_tooltip_text(Some("Back"));
-        let weak: Weak<RefCell<Inner>> = Rc::downgrade(&self.inner);
-        back.connect_clicked(move |_| {
-            if let Some(inner) = weak.upgrade() {
-                SettingsNavigator { inner }.pop();
-            }
-        });
+        let header_box = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        header_box.add_css_class("settings-nav-header");
+
+        if matches!(header, Header::Child { .. }) {
+            let back = gtk::Button::from_icon_name("menu-left-symbolic");
+            back.add_css_class("ok-button-surface");
+            back.set_valign(gtk::Align::Center);
+            back.set_tooltip_text(Some("Back"));
+            let weak: Weak<RefCell<Inner>> = Rc::downgrade(&self.inner);
+            back.connect_clicked(move |_| {
+                if let Some(inner) = weak.upgrade() {
+                    SettingsNavigator { inner }.pop();
+                }
+            });
+            header_box.append(&back);
+        }
 
         let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
         text.set_valign(gtk::Align::Center);
 
         let title_label = gtk::Label::new(Some(title));
-        title_label.add_css_class("label-large-bold");
+        title_label.set_css_classes(&["label-xl-bold", "settings-page-title"]);
         title_label.set_halign(gtk::Align::Start);
         text.append(&title_label);
 
@@ -240,10 +296,20 @@ impl SettingsNavigator {
             text.append(&subtitle_label);
         }
 
-        header.append(&back);
-        header.append(&text);
-        header
+        header_box.append(&text);
+        header_box
     }
+}
+
+#[derive(Clone, Copy)]
+enum Header<'a> {
+    /// Title only.
+    Root(&'a str),
+    /// Back button, title and an optional subtitle.
+    Child {
+        title: &'a str,
+        subtitle: Option<&'a str>,
+    },
 }
 
 fn flush_pending(inner: &Rc<RefCell<Inner>>) {

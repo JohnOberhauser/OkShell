@@ -83,6 +83,12 @@ impl Component for GeneralSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 24,
 
+                    gtk::Label {
+                        set_css_classes: &["label-xl-bold", "settings-page-title"],
+                        set_label: "General",
+                        set_halign: gtk::Align::Start,
+                    },
+
                     // ── Profile ─────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,

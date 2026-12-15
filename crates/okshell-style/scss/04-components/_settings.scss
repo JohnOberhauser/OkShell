@@ -120,8 +120,16 @@
 
 // ── Drill-down pages ─────────────────────────────────────────────────────
 
-.settings-nav-header {
+// Pull the first section up under the page title. Drill-down pages wrap the
+// title in a header box; the flat top-level pages use the label directly.
+.settings-nav-header,
+.settings-page > .settings-page-title {
     margin-bottom: -8px;
+}
+
+// Title at the top of every page, top-level and drill-down alike.
+.settings-page-title {
+    color: var(--on-surface);
 }
 
 // Segmented control: one tinted track, the selected tab is the filled pill.
