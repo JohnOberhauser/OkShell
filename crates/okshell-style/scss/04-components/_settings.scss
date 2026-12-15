@@ -125,6 +125,47 @@
     @include buttons.state-layers("--surface-container-low", "--on-surface");
 }
 
+// Dropdowns and spin buttons on settings cards: filled fields one tonal step
+// up from the card, rather than a page-colored patch.
+.settings-group {
+    dropdown > button,
+    spinbutton {
+        background-color: var(--surface-container-high);
+        color: var(--on-surface);
+        border: none;
+        box-shadow: none;
+        border-radius: var(--radius-widget);
+    }
+
+    dropdown > button:hover {
+        background-color: var(--surface-container-highest);
+    }
+
+    spinbutton {
+        > text {
+            background: none;
+            color: var(--on-surface);
+        }
+
+        > button {
+            background: none;
+            border: none;
+            box-shadow: none;
+            color: var(--on-surface-variant);
+
+            &:hover {
+                background-color: var(--surface-container-highest);
+                color: var(--on-surface);
+            }
+        }
+
+        // Without a border, show focus while typing a value.
+        &:focus-within {
+            box-shadow: inset 0 0 0 var(--border-width) var(--primary);
+        }
+    }
+}
+
 // ── Drill-down pages ─────────────────────────────────────────────────────
 
 // Pull the first section up under the page title. Drill-down pages wrap the
