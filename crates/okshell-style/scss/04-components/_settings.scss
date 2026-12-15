@@ -123,6 +123,10 @@
 .settings-add-button > button {
     @include buttons.button-base("--surface-container-low", "--on-surface");
     @include buttons.state-layers("--surface-container-low", "--on-surface");
+    // button-base unsets the button's padding and pads its child instead, but
+    // the global `menubutton > button .horizontal` rule zeroes that child's
+    // padding. Put it back on the button, as the global menubutton rule does.
+    padding: var(--padding-md);
 }
 
 // Dropdowns and spin buttons on settings cards: filled fields one tonal step
@@ -162,6 +166,20 @@
         // Without a border, show focus while typing a value.
         &:focus-within {
             box-shadow: inset 0 0 0 var(--border-width) var(--primary);
+        }
+
+        // Greyed out in disabled rows, like other disabled controls.
+        &:disabled {
+            background-color: unquote(
+                "color-mix(in srgb, var(--on-surface) 12%, transparent)"
+            );
+
+            > text,
+            > button {
+                color: unquote(
+                    "color-mix(in srgb, var(--on-surface) 38%, transparent)"
+                );
+            }
         }
     }
 }
