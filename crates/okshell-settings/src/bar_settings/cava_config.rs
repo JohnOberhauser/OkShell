@@ -41,295 +41,457 @@ impl Component for CavaConfigModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
+            set_spacing: 24,
             add_css_class: "cava-config",
 
-            // Style
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
+                set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
 
                 gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Style",
+                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                    set_label: "Appearance",
                     set_halign: gtk::Align::Start,
-                    set_hexpand: true,
                 },
 
-                gtk::DropDown::from_strings(&CavaStyle::ALL.map(CavaStyle::display_name)) {
-                    set_selected: CavaStyle::ALL
-                        .iter()
-                        .position(|s| *s == model.config.style)
-                        .unwrap_or(0) as u32,
-                    connect_selected_notify[sender] => move |d| {
-                        let style = CavaStyle::ALL
-                            .get(d.selected() as usize)
-                            .copied()
-                            .unwrap_or_default();
-                        sender.input(CavaConfigInput::StyleChanged(style));
+                gtk::Box {
+                    add_css_class: "settings-group",
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Style",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::DropDown::from_strings(&CavaStyle::ALL.map(CavaStyle::display_name)) {
+                            set_width_request: 200,
+                            set_valign: gtk::Align::Center,
+                            set_selected: CavaStyle::ALL
+                                .iter()
+                                .position(|s| *s == model.config.style)
+                                .unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |d| {
+                                let style = CavaStyle::ALL
+                                    .get(d.selected() as usize)
+                                    .copied()
+                                    .unwrap_or_default();
+                                sender.input(CavaConfigInput::StyleChanged(style));
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+                        #[watch]
+                        set_sensitive: model.config.style == CavaStyle::Waveform,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Fill waveform",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Only applies to the waveform style.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            set_active: model.config.fill_waveform,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(CavaConfigInput::FillWaveformChanged(s.is_active()));
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Bars",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (1.0, 256.0),
+                            set_increments: (1.0, 8.0),
+                            set_value: model.config.bars as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::BarsChanged(s.value() as u16));
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Bar width",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "In pixels.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (1.0, 50.0),
+                            set_increments: (1.0, 5.0),
+                            set_value: model.config.bar_width as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::BarWidthChanged(s.value() as u32));
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Flip bar order",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            set_active: model.config.flip_order,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(CavaConfigInput::FlipOrderChanged(s.is_active()));
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Mirror",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            set_active: model.config.mirror,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(CavaConfigInput::MirrorChanged(s.is_active()));
+                            },
+                        },
                     },
                 },
             },
 
-            // Fill waveform
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
+                set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
-                #[watch]
-                set_sensitive: model.config.style == CavaStyle::Waveform,
 
                 gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Fill waveform",
+                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                    set_label: "Audio processing",
                     set_halign: gtk::Align::Start,
-                    set_hexpand: true,
                 },
 
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_active: model.config.fill_waveform,
-                    connect_active_notify[sender] => move |s| {
-                        sender.input(CavaConfigInput::FillWaveformChanged(s.is_active()));
+                gtk::Box {
+                    add_css_class: "settings-group",
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Auto sensitivity",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            set_active: model.config.autosens,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(CavaConfigInput::AutosensChanged(s.is_active()));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Bars
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Bars",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::SpinButton {
-                    set_range: (1.0, 256.0),
-                    set_increments: (1.0, 8.0),
-                    set_value: model.config.bars as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::BarsChanged(s.value() as u16));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Stereo",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            set_active: model.config.stereo,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(CavaConfigInput::StereoChanged(s.is_active()));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Bar width
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Bar width (px)",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::SpinButton {
-                    set_range: (1.0, 50.0),
-                    set_increments: (1.0, 5.0),
-                    set_value: model.config.bar_width as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::BarWidthChanged(s.value() as u32));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Noise reduction",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Higher is smoother but slower to react.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 1.0),
+                            set_increments: (0.01, 0.1),
+                            set_digits: 2,
+                            set_value: model.config.noise_reduction.0,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::NoiseReductionChanged(s.value()));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Autosens
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Auto sensitivity",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_active: model.config.autosens,
-                    connect_active_notify[sender] => move |s| {
-                        sender.input(CavaConfigInput::AutosensChanged(s.is_active()));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Monstercat",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Smooths neighboring bars. 0 turns it off.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 10.0),
+                            set_increments: (0.1, 1.0),
+                            set_digits: 2,
+                            set_value: model.config.monstercat.0,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::MonstercatChanged(s.value()));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Stereo
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Stereo",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_active: model.config.stereo,
-                    connect_active_notify[sender] => move |s| {
-                        sender.input(CavaConfigInput::StereoChanged(s.is_active()));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Waves",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Wave-style smoothing. 0 turns it off.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 100.0),
+                            set_increments: (1.0, 10.0),
+                            set_value: model.config.waves as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::WavesChanged(s.value() as u32));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Flip order
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Flip bar order",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_active: model.config.flip_order,
-                    connect_active_notify[sender] => move |s| {
-                        sender.input(CavaConfigInput::FlipOrderChanged(s.is_active()));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Low cutoff",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Lowest frequency shown, in Hz.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (1.0, 20000.0),
+                            set_increments: (10.0, 100.0),
+                            set_value: model.config.low_cutoff as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::LowCutoffChanged(s.value() as u32));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Mirror
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Mirror",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_active: model.config.mirror,
-                    connect_active_notify[sender] => move |s| {
-                        sender.input(CavaConfigInput::MirrorChanged(s.is_active()));
-                    },
-                },
-            },
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "High cutoff",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Highest frequency shown, in Hz.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
 
-            // Noise reduction
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Noise reduction",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                gtk::SpinButton {
-                    set_range: (0.0, 1.0),
-                    set_increments: (0.01, 0.1),
-                    set_digits: 2,
-                    set_value: model.config.noise_reduction.0,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::NoiseReductionChanged(s.value()));
-                    },
-                },
-            },
-
-            // Monstercat
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Monstercat",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                gtk::SpinButton {
-                    set_range: (0.0, 10.0),
-                    set_increments: (0.1, 1.0),
-                    set_digits: 2,
-                    set_value: model.config.monstercat.0,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::MonstercatChanged(s.value()));
-                    },
-                },
-            },
-
-            // Waves
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Waves",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                gtk::SpinButton {
-                    set_range: (0.0, 100.0),
-                    set_increments: (1.0, 10.0),
-                    set_value: model.config.waves as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::WavesChanged(s.value() as u32));
-                    },
-                },
-            },
-
-            // Low cutoff
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Low cutoff (Hz)",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                gtk::SpinButton {
-                    set_range: (1.0, 20000.0),
-                    set_increments: (10.0, 100.0),
-                    set_value: model.config.low_cutoff as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::LowCutoffChanged(s.value() as u32));
-                    },
-                },
-            },
-
-            // High cutoff
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "High cutoff (Hz)",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                gtk::SpinButton {
-                    set_range: (1.0, 20000.0),
-                    set_increments: (10.0, 100.0),
-                    set_value: model.config.high_cutoff as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(CavaConfigInput::HighCutoffChanged(s.value() as u32));
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (1.0, 20000.0),
+                            set_increments: (10.0, 100.0),
+                            set_value: model.config.high_cutoff as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(CavaConfigInput::HighCutoffChanged(s.value() as u32));
+                            },
+                        },
                     },
                 },
             },

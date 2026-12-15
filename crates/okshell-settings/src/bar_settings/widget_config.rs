@@ -1,0 +1,73 @@
+//! Builds the config page for widgets that have settings. Used by any widget
+//! list (bars now, menus later), so each config component is written once
+//! and looks the same wherever it's opened from.
+
+use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
+use crate::bar_settings::hyprland_workspaces_config::{
+    HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
+};
+use crate::bar_settings::quick_settings_config::{
+    QuickSettingsConfigModel, QuickSettingsConfigOutput,
+};
+use okshell_config::schema::bar_widgets::BarWidget;
+use relm4::gtk::prelude::*;
+use relm4::{Component, ComponentController, Controller, Sender, gtk};
+use std::any::Any;
+
+pub(crate) struct WidgetConfigPage {
+    pub widget: gtk::Widget,
+    /// The config component's controller; drop it to tear the page down.
+    pub keepalive: Box<dyn Any>,
+}
+
+pub(crate) fn has_config(widget: &BarWidget) -> bool {
+    matches!(
+        widget,
+        BarWidget::Cava(_) | BarWidget::HyprlandWorkspaces(_) | BarWidget::QuickSettings(_)
+    )
+}
+
+/// `on_change` turns the edited widget into a message for `sender`.
+pub(crate) fn build_config_page<M: 'static>(
+    widget: &BarWidget,
+    sender: &Sender<M>,
+    on_change: impl Fn(BarWidget) -> M + 'static,
+) -> Option<WidgetConfigPage> {
+    match widget {
+        BarWidget::Cava(config) => Some(page(
+            CavaConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    CavaConfigOutput::Changed(c) => on_change(BarWidget::Cava(c)),
+                }),
+        )),
+        BarWidget::HyprlandWorkspaces(config) => Some(page(
+            HyprlandWorkspacesConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    HyprlandWorkspacesConfigOutput::Changed(c) => {
+                        on_change(BarWidget::HyprlandWorkspaces(c))
+                    }
+                }),
+        )),
+        BarWidget::QuickSettings(config) => Some(page(
+            QuickSettingsConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    QuickSettingsConfigOutput::Changed(c) => on_change(BarWidget::QuickSettings(c)),
+                }),
+        )),
+        _ => None,
+    }
+}
+
+fn page<C>(controller: Controller<C>) -> WidgetConfigPage
+where
+    C: Component + 'static,
+    C::Root: IsA<gtk::Widget>,
+{
+    WidgetConfigPage {
+        widget: controller.widget().clone().upcast(),
+        keepalive: Box::new(controller),
+    }
+}

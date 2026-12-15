@@ -1,31 +1,27 @@
 use crate::bar_settings::bar_widget_factory::{ActiveWidgetModel, ActiveWidgetOutput};
+use crate::bar_settings::widget_config;
+use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::bar_widgets::BarWidget;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarSection {
     Start,
     Center,
     End,
 }
 
-impl BarSection {
-    pub fn display_name(&self) -> &'static str {
-        match self {
-            BarSection::Start => "Start",
-            BarSection::Center => "Center",
-            BarSection::End => "End",
-        }
-    }
-}
-
 #[derive(Debug)]
 pub struct WidgetSectionModel {
-    section: BarSection,
+    title: &'static str,
+    /// Shown under the title of config pages opened from here, e.g. "Top bar · Left".
+    context: String,
+    navigator: SettingsNavigator,
     widgets: FactoryVecDeque<ActiveWidgetModel>,
+    open_page: Option<PageId>,
 }
 
 #[derive(Debug)]
@@ -34,6 +30,7 @@ pub enum WidgetSectionInput {
     RemoveWidget(DynamicIndex),
     MoveUp(DynamicIndex),
     MoveDown(DynamicIndex),
+    Configure(DynamicIndex),
     WidgetChanged(DynamicIndex, BarWidget),
     SetWidgetsEffect(Vec<BarWidget>),
 }
@@ -44,8 +41,10 @@ pub enum WidgetSectionOutput {
 }
 
 pub struct WidgetSectionInit {
-    pub bar_section: BarSection,
+    pub title: &'static str,
+    pub context: String,
     pub widgets: Vec<BarWidget>,
+    pub navigator: SettingsNavigator,
 }
 
 #[relm4::component(pub)]
@@ -60,26 +59,35 @@ impl Component for WidgetSectionModel {
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
-            add_css_class: "settings-bar-widget-section",
 
             gtk::Label {
-                add_css_class: "label-medium-bold",
+                set_css_classes: &["label-large-bold", "settings-section-title"],
+                set_label: model.title,
                 set_halign: gtk::Align::Start,
-                #[watch]
-                set_label: model.section.display_name(),
             },
 
-            #[local_ref]
-            widget_list -> gtk::ListBox {
-                set_selection_mode: gtk::SelectionMode::None,
-                add_css_class: "settings-bar-widget-section-list",
-            },
+            gtk::Box {
+                add_css_class: "settings-group",
+                set_orientation: gtk::Orientation::Vertical,
 
-            #[name = "add_widget_button"]
-            gtk::MenuButton {
-                set_label: "Add widget",
-                set_halign: gtk::Align::Start,
-                set_always_show_arrow: false,
+                #[local_ref]
+                widget_list -> gtk::Box {
+                    add_css_class: "settings-widget-list",
+                    set_orientation: gtk::Orientation::Vertical,
+                },
+
+                gtk::Box {
+                    add_css_class: "settings-row",
+                    set_orientation: gtk::Orientation::Horizontal,
+
+                    #[name = "add_widget_button"]
+                    gtk::MenuButton {
+                        add_css_class: "settings-add-button",
+                        set_label: "Add widget",
+                        set_halign: gtk::Align::Start,
+                        set_always_show_arrow: false,
+                    },
+                },
             },
         }
     }
@@ -90,29 +98,32 @@ impl Component for WidgetSectionModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let mut widgets = FactoryVecDeque::builder()
-            .launch(gtk::ListBox::default())
+            .launch(gtk::Box::new(gtk::Orientation::Vertical, 0))
             .forward(sender.input_sender(), |output| match output {
                 ActiveWidgetOutput::MoveUp(idx) => WidgetSectionInput::MoveUp(idx),
                 ActiveWidgetOutput::MoveDown(idx) => WidgetSectionInput::MoveDown(idx),
                 ActiveWidgetOutput::Remove(idx) => WidgetSectionInput::RemoveWidget(idx),
-                ActiveWidgetOutput::WidgetChanged(idx, w) => {
-                    WidgetSectionInput::WidgetChanged(idx, w)
-                }
+                ActiveWidgetOutput::Configure(idx) => WidgetSectionInput::Configure(idx),
             });
 
-        params.widgets.iter().for_each(|widget| {
-            widgets.guard().push_back(widget.clone());
-        });
+        {
+            let mut guard = widgets.guard();
+            for widget in params.widgets {
+                guard.push_back(widget);
+            }
+        }
 
         let model = WidgetSectionModel {
-            section: params.bar_section,
+            title: params.title,
+            context: params.context,
+            navigator: params.navigator,
             widgets,
+            open_page: None,
         };
 
         let widget_list = model.widgets.widget();
         let widgets_view = view_output!();
 
-        // Build the add-widget menu
         Self::build_add_menu(&widgets_view.add_widget_button, &sender);
 
         ComponentParts {
@@ -121,13 +132,7 @@ impl Component for WidgetSectionModel {
         }
     }
 
-    fn update_with_view(
-        &mut self,
-        widgets: &mut Self::Widgets,
-        message: Self::Input,
-        sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             WidgetSectionInput::AddWidget(widget) => {
                 self.widgets.guard().push_back(widget);
@@ -147,10 +152,29 @@ impl Component for WidgetSectionModel {
             }
             WidgetSectionInput::MoveDown(index) => {
                 let idx = index.current_index();
-                let len = self.widgets.len();
-                if idx + 1 < len {
+                if idx + 1 < self.widgets.len() {
                     self.widgets.guard().move_to(idx, idx + 1);
                     self.emit_changed(&sender);
+                }
+            }
+            WidgetSectionInput::Configure(index) => {
+                let Some(row) = self.widgets.get(index.current_index()) else {
+                    return;
+                };
+                let widget = row.widget.clone();
+                let page = widget_config::build_config_page(
+                    &widget,
+                    sender.input_sender(),
+                    move |changed| WidgetSectionInput::WidgetChanged(index.clone(), changed),
+                );
+                if let Some(page) = page {
+                    let id = self.navigator.push(
+                        widget.display_name(),
+                        Some(self.context.as_str()),
+                        &page.widget,
+                        Some(page.keepalive),
+                    );
+                    self.open_page = Some(id);
                 }
             }
             WidgetSectionInput::WidgetChanged(index, widget) => {
@@ -162,8 +186,7 @@ impl Component for WidgetSectionModel {
             }
             WidgetSectionInput::SetWidgetsEffect(new_widgets) => {
                 // The config store echoes our own edits back here. Rebuilding
-                // the rows would destroy the spin button being edited, so skip
-                // when nothing actually differs.
+                // would destroy the rows, so skip when nothing differs.
                 if self
                     .widgets
                     .iter()
@@ -172,6 +195,13 @@ impl Component for WidgetSectionModel {
                 {
                     return;
                 }
+
+                // Changed from outside (e.g. config file edited by hand). An open
+                // config page would point at a row that no longer exists.
+                if let Some(id) = self.open_page.take() {
+                    self.navigator.close(id);
+                }
+
                 let mut guard = self.widgets.guard();
                 guard.clear();
                 for widget in new_widgets {
@@ -179,8 +209,6 @@ impl Component for WidgetSectionModel {
                 }
             }
         }
-
-        self.update_view(widgets, sender);
     }
 }
 

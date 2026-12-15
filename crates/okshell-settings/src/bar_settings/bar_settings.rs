@@ -1,15 +1,10 @@
-use crate::bar_settings::bar_widget_section::{
-    BarSection, WidgetSectionInit, WidgetSectionInput, WidgetSectionModel, WidgetSectionOutput,
-};
+use crate::bar_settings::bar_config::{BarConfigInit, BarConfigModel, BarEdge};
 use crate::bar_settings::monitor_chip::{MonitorChipModel, MonitorChipOutput};
+use crate::settings_navigator::SettingsNavigator;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::bar_widgets::BarWidget;
-use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, FrameStoreFields, HorizontalBarStoreFields,
-    VerticalBarStoreFields,
-};
-use reactive_graph::prelude::{Get, GetUntracked};
+use okshell_config::schema::config::{BarsStoreFields, ConfigStoreFields, FrameStoreFields};
+use reactive_graph::prelude::Get;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gio, glib};
@@ -21,26 +16,11 @@ pub(crate) struct BarSettingsModel {
     chips: FactoryVecDeque<MonitorChipModel>,
     available_monitors: Vec<String>,
     selected_monitors: Vec<String>,
-    top_bar_start_controller: Controller<WidgetSectionModel>,
-    top_bar_center_controller: Controller<WidgetSectionModel>,
-    top_bar_end_controller: Controller<WidgetSectionModel>,
-    left_bar_start_controller: Controller<WidgetSectionModel>,
-    left_bar_center_controller: Controller<WidgetSectionModel>,
-    left_bar_end_controller: Controller<WidgetSectionModel>,
-    right_bar_start_controller: Controller<WidgetSectionModel>,
-    right_bar_center_controller: Controller<WidgetSectionModel>,
-    right_bar_end_controller: Controller<WidgetSectionModel>,
-    bottom_bar_start_controller: Controller<WidgetSectionModel>,
-    bottom_bar_center_controller: Controller<WidgetSectionModel>,
-    bottom_bar_end_controller: Controller<WidgetSectionModel>,
-    top_min_height: i32,
-    bottom_min_height: i32,
-    left_min_width: i32,
-    right_min_width: i32,
-    top_reveal_by_default: bool,
-    bottom_reveal_by_default: bool,
-    left_reveal_by_default: bool,
-    right_reveal_by_default: bool,
+    navigator: SettingsNavigator,
+    top_bar: Controller<BarConfigModel>,
+    bottom_bar: Controller<BarConfigModel>,
+    left_bar: Controller<BarConfigModel>,
+    right_bar: Controller<BarConfigModel>,
     _effects: EffectScope,
 }
 
@@ -52,47 +32,6 @@ pub(crate) enum BarSettingsInput {
     RemoveMonitor(DynamicIndex),
     AvailableMonitorsChanged(Vec<String>),
     SelectedMonitorsChanged(Vec<String>),
-    TopStartChanged(Vec<BarWidget>),
-    TopCenterChanged(Vec<BarWidget>),
-    TopEndChanged(Vec<BarWidget>),
-    BottomStartChanged(Vec<BarWidget>),
-    BottomCenterChanged(Vec<BarWidget>),
-    BottomEndChanged(Vec<BarWidget>),
-    LeftStartChanged(Vec<BarWidget>),
-    LeftCenterChanged(Vec<BarWidget>),
-    LeftEndChanged(Vec<BarWidget>),
-    RightStartChanged(Vec<BarWidget>),
-    RightCenterChanged(Vec<BarWidget>),
-    RightEndChanged(Vec<BarWidget>),
-    TopMinHeightChanged(i32),
-    BottomMinHeightChanged(i32),
-    RightMinWidthChanged(i32),
-    LeftMinWidthChanged(i32),
-    TopRevealByDefaultChanged(bool),
-    BottomRevealByDefaultChanged(bool),
-    LeftRevealByDefaultChanged(bool),
-    RightRevealByDefaultChanged(bool),
-
-    TopStartEffect(Vec<BarWidget>),
-    TopCenterEffect(Vec<BarWidget>),
-    TopEndEffect(Vec<BarWidget>),
-    BottomStartEffect(Vec<BarWidget>),
-    BottomCenterEffect(Vec<BarWidget>),
-    BottomEndEffect(Vec<BarWidget>),
-    LeftStartEffect(Vec<BarWidget>),
-    LeftCenterEffect(Vec<BarWidget>),
-    LeftEndEffect(Vec<BarWidget>),
-    RightStartEffect(Vec<BarWidget>),
-    RightCenterEffect(Vec<BarWidget>),
-    RightEndEffect(Vec<BarWidget>),
-    TopMinHeightEffect(i32),
-    BottomMinHeightEffect(i32),
-    RightMinWidthEffect(i32),
-    LeftMinWidthEffect(i32),
-    TopRevealByDefaultEffect(bool),
-    BottomRevealByDefaultEffect(bool),
-    LeftRevealByDefaultEffect(bool),
-    RightRevealByDefaultEffect(bool),
 }
 
 #[derive(Debug)]
@@ -112,392 +51,132 @@ impl Component for BarSettingsModel {
 
     view! {
         #[root]
-        gtk::ScrolledWindow {
-            set_vscrollbar_policy: gtk::PolicyType::Automatic,
-            set_hscrollbar_policy: gtk::PolicyType::Never,
-            set_propagate_natural_height: false,
-            set_propagate_natural_width: false,
+        gtk::Box {
             set_hexpand: true,
             set_vexpand: true,
 
+            // Built here, then moved into the navigator as its root page in init().
+            #[name = "root_page"]
             gtk::Box {
-                add_css_class: "settings-page",
                 set_orientation: gtk::Orientation::Vertical,
-                set_hexpand: true,
-                set_spacing: 16,
+                set_spacing: 24,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Frame",
-                    set_halign: gtk::Align::Start,
+                #[name = "bar_switcher"]
+                gtk::StackSwitcher {
+                    add_css_class: "settings-switcher",
+                    // Full width so it lines up with the groups below.
+                    set_halign: gtk::Align::Fill,
                 },
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                #[name = "bar_stack"]
+                gtk::Stack {
+                    set_vhomogeneous: false,
+                    // No animation: during a crossfade the stack keeps the taller
+                    // page's height, then snaps, which makes the scrollbar flicker.
+                    set_transition_type: gtk::StackTransitionType::None,
 
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Enable frame drawing.",
-                        set_hexpand: true,
-                    },
-
-                    gtk::Switch {
-                        #[watch]
-                        #[block_signal(enable_frame_handler)]
-                        set_active: model.enable_frame,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(BarSettingsInput::EnableFrameToggled(enabled));
-                            glib::Propagation::Proceed
-                        } @enable_frame_handler,
-                    }
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
+                    // The four bars are added in init().
+                    add_child = &gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Frame",
                             set_halign: gtk::Align::Start,
-                            set_label: "Monitors",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Monitors to show the frame on. If empty, a frame will show on all monitors.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Label {
+                                    set_css_classes: &["label-medium", "settings-row-title"],
+                                    set_label: "Enable frame",
+                                    set_halign: gtk::Align::Start,
+                                    set_valign: gtk::Align::Center,
+                                    set_hexpand: true,
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(enable_frame_handler)]
+                                    set_active: model.enable_frame,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(BarSettingsInput::EnableFrameToggled(enabled));
+                                        glib::Propagation::Proceed
+                                    } @enable_frame_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.enable_frame,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Monitors",
+                                        set_halign: gtk::Align::Start,
+                                    },
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Monitors to show the frame on. If empty, the frame shows on all monitors.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+
+                                    // Empty state
+                                    gtk::Label {
+                                        #[watch]
+                                        set_visible: model.selected_monitors.is_empty(),
+                                        set_label: "All monitors",
+                                        set_halign: gtk::Align::Start,
+                                        set_css_classes: &["monitor-chip-empty", "label-small-primary"],
+                                    },
+
+                                    // Chips
+                                    #[local_ref]
+                                    chip_box -> gtk::FlowBox {
+                                        set_selection_mode: gtk::SelectionMode::None,
+                                        set_row_spacing: 4,
+                                        set_column_spacing: 4,
+                                        set_homogeneous: false,
+                                        #[watch]
+                                        set_visible: !model.selected_monitors.is_empty(),
+                                    },
+                                },
+
+                                #[name = "add_monitor_button"]
+                                gtk::MenuButton {
+                                    set_label: "Add monitor",
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    set_sensitive: model.has_unselected_monitors(),
+                                },
+                            },
                         },
-
-                        // Empty state
-                        gtk::Label {
-                            #[watch]
-                            set_visible: model.selected_monitors.is_empty(),
-                            set_label: "All monitors",
-                            set_halign: gtk::Align::Start,
-                            set_css_classes: &["monitor-chip-empty", "label-small-primary"],
-                        },
-
-                        // Chips
-                        #[local_ref]
-                        chip_box -> gtk::FlowBox {
-                            set_selection_mode: gtk::SelectionMode::None,
-                            set_row_spacing: 4,
-                            set_column_spacing: 4,
-                            set_homogeneous: false,
-                            #[watch]
-                            set_visible: !model.selected_monitors.is_empty(),
-                        },
-                    },
-
-                    #[name = "add_monitor_button"]
-                    gtk::MenuButton {
-                        set_label: "Add monitor",
-                        set_vexpand: false,
-                        set_hexpand: false,
-                        set_halign: gtk::Align::Start,
-                        set_valign: gtk::Align::Start,
-                        #[watch]
-                        set_sensitive: model.has_unselected_monitors(),
+                    } -> {
+                        set_name: "frame",
+                        set_title: "Frame",
                     },
                 },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Top Bar",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Minimum Height",
-                        set_hexpand: true,
-                    },
-
-                    gtk::SpinButton {
-                        set_range: (0.0, 500.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(top_min_handler)]
-                        set_value: model.top_min_height as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(BarSettingsInput::TopMinHeightChanged(s.value() as i32));
-                        } @top_min_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reveal by default",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Whether to reveal the bar when first starting OkShell.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(top_reveal_by_default_handler)]
-                        set_active: model.top_reveal_by_default,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(BarSettingsInput::TopRevealByDefaultChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @top_reveal_by_default_handler,
-                    }
-                },
-
-                model.top_bar_start_controller.widget().clone() {},
-                model.top_bar_center_controller.widget().clone() {},
-                model.top_bar_end_controller.widget().clone() {},
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Left Bar",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Minimum Width",
-                        set_hexpand: true,
-                    },
-
-                    gtk::SpinButton {
-                        set_range: (0.0, 500.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(left_min_handler)]
-                        set_value: model.left_min_width as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(BarSettingsInput::LeftMinWidthChanged(s.value() as i32));
-                        } @left_min_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reveal by default",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Whether to reveal the bar when first starting OkShell.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(left_reveal_by_default_handler)]
-                        set_active: model.left_reveal_by_default,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(BarSettingsInput::LeftRevealByDefaultChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @left_reveal_by_default_handler,
-                    }
-                },
-
-                model.left_bar_start_controller.widget().clone() {},
-                model.left_bar_center_controller.widget().clone() {},
-                model.left_bar_end_controller.widget().clone() {},
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Right Bar",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Minimum Width",
-                        set_hexpand: true,
-                    },
-
-                    gtk::SpinButton {
-                        set_range: (0.0, 500.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(right_min_handler)]
-                        set_value: model.right_min_width as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(BarSettingsInput::RightMinWidthChanged(s.value() as i32));
-                        } @right_min_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reveal by default",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Whether to reveal the bar when first starting OkShell.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(right_reveal_by_default_handler)]
-                        set_active: model.right_reveal_by_default,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(BarSettingsInput::RightRevealByDefaultChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @right_reveal_by_default_handler,
-                    }
-                },
-
-                model.right_bar_start_controller.widget().clone() {},
-                model.right_bar_center_controller.widget().clone() {},
-                model.right_bar_end_controller.widget().clone() {},
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Bottom Bar",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Minimum Height",
-                        set_hexpand: true,
-                    },
-
-                    gtk::SpinButton {
-                        set_range: (0.0, 500.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(bottom_min_handler)]
-                        set_value: model.bottom_min_height as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(BarSettingsInput::BottomMinHeightChanged(s.value() as i32));
-                        } @bottom_min_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reveal by default",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Whether to reveal the bar when first starting OkShell.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(bottom_reveal_by_default_handler)]
-                        set_active: model.bottom_reveal_by_default,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(BarSettingsInput::BottomRevealByDefaultChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @bottom_reveal_by_default_handler,
-                    }
-                },
-
-                model.bottom_bar_start_controller.widget().clone() {},
-                model.bottom_bar_center_controller.widget().clone() {},
-                model.bottom_bar_end_controller.widget().clone() {},
             },
         }
     }
@@ -529,418 +208,39 @@ impl Component for BarSettingsModel {
             sender_clone.input(BarSettingsInput::SelectedMonitorsChanged(monitors));
         });
 
-        let sender_clone = sender.clone();
         if let Some(display) = gdk::Display::default() {
-            let monitors = display.monitors();
-            let names: Vec<String> = (0..monitors.n_items())
-                .filter_map(|i| monitors.item(i))
-                .filter_map(|obj| obj.downcast::<gdk::Monitor>().ok())
-                .filter_map(|m| m.connector().map(|c| c.to_string()))
-                .collect();
-            sender_clone.input(BarSettingsInput::AvailableMonitorsChanged(names));
+            sender.input(BarSettingsInput::AvailableMonitorsChanged(monitor_names(
+                &display,
+            )));
 
-            // Also listen for monitor changes
-            let sender_clone2 = sender.clone();
+            let sender_clone = sender.clone();
             display.connect_notify(Some("monitors"), move |display, _| {
-                let monitors = display.monitors();
-                let names: Vec<String> = (0..monitors.n_items())
-                    .filter_map(|i| monitors.item(i))
-                    .filter_map(|obj| obj.downcast::<gdk::Monitor>().ok())
-                    .filter_map(|m| m.connector().map(|c| c.to_string()))
-                    .collect();
-                sender_clone2.input(BarSettingsInput::AvailableMonitorsChanged(names));
+                sender_clone.input(BarSettingsInput::AvailableMonitorsChanged(monitor_names(
+                    display,
+                )));
             });
         }
 
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().top_bar().minimum_height().get();
-            sender_clone.input(BarSettingsInput::TopMinHeightEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().top_bar().reveal_by_default().get();
-            sender_clone.input(BarSettingsInput::TopRevealByDefaultEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().top_bar().left_widgets().get();
-            sender_clone.input(BarSettingsInput::TopStartEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().top_bar().center_widgets().get();
-            sender_clone.input(BarSettingsInput::TopCenterEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().top_bar().right_widgets().get();
-            sender_clone.input(BarSettingsInput::TopEndEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().bottom_bar().minimum_height().get();
-            sender_clone.input(BarSettingsInput::BottomMinHeightEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().bottom_bar().reveal_by_default().get();
-            sender_clone.input(BarSettingsInput::BottomRevealByDefaultEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().bottom_bar().left_widgets().get();
-            sender_clone.input(BarSettingsInput::BottomStartEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().bottom_bar().center_widgets().get();
-            sender_clone.input(BarSettingsInput::BottomCenterEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().bottom_bar().right_widgets().get();
-            sender_clone.input(BarSettingsInput::BottomEndEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().left_bar().minimum_width().get();
-            sender_clone.input(BarSettingsInput::LeftMinWidthEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().left_bar().reveal_by_default().get();
-            sender_clone.input(BarSettingsInput::LeftRevealByDefaultEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().left_bar().top_widgets().get();
-            sender_clone.input(BarSettingsInput::LeftStartEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().left_bar().center_widgets().get();
-            sender_clone.input(BarSettingsInput::LeftCenterEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().left_bar().bottom_widgets().get();
-            sender_clone.input(BarSettingsInput::LeftEndEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().right_bar().minimum_width().get();
-            sender_clone.input(BarSettingsInput::RightMinWidthEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().right_bar().reveal_by_default().get();
-            sender_clone.input(BarSettingsInput::RightRevealByDefaultEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().right_bar().top_widgets().get();
-            sender_clone.input(BarSettingsInput::RightStartEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().right_bar().center_widgets().get();
-            sender_clone.input(BarSettingsInput::RightCenterEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let config = config_manager().config();
-            let value = config.bars().right_bar().bottom_widgets().get();
-            sender_clone.input(BarSettingsInput::RightEndEffect(value));
-        });
-
-        let top_bar_start_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Start,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .top_bar()
-                    .left_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => BarSettingsInput::TopStartChanged(widgets),
-            });
-
-        let top_bar_center_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Center,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .top_bar()
-                    .center_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::TopCenterChanged(widgets)
-                }
-            });
-
-        let top_bar_end_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::End,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .top_bar()
-                    .right_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => BarSettingsInput::TopEndChanged(widgets),
-            });
-
-        let left_bar_start_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Start,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .left_bar()
-                    .top_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::LeftStartChanged(widgets)
-                }
-            });
-
-        let left_bar_center_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Center,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .left_bar()
-                    .center_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::LeftCenterChanged(widgets)
-                }
-            });
-
-        let left_bar_end_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::End,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .left_bar()
-                    .bottom_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => BarSettingsInput::LeftEndChanged(widgets),
-            });
-
-        let right_bar_start_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Start,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .right_bar()
-                    .top_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::RightStartChanged(widgets)
-                }
-            });
-
-        let right_bar_center_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Center,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .right_bar()
-                    .center_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::RightCenterChanged(widgets)
-                }
-            });
-
-        let right_bar_end_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::End,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .right_bar()
-                    .bottom_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => BarSettingsInput::RightEndChanged(widgets),
-            });
-
-        let bottom_bar_start_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Start,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .bottom_bar()
-                    .left_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::BottomStartChanged(widgets)
-                }
-            });
-
-        let bottom_bar_center_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::Center,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .bottom_bar()
-                    .center_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::BottomCenterChanged(widgets)
-                }
-            });
-
-        let bottom_bar_end_controller = WidgetSectionModel::builder()
-            .launch(WidgetSectionInit {
-                bar_section: BarSection::End,
-                widgets: config_manager()
-                    .config()
-                    .bars()
-                    .bottom_bar()
-                    .right_widgets()
-                    .get_untracked(),
-            })
-            .forward(sender.input_sender(), |msg| match msg {
-                WidgetSectionOutput::Changed(widgets) => {
-                    BarSettingsInput::BottomEndChanged(widgets)
-                }
-            });
+        let navigator = SettingsNavigator::new();
+        let launch_bar = |edge: BarEdge| {
+            BarConfigModel::builder()
+                .launch(BarConfigInit {
+                    edge,
+                    navigator: navigator.clone(),
+                })
+                .detach()
+        };
 
         let model = BarSettingsModel {
             enable_frame: false,
             chips,
             available_monitors: Vec::new(),
             selected_monitors: Vec::new(),
-            top_bar_start_controller,
-            top_bar_center_controller,
-            top_bar_end_controller,
-            left_bar_start_controller,
-            left_bar_center_controller,
-            left_bar_end_controller,
-            right_bar_start_controller,
-            right_bar_center_controller,
-            right_bar_end_controller,
-            bottom_bar_start_controller,
-            bottom_bar_center_controller,
-            bottom_bar_end_controller,
-            top_min_height: config_manager()
-                .config()
-                .bars()
-                .top_bar()
-                .minimum_height()
-                .get_untracked(),
-            bottom_min_height: config_manager()
-                .config()
-                .bars()
-                .bottom_bar()
-                .minimum_height()
-                .get_untracked(),
-            left_min_width: config_manager()
-                .config()
-                .bars()
-                .left_bar()
-                .minimum_width()
-                .get_untracked(),
-            right_min_width: config_manager()
-                .config()
-                .bars()
-                .right_bar()
-                .minimum_width()
-                .get_untracked(),
-            top_reveal_by_default: config_manager()
-                .config()
-                .bars()
-                .top_bar()
-                .reveal_by_default()
-                .get_untracked(),
-            bottom_reveal_by_default: config_manager()
-                .config()
-                .bars()
-                .bottom_bar()
-                .reveal_by_default()
-                .get_untracked(),
-            left_reveal_by_default: config_manager()
-                .config()
-                .bars()
-                .left_bar()
-                .reveal_by_default()
-                .get_untracked(),
-            right_reveal_by_default: config_manager()
-                .config()
-                .bars()
-                .right_bar()
-                .reveal_by_default()
-                .get_untracked(),
+            top_bar: launch_bar(BarEdge::Top),
+            bottom_bar: launch_bar(BarEdge::Bottom),
+            left_bar: launch_bar(BarEdge::Left),
+            right_bar: launch_bar(BarEdge::Right),
+            navigator,
             _effects: effects,
         };
 
@@ -948,9 +248,33 @@ impl Component for BarSettingsModel {
 
         let widgets = view_output!();
 
-        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
-            viewport.set_scroll_to_focus(false);
+        widgets.bar_switcher.set_stack(Some(&widgets.bar_stack));
+        // Start each tab at the top instead of keeping the old tab's scroll
+        // offset (which gets clamped when the new tab is shorter).
+        widgets.bar_stack.connect_visible_child_notify(|stack| {
+            if let Some(scrolled) = stack
+                .ancestor(gtk::ScrolledWindow::static_type())
+                .and_downcast::<gtk::ScrolledWindow>()
+            {
+                scrolled.vadjustment().set_value(0.0);
+            }
+        });
+        for (name, title, bar) in [
+            ("top", "Top", &model.top_bar),
+            ("left", "Left", &model.left_bar),
+            ("right", "Right", &model.right_bar),
+            ("bottom", "Bottom", &model.bottom_bar),
+        ] {
+            widgets
+                .bar_stack
+                .add_titled(bar.widget(), Some(name), title);
         }
+
+        // Hand the page over to the navigator, which wraps it in a
+        // scrolled, width-clamped page and becomes the root's only child.
+        root.remove(&widgets.root_page);
+        model.navigator.push_root(&widgets.root_page);
+        root.append(&model.navigator.widget());
 
         ComponentParts { model, widgets }
     }
@@ -964,8 +288,7 @@ impl Component for BarSettingsModel {
     ) {
         match message {
             BarSettingsInput::EnableFrameToggled(enabled) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
+                config_manager().update_config(|config| {
                     config.bars.frame.enable_frame = enabled;
                 });
             }
@@ -1007,202 +330,6 @@ impl Component for BarSettingsModel {
                 drop(guard);
                 self.rebuild_menu(widgets, &sender);
             }
-            BarSettingsInput::TopStartChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.top_bar.left_widgets = widgets;
-                });
-            }
-            BarSettingsInput::TopCenterChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.top_bar.center_widgets = widgets;
-                });
-            }
-            BarSettingsInput::TopEndChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.top_bar.right_widgets = widgets;
-                });
-            }
-            BarSettingsInput::LeftStartChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.left_bar.top_widgets = widgets;
-                });
-            }
-            BarSettingsInput::LeftCenterChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.left_bar.center_widgets = widgets;
-                });
-            }
-            BarSettingsInput::LeftEndChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.left_bar.bottom_widgets = widgets;
-                });
-            }
-            BarSettingsInput::RightStartChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.right_bar.top_widgets = widgets;
-                });
-            }
-            BarSettingsInput::RightCenterChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.right_bar.center_widgets = widgets;
-                });
-            }
-            BarSettingsInput::RightEndChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.right_bar.bottom_widgets = widgets;
-                });
-            }
-            BarSettingsInput::BottomStartChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.bottom_bar.left_widgets = widgets;
-                });
-            }
-            BarSettingsInput::BottomCenterChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.bottom_bar.center_widgets = widgets;
-                });
-            }
-            BarSettingsInput::BottomEndChanged(widgets) => {
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.bottom_bar.right_widgets = widgets;
-                });
-            }
-            BarSettingsInput::TopMinHeightChanged(min) => {
-                self.top_min_height = min;
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.top_bar.minimum_height = min;
-                });
-            }
-            BarSettingsInput::BottomMinHeightChanged(min) => {
-                self.bottom_min_height = min;
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.bottom_bar.minimum_height = min;
-                });
-            }
-            BarSettingsInput::LeftMinWidthChanged(min) => {
-                self.left_min_width = min;
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.left_bar.minimum_width = min;
-                });
-            }
-            BarSettingsInput::RightMinWidthChanged(min) => {
-                self.right_min_width = min;
-                let config_manager = config_manager();
-                config_manager.update_config(|config| {
-                    config.bars.right_bar.minimum_width = min;
-                });
-            }
-            BarSettingsInput::TopRevealByDefaultChanged(reveal) => {
-                self.top_reveal_by_default = reveal;
-                config_manager().update_config(|config| {
-                    config.bars.top_bar.reveal_by_default = reveal;
-                });
-            }
-            BarSettingsInput::BottomRevealByDefaultChanged(reveal) => {
-                self.bottom_reveal_by_default = reveal;
-                config_manager().update_config(|config| {
-                    config.bars.bottom_bar.reveal_by_default = reveal;
-                });
-            }
-            BarSettingsInput::LeftRevealByDefaultChanged(reveal) => {
-                self.left_reveal_by_default = reveal;
-                config_manager().update_config(|config| {
-                    config.bars.left_bar.reveal_by_default = reveal;
-                });
-            }
-            BarSettingsInput::RightRevealByDefaultChanged(reveal) => {
-                self.right_reveal_by_default = reveal;
-                config_manager().update_config(|config| {
-                    config.bars.right_bar.reveal_by_default = reveal;
-                });
-            }
-            BarSettingsInput::TopStartEffect(widgets) => {
-                self.top_bar_start_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::TopCenterEffect(widgets) => {
-                self.top_bar_center_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::TopEndEffect(widgets) => {
-                self.top_bar_end_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::BottomStartEffect(widgets) => {
-                self.bottom_bar_start_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::BottomCenterEffect(widgets) => {
-                self.bottom_bar_center_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::BottomEndEffect(widgets) => {
-                self.bottom_bar_end_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::LeftStartEffect(widgets) => {
-                self.left_bar_start_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::LeftCenterEffect(widgets) => {
-                self.left_bar_center_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::LeftEndEffect(widgets) => {
-                self.left_bar_end_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::RightStartEffect(widgets) => {
-                self.right_bar_start_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::RightCenterEffect(widgets) => {
-                self.right_bar_center_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::RightEndEffect(widgets) => {
-                self.right_bar_end_controller
-                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
-            }
-            BarSettingsInput::TopMinHeightEffect(height) => {
-                self.top_min_height = height;
-            }
-            BarSettingsInput::BottomMinHeightEffect(height) => {
-                self.bottom_min_height = height;
-            }
-            BarSettingsInput::RightMinWidthEffect(width) => {
-                self.right_min_width = width;
-            }
-            BarSettingsInput::LeftMinWidthEffect(width) => {
-                self.left_min_width = width;
-            }
-            BarSettingsInput::TopRevealByDefaultEffect(reveal) => {
-                self.top_reveal_by_default = reveal;
-            }
-            BarSettingsInput::BottomRevealByDefaultEffect(reveal) => {
-                self.bottom_reveal_by_default = reveal;
-            }
-            BarSettingsInput::LeftRevealByDefaultEffect(reveal) => {
-                self.left_reveal_by_default = reveal;
-            }
-            BarSettingsInput::RightRevealByDefaultEffect(reveal) => {
-                self.right_reveal_by_default = reveal;
-            }
         }
 
         self.update_view(widgets, sender);
@@ -1243,4 +370,13 @@ impl BarSettingsModel {
             .insert_action_group("monitor", Some(&action_group));
         widgets.add_monitor_button.set_menu_model(Some(&menu));
     }
+}
+
+fn monitor_names(display: &gdk::Display) -> Vec<String> {
+    let monitors = display.monitors();
+    (0..monitors.n_items())
+        .filter_map(|i| monitors.item(i))
+        .filter_map(|obj| obj.downcast::<gdk::Monitor>().ok())
+        .filter_map(|m| m.connector().map(|c| c.to_string()))
+        .collect()
 }

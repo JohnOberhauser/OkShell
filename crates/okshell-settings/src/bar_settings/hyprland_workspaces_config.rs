@@ -33,28 +33,27 @@ impl Component for HyprlandWorkspacesConfigModel {
     view! {
         #[root]
         gtk::Box {
+            add_css_class: "settings-group",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
-            add_css_class: "hyprland-workspaces-config",
 
-            // Font
             gtk::Box {
+                add_css_class: "settings-row",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                set_spacing: 16,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_hexpand: true,
+                    set_valign: gtk::Align::Center,
 
                     gtk::Label {
-                        add_css_class: "label-small-bold",
+                        set_css_classes: &["label-medium", "settings-row-title"],
                         set_label: "Font",
                         set_halign: gtk::Align::Start,
                     },
-
                     gtk::Label {
-                        add_css_class: "label-small",
-                        set_label: "Show workspace numbers/letters in this font. (none) shows icons.",
+                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                        set_label: "Show workspace numbers or letters in this font. (none) shows icons.",
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
@@ -83,10 +82,10 @@ impl Component for HyprlandWorkspacesConfigModel {
                 },
             },
 
-            // Letters
             gtk::Box {
+                add_css_class: "settings-row",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                set_spacing: 16,
                 // Only matters when numbers are shown, i.e. a font is set.
                 #[watch]
                 set_sensitive: !model.config.font.trim().is_empty(),
@@ -94,15 +93,15 @@ impl Component for HyprlandWorkspacesConfigModel {
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_hexpand: true,
+                    set_valign: gtk::Align::Center,
 
                     gtk::Label {
-                        add_css_class: "label-small-bold",
+                        set_css_classes: &["label-medium", "settings-row-title"],
                         set_label: "Use letters",
                         set_halign: gtk::Align::Start,
                     },
-
                     gtk::Label {
-                        add_css_class: "label-small",
+                        set_css_classes: &["label-small", "settings-row-subtitle"],
                         set_label: "Show a, b, c… instead of 1, 2, 3…",
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,

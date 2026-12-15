@@ -8,6 +8,8 @@ mod general_settings;
 mod menu_settings;
 mod notification_settings;
 pub mod settings;
+mod settings_clamp;
+mod settings_navigator;
 mod theme_settings;
 mod wallpaper_settings;
 

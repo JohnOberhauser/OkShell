@@ -1,0 +1,408 @@
+//! Settings for one bar (top, bottom, left or right). All four bars share this
+//! component; `BarEdge` picks which part of the config it reads and writes.
+
+use crate::bar_settings::bar_widget_section::{
+    BarSection, WidgetSectionInit, WidgetSectionInput, WidgetSectionModel, WidgetSectionOutput,
+};
+use crate::settings_navigator::SettingsNavigator;
+use okshell_common::scoped_effects::EffectScope;
+use okshell_config::config_manager::config_manager;
+use okshell_config::schema::bar_widgets::BarWidget;
+use okshell_config::schema::config::{
+    BarsStoreFields, ConfigStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+};
+use reactive_graph::prelude::{Get, GetUntracked};
+use relm4::gtk::glib;
+use relm4::gtk::prelude::*;
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BarEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl BarEdge {
+    pub fn title(self) -> &'static str {
+        match self {
+            BarEdge::Top => "Top bar",
+            BarEdge::Bottom => "Bottom bar",
+            BarEdge::Left => "Left bar",
+            BarEdge::Right => "Right bar",
+        }
+    }
+
+    fn is_horizontal(self) -> bool {
+        matches!(self, BarEdge::Top | BarEdge::Bottom)
+    }
+
+    fn min_size_title(self) -> &'static str {
+        if self.is_horizontal() {
+            "Minimum height"
+        } else {
+            "Minimum width"
+        }
+    }
+
+    /// Horizontal bars read left/center/right, vertical bars top/center/bottom.
+    fn section_title(self, section: BarSection) -> &'static str {
+        match (self.is_horizontal(), section) {
+            (_, BarSection::Center) => "Center",
+            (true, BarSection::Start) => "Left",
+            (true, BarSection::End) => "Right",
+            (false, BarSection::Start) => "Top",
+            (false, BarSection::End) => "Bottom",
+        }
+    }
+}
+
+// ── Config access ────────────────────────────────────────────────────────────
+
+/// `.get()` inside effects (tracked), `.get_untracked()` for initial values.
+macro_rules! read {
+    ($field:expr, $tracked:expr) => {
+        if $tracked {
+            $field.get()
+        } else {
+            $field.get_untracked()
+        }
+    };
+}
+
+fn read_min_size(edge: BarEdge, tracked: bool) -> i32 {
+    let bars = config_manager().config().bars();
+    match edge {
+        BarEdge::Top => read!(bars.top_bar().minimum_height(), tracked),
+        BarEdge::Bottom => read!(bars.bottom_bar().minimum_height(), tracked),
+        BarEdge::Left => read!(bars.left_bar().minimum_width(), tracked),
+        BarEdge::Right => read!(bars.right_bar().minimum_width(), tracked),
+    }
+}
+
+fn read_reveal_by_default(edge: BarEdge, tracked: bool) -> bool {
+    let bars = config_manager().config().bars();
+    match edge {
+        BarEdge::Top => read!(bars.top_bar().reveal_by_default(), tracked),
+        BarEdge::Bottom => read!(bars.bottom_bar().reveal_by_default(), tracked),
+        BarEdge::Left => read!(bars.left_bar().reveal_by_default(), tracked),
+        BarEdge::Right => read!(bars.right_bar().reveal_by_default(), tracked),
+    }
+}
+
+fn read_widgets(edge: BarEdge, section: BarSection, tracked: bool) -> Vec<BarWidget> {
+    let bars = config_manager().config().bars();
+    match edge {
+        BarEdge::Top => {
+            let bar = bars.top_bar();
+            match section {
+                BarSection::Start => read!(bar.left_widgets(), tracked),
+                BarSection::Center => read!(bar.center_widgets(), tracked),
+                BarSection::End => read!(bar.right_widgets(), tracked),
+            }
+        }
+        BarEdge::Bottom => {
+            let bar = bars.bottom_bar();
+            match section {
+                BarSection::Start => read!(bar.left_widgets(), tracked),
+                BarSection::Center => read!(bar.center_widgets(), tracked),
+                BarSection::End => read!(bar.right_widgets(), tracked),
+            }
+        }
+        BarEdge::Left => {
+            let bar = bars.left_bar();
+            match section {
+                BarSection::Start => read!(bar.top_widgets(), tracked),
+                BarSection::Center => read!(bar.center_widgets(), tracked),
+                BarSection::End => read!(bar.bottom_widgets(), tracked),
+            }
+        }
+        BarEdge::Right => {
+            let bar = bars.right_bar();
+            match section {
+                BarSection::Start => read!(bar.top_widgets(), tracked),
+                BarSection::Center => read!(bar.center_widgets(), tracked),
+                BarSection::End => read!(bar.bottom_widgets(), tracked),
+            }
+        }
+    }
+}
+
+fn write_min_size(edge: BarEdge, value: i32) {
+    config_manager().update_config(move |config| {
+        let bars = &mut config.bars;
+        match edge {
+            BarEdge::Top => bars.top_bar.minimum_height = value,
+            BarEdge::Bottom => bars.bottom_bar.minimum_height = value,
+            BarEdge::Left => bars.left_bar.minimum_width = value,
+            BarEdge::Right => bars.right_bar.minimum_width = value,
+        }
+    });
+}
+
+fn write_reveal_by_default(edge: BarEdge, value: bool) {
+    config_manager().update_config(move |config| {
+        let bars = &mut config.bars;
+        match edge {
+            BarEdge::Top => bars.top_bar.reveal_by_default = value,
+            BarEdge::Bottom => bars.bottom_bar.reveal_by_default = value,
+            BarEdge::Left => bars.left_bar.reveal_by_default = value,
+            BarEdge::Right => bars.right_bar.reveal_by_default = value,
+        }
+    });
+}
+
+fn write_widgets(edge: BarEdge, section: BarSection, widgets: Vec<BarWidget>) {
+    config_manager().update_config(move |config| {
+        let bars = &mut config.bars;
+        let slot = match (edge, section) {
+            (BarEdge::Top, BarSection::Start) => &mut bars.top_bar.left_widgets,
+            (BarEdge::Top, BarSection::Center) => &mut bars.top_bar.center_widgets,
+            (BarEdge::Top, BarSection::End) => &mut bars.top_bar.right_widgets,
+            (BarEdge::Bottom, BarSection::Start) => &mut bars.bottom_bar.left_widgets,
+            (BarEdge::Bottom, BarSection::Center) => &mut bars.bottom_bar.center_widgets,
+            (BarEdge::Bottom, BarSection::End) => &mut bars.bottom_bar.right_widgets,
+            (BarEdge::Left, BarSection::Start) => &mut bars.left_bar.top_widgets,
+            (BarEdge::Left, BarSection::Center) => &mut bars.left_bar.center_widgets,
+            (BarEdge::Left, BarSection::End) => &mut bars.left_bar.bottom_widgets,
+            (BarEdge::Right, BarSection::Start) => &mut bars.right_bar.top_widgets,
+            (BarEdge::Right, BarSection::Center) => &mut bars.right_bar.center_widgets,
+            (BarEdge::Right, BarSection::End) => &mut bars.right_bar.bottom_widgets,
+        };
+        *slot = widgets;
+    });
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+
+#[derive(Debug)]
+pub(crate) struct BarConfigModel {
+    edge: BarEdge,
+    min_size: i32,
+    reveal_by_default: bool,
+    start: Controller<WidgetSectionModel>,
+    center: Controller<WidgetSectionModel>,
+    end: Controller<WidgetSectionModel>,
+    _effects: EffectScope,
+}
+
+#[derive(Debug)]
+pub(crate) enum BarConfigInput {
+    MinSizeChanged(i32),
+    RevealByDefaultChanged(bool),
+    SectionChanged(BarSection, Vec<BarWidget>),
+
+    MinSizeEffect(i32),
+    RevealByDefaultEffect(bool),
+    SectionEffect(BarSection, Vec<BarWidget>),
+}
+
+pub(crate) struct BarConfigInit {
+    pub edge: BarEdge,
+    pub navigator: SettingsNavigator,
+}
+
+#[relm4::component(pub(crate))]
+impl Component for BarConfigModel {
+    type CommandOutput = ();
+    type Input = BarConfigInput;
+    type Output = ();
+    type Init = BarConfigInit;
+
+    view! {
+        #[root]
+        gtk::Box {
+            set_orientation: gtk::Orientation::Vertical,
+            set_spacing: 24,
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: 8,
+
+                gtk::Label {
+                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                    set_label: model.edge.title(),
+                    set_halign: gtk::Align::Start,
+                },
+
+                gtk::Box {
+                    add_css_class: "settings-group",
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: model.edge.min_size_title(),
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "In pixels.",
+                                set_halign: gtk::Align::Start,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 500.0),
+                            set_increments: (1.0, 10.0),
+                            #[watch]
+                            #[block_signal(min_size_handler)]
+                            set_value: model.min_size as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(BarConfigInput::MinSizeChanged(s.value() as i32));
+                            } @min_size_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Reveal by default",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Show the bar when OkShell first starts.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            #[block_signal(reveal_handler)]
+                            set_active: model.reveal_by_default,
+                            connect_state_set[sender] => move |_, enabled| {
+                                sender.input(BarConfigInput::RevealByDefaultChanged(enabled));
+                                glib::Propagation::Proceed
+                            } @reveal_handler,
+                        },
+                    },
+                },
+            },
+
+            model.start.widget().clone() {},
+            model.center.widget().clone() {},
+            model.end.widget().clone() {},
+        }
+    }
+
+    fn init(
+        params: Self::Init,
+        root: Self::Root,
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let edge = params.edge;
+        let mut effects = EffectScope::new();
+
+        let s = sender.clone();
+        effects.push(move |_| {
+            s.input(BarConfigInput::MinSizeEffect(read_min_size(edge, true)));
+        });
+
+        let s = sender.clone();
+        effects.push(move |_| {
+            s.input(BarConfigInput::RevealByDefaultEffect(
+                read_reveal_by_default(edge, true),
+            ));
+        });
+
+        for section in [BarSection::Start, BarSection::Center, BarSection::End] {
+            let s = sender.clone();
+            effects.push(move |_| {
+                s.input(BarConfigInput::SectionEffect(
+                    section,
+                    read_widgets(edge, section, true),
+                ));
+            });
+        }
+
+        let launch_section = |section: BarSection| {
+            WidgetSectionModel::builder()
+                .launch(WidgetSectionInit {
+                    title: edge.section_title(section),
+                    context: format!("{} · {}", edge.title(), edge.section_title(section)),
+                    widgets: read_widgets(edge, section, false),
+                    navigator: params.navigator.clone(),
+                })
+                .forward(sender.input_sender(), move |msg| match msg {
+                    WidgetSectionOutput::Changed(widgets) => {
+                        BarConfigInput::SectionChanged(section, widgets)
+                    }
+                })
+        };
+
+        let model = BarConfigModel {
+            edge,
+            min_size: read_min_size(edge, false),
+            reveal_by_default: read_reveal_by_default(edge, false),
+            start: launch_section(BarSection::Start),
+            center: launch_section(BarSection::Center),
+            end: launch_section(BarSection::End),
+            _effects: effects,
+        };
+
+        let widgets = view_output!();
+
+        ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+        match message {
+            BarConfigInput::MinSizeChanged(value) => {
+                self.min_size = value;
+                write_min_size(self.edge, value);
+            }
+            BarConfigInput::RevealByDefaultChanged(value) => {
+                self.reveal_by_default = value;
+                write_reveal_by_default(self.edge, value);
+            }
+            BarConfigInput::SectionChanged(section, widgets) => {
+                write_widgets(self.edge, section, widgets);
+            }
+            BarConfigInput::MinSizeEffect(value) => {
+                self.min_size = value;
+            }
+            BarConfigInput::RevealByDefaultEffect(value) => {
+                self.reveal_by_default = value;
+            }
+            BarConfigInput::SectionEffect(section, widgets) => {
+                self.section(section)
+                    .emit(WidgetSectionInput::SetWidgetsEffect(widgets));
+            }
+        }
+    }
+}
+
+impl BarConfigModel {
+    fn section(&self, section: BarSection) -> &Controller<WidgetSectionModel> {
+        match section {
+            BarSection::Start => &self.start,
+            BarSection::Center => &self.center,
+            BarSection::End => &self.end,
+        }
+    }
+}

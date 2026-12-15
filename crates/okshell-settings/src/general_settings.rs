@@ -1,5 +1,5 @@
+use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
-use okshell_common::settings_clamp::SettingsClamp;
 use okshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
 };

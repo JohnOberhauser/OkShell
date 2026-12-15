@@ -14,23 +14,6 @@
     background-color: var(--primary);
 }
 
-.settings-bar-widget-section {
-    padding: 20px;
-    border-radius: var(--radius-widget);
-    border: 2px solid var(--outline);
-}
-
-.settings-bar-widget-section-list {
-    all: unset;
-
-    row {
-        background: transparent;
-        &:hover {
-            background: transparent;
-        }
-    }
-}
-
 .settings-menu-widget-section {
     padding: 20px;
     border-radius: var(--radius-widget);
@@ -89,7 +72,9 @@
 }
 
 .settings-group {
-    background-color: color-mix(in srgb, var(--on-surface) 4%, var(--surface));
+    background-color: unquote(
+        "color-mix(in srgb, var(--on-surface) 4%, var(--surface))"
+    );
     border: solid var(--border-width) var(--outline);
     border-radius: var(--radius-widget);
 }
@@ -100,7 +85,7 @@
 
     &:not(:last-child) {
         border-bottom: solid var(--border-width)
-            color-mix(in srgb, var(--outline) 50%, transparent);
+            unquote("color-mix(in srgb, var(--outline) 50%, transparent)");
     }
 }
 
@@ -109,5 +94,64 @@
 }
 
 .settings-row-subtitle {
-    color: color-mix(in srgb, var(--on-surface) 70%, transparent);
+    color: unquote("color-mix(in srgb, var(--on-surface) 70%, transparent)");
+}
+
+// Widget lists: every widget row gets a divider, since the "Add widget" row
+// always follows inside the same group.
+.settings-widget-list > .settings-row {
+    border-bottom: solid var(--border-width)
+        unquote("color-mix(in srgb, var(--outline) 50%, transparent)");
+}
+
+// ── Drill-down pages ─────────────────────────────────────────────────────
+
+.settings-nav-header {
+    margin-bottom: -8px;
+}
+
+// Segmented control: one tinted track, the selected tab is the filled pill.
+.settings-switcher {
+    padding: 4px;
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    background-color: unquote(
+        "color-mix(in srgb, var(--on-surface) 4%, var(--surface))"
+    );
+
+    button {
+        all: unset;
+        padding: 6px 12px;
+        border-radius: calc(var(--radius-widget) - 4px);
+        color: var(--on-surface);
+
+        label {
+            font-weight: 500;
+        }
+
+        &:hover {
+            background-color: unquote(
+                "color-mix(in srgb, var(--on-surface) 8%, transparent)"
+            );
+        }
+
+        &:checked {
+            background-color: var(--primary);
+            color: var(--on-primary);
+
+            label {
+                color: var(--on-primary);
+            }
+
+            &:hover {
+                background-color: unquote(
+                    "color-mix(in srgb, var(--on-primary) 8%, var(--primary))"
+                );
+            }
+        }
+
+        & + button {
+            margin-left: 4px;
+        }
+    }
 }
