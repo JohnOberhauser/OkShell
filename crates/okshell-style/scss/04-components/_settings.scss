@@ -54,6 +54,13 @@
     margin-left: 4px;
 }
 
+// Dim line under a section title, explaining when the section applies.
+.settings-section-note {
+    margin-left: 4px;
+    margin-top: -4px;
+    color: unquote("color-mix(in srgb, var(--on-surface) 70%, transparent)");
+}
+
 .settings-group {
     background-color: unquote(
         "color-mix(in srgb, var(--on-surface) 4%, var(--surface))"

@@ -1,3 +1,4 @@
+use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
@@ -17,6 +18,9 @@ use relm4::gtk::prelude::{BoxExt, CastNone, ListModelExt, OrientableExt, WidgetE
 use relm4::prelude::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::path::PathBuf;
+
+/// Height of the theme card grid; it scrolls past this. Roughly 2–3 rows of cards.
+const THEME_GRID_HEIGHT: i32 = 320;
 
 #[derive(Debug)]
 pub(crate) struct ThemeSettingsModel {
@@ -47,6 +51,7 @@ pub(crate) struct ThemeSettingsModel {
     matugen_contrast_debounce: Option<glib::JoinHandle<()>>,
     window_opacity: f64,
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
+    current_theme: Themes,
     _effects: EffectScope,
 }
 
@@ -118,849 +123,933 @@ impl Component for ThemeSettingsModel {
             set_hexpand: true,
             set_vexpand: true,
 
-            gtk::Box {
-                add_css_class: "settings-page",
-                set_orientation: gtk::Orientation::Vertical,
+            SettingsClamp::new(720) {
                 set_hexpand: true,
-                set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Icon Theme",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                #[wrap(Some)]
+                set_child = &gtk::Box {
+                    add_css_class: "settings-page",
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 24,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Color scheme",
                             set_halign: gtk::Align::Start,
-                            set_label: "Shell",
-                            set_hexpand: true,
+                        },
+
+                        // Fixed height so the rest of the page stays within reach;
+                        // the grid scrolls inside it. The scroll guard sits on this
+                        // wrapper rather than the scrolled window, so the grid
+                        // handles a scroll first and only leftovers are swallowed.
+                        #[name = "theme_scroll_guard"]
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::ScrolledWindow {
+                                add_css_class: "border-surface",
+                                set_hexpand: true,
+                                set_vexpand: false,
+                                set_hscrollbar_policy: gtk::PolicyType::Never,
+                                set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                                // Both bounds: the page sizes children to their minimum
+                                // height, so a max alone collapses to a few pixels.
+                                set_min_content_height: THEME_GRID_HEIGHT,
+                                set_max_content_height: THEME_GRID_HEIGHT,
+
+                                #[name = "flow_box"]
+                                gtk::FlowBox {
+                                    add_css_class: "wallpaper-grid",
+                                    set_selection_mode: gtk::SelectionMode::None,
+                                    set_homogeneous: true,
+                                    set_min_children_per_line: 1,
+                                    set_max_children_per_line: 12,
+                                    set_column_spacing: 8,
+                                    set_row_spacing: 8,
+                                    set_valign: gtk::Align::Start,
+                                    set_hexpand: true,
+                                    set_activate_on_single_click: false,
+                                    set_margin_top: 8,
+                                    set_margin_bottom: 8,
+                                },
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Wallpaper colors",
+                            set_halign: gtk::Align::Start,
                         },
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_css_classes: &["label-small", "settings-section-note"],
+                            #[watch]
+                            set_label: if model.current_theme == Themes::Wallpaper {
+                                "How colors are picked from your wallpaper."
+                            } else {
+                                "Only used by the Wallpaper color scheme. Select it above to change these."
+                            },
                             set_halign: gtk::Align::Start,
-                            set_label: "The icons used in OkShell.",
-                            set_hexpand: true,
                             set_xalign: 0.0,
                             set_wrap: true,
                             set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                         },
-                    },
 
-                    #[name = "shell_icons_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_shell_icon_themes),
-                        #[watch]
-                        #[block_signal(shell_handler)]
-                        set_selected: (0..model.available_shell_icon_themes.n_items())
-                            .find(|&i| model.available_shell_icon_themes.string(i).as_deref() == Some(model.active_shell_theme.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::ShellIconThemeSelected(selected));
-                        } @shell_handler,
-                    },
-                },
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+                            #[watch]
+                            set_sensitive: model.current_theme == Themes::Wallpaper,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Type",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "The kind of color scheme generated from the wallpaper.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_types),
+                                    #[watch]
+                                    #[block_signal(type_handler)]
+                                    set_selected: MatugenType::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_type)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        if let Some(kind) = MatugenType::all().get(dd.selected() as usize) {
+                                            sender.input(ThemeSettingsInput::MatugenTypeSelected(*kind));
+                                        }
+                                    } @type_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Preference",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Which color to build from when the wallpaper has several candidates.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_preferences),
+                                    #[watch]
+                                    #[block_signal(preference_handler)]
+                                    set_selected: MatugenPreference::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_preference)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        if let Some(kind) = MatugenPreference::all().get(dd.selected() as usize) {
+                                            sender.input(ThemeSettingsInput::MatugenPreferenceSelected(*kind));
+                                        }
+                                    } @preference_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Mode",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Light or dark.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_modes),
+                                    #[watch]
+                                    #[block_signal(mode_handler)]
+                                    set_selected: MatugenMode::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_mode)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        if let Some(kind) = MatugenMode::all().get(dd.selected() as usize) {
+                                            sender.input(ThemeSettingsInput::MatugenModeSelected(*kind));
+                                        }
+                                    } @mode_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Contrast",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "From -1 (minimum) to 1 (maximum). 0 is the standard contrast.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (-1.0, 1.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(matugen_contrast_handler)]
+                                    set_value: model.matugen_contrast,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::MatugenContrastSelected(s.value()));
+                                    } @matugen_contrast_handler,
+                                },
+                            },
+                        },
+                    },
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Fonts",
                             set_halign: gtk::Align::Start,
-                            set_label: "Apps",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "The icons used to represent apps.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Primary",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "The main font in OkShell. Available to Matugen as okshell.font.primary.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_fonts),
+                                    set_enable_search: true,
+                                    set_expression: Some(&gtk::PropertyExpression::new(
+                                        gtk::StringObject::static_type(),
+                                        None::<gtk::Expression>,
+                                        "string",
+                                    )),
+                                    #[watch]
+                                    #[block_signal(primary_font_handler)]
+                                    set_selected: (0..model.available_fonts.n_items())
+                                        .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_primary_font.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::PrimaryFontSelected(selected));
+                                    } @primary_font_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Secondary",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Available to Matugen as okshell.font.secondary.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_fonts),
+                                    set_enable_search: true,
+                                    set_expression: Some(&gtk::PropertyExpression::new(
+                                        gtk::StringObject::static_type(),
+                                        None::<gtk::Expression>,
+                                        "string",
+                                    )),
+                                    #[watch]
+                                    #[block_signal(secondary_font_handler)]
+                                    set_selected: (0..model.available_fonts.n_items())
+                                        .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_secondary_font.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::SecondaryFontSelected(selected));
+                                    } @secondary_font_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Tertiary",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Available to Matugen as okshell.font.tertiary.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_fonts),
+                                    set_enable_search: true,
+                                    set_expression: Some(&gtk::PropertyExpression::new(
+                                        gtk::StringObject::static_type(),
+                                        None::<gtk::Expression>,
+                                        "string",
+                                    )),
+                                    #[watch]
+                                    #[block_signal(tertiary_font_handler)]
+                                    set_selected: (0..model.available_fonts.n_items())
+                                        .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_tertiary_font.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::TertiaryFontSelected(selected));
+                                    } @tertiary_font_handler,
+                                },
+                            },
                         },
                     },
-
-                    #[name = "app_icons_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_app_icon_themes),
-                        #[watch]
-                        #[block_signal(app_handler)]
-                        set_selected: (0..model.available_app_icon_themes.n_items())
-                            .find(|&i| model.available_app_icon_themes.string(i).as_deref() == Some(model.active_apps_theme.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::AppIconThemeSelected(selected));
-                        } @app_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Appearance",
                             set_halign: gtk::Align::Start,
-                            set_label: "Theme filter",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Apply a filter to app icons when a static theme is selected.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Widget corner radius",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "In pixels. Available to Matugen as okshell.sizing.radius_widget.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1000.0),
+                                    set_increments: (1.0, 10.0),
+                                    #[watch]
+                                    #[block_signal(radius_widget_handler)]
+                                    set_value: model.radius_widget as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::RadiusWidgetSelected(s.value() as i32));
+                                    } @radius_widget_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Window corner radius",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "In pixels. Available to Matugen as okshell.sizing.radius_window.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1000.0),
+                                    set_increments: (1.0, 10.0),
+                                    #[watch]
+                                    #[block_signal(radius_window_handler)]
+                                    set_value: model.radius_window as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::RadiusWindowSelected(s.value() as i32));
+                                    } @radius_window_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Border width",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "In pixels. Available to Matugen as okshell.sizing.border_width.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 20.0),
+                                    set_increments: (1.0, 10.0),
+                                    #[watch]
+                                    #[block_signal(border_width_handler)]
+                                    set_value: model.border_width as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::BorderWidthSelected(s.value() as i32));
+                                    } @border_width_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Opacity",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Of OkShell's layers and windows, from 0.5 to 1 (fully opaque). Available to Matugen as okshell.opacity.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.5, 1.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(window_opacity_handler)]
+                                    set_value: model.window_opacity,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::WindowOpacitySelected(s.value()));
+                                    } @window_opacity_handler,
+                                },
+                            },
                         },
                     },
-
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(apply_theme_filter_handler)]
-                        set_active: model.apply_theme_filter,
-                        connect_state_set[sender] => move |_, enabled| {
-                            sender.input(ThemeSettingsInput::ThemeFilterChanged(enabled));
-                            glib::Propagation::Proceed
-                        } @apply_theme_filter_handler,
-                    }
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Icons",
                             set_halign: gtk::Align::Start,
-                            set_label: "Theme filter strength",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "A higher value will more aggressively apply theme colors.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Shell icons",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "The icons used in OkShell.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_shell_icon_themes),
+                                    #[watch]
+                                    #[block_signal(shell_handler)]
+                                    set_selected: (0..model.available_shell_icon_themes.n_items())
+                                        .find(|&i| model.available_shell_icon_themes.string(i).as_deref() == Some(model.active_shell_theme.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::ShellIconThemeSelected(selected));
+                                    } @shell_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "App icons",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "The icons used to represent apps.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_app_icon_themes),
+                                    #[watch]
+                                    #[block_signal(app_handler)]
+                                    set_selected: (0..model.available_app_icon_themes.n_items())
+                                        .find(|&i| model.available_app_icon_themes.string(i).as_deref() == Some(model.active_apps_theme.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::AppIconThemeSelected(selected));
+                                    } @app_handler,
+                                },
+                            },
                         },
                     },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(filter_strength_handler)]
-                        set_value: model.filter_strength,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::FilterStrengthChanged(s.value()));
-                        } @filter_strength_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "App icon filter",
                             set_halign: gtk::Align::Start,
-                            set_label: "Monochrome filter strength",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "A higher value will more aggressively apply a monochrome filter.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Theme filter",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Tint app icons to match a static color scheme.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(apply_theme_filter_handler)]
+                                    set_active: model.apply_theme_filter,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(ThemeSettingsInput::ThemeFilterChanged(enabled));
+                                        glib::Propagation::Proceed
+                                    } @apply_theme_filter_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.apply_theme_filter,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Filter strength",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Higher values apply the theme colors more strongly.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(filter_strength_handler)]
+                                    set_value: model.filter_strength,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::FilterStrengthChanged(s.value()));
+                                    } @filter_strength_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.apply_theme_filter,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Monochrome strength",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Higher values remove more of the icons' own color.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 1.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(monochrome_strength_handler)]
+                                    set_value: model.monochrome_strength,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::MonochromeStrengthChanged(s.value()));
+                                    } @monochrome_strength_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.apply_theme_filter,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Contrast",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Above 1 adds contrast, below 1 reduces it.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 2.0),
+                                    set_increments: (0.1, 0.1),
+                                    set_digits: 2,
+                                    #[watch]
+                                    #[block_signal(contrast_strength_handler)]
+                                    set_value: model.contrast_strength,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(ThemeSettingsInput::ContrastStrengthChanged(s.value()));
+                                    } @contrast_strength_handler,
+                                },
+                            },
                         },
                     },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(monochrome_strength_handler)]
-                        set_value: model.monochrome_strength,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::MonochromeStrengthChanged(s.value()));
-                        } @monochrome_strength_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
 
                         gtk::Label {
-                            add_css_class: "label-medium-bold",
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Custom CSS",
                             set_halign: gtk::Align::Start,
-                            set_label: "Contrast adjustment",
-                            set_hexpand: true,
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "A value > 1 will add more contrast. A value < 1 will reduce contrast.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 2.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(contrast_strength_handler)]
-                        set_value: model.contrast_strength,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::ContrastStrengthChanged(s.value()));
-                        } @contrast_strength_handler,
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Style sheet",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Put custom style sheets in ~/.config/okshell/styles/.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.available_css),
+                                    #[watch]
+                                    #[block_signal(css_handler)]
+                                    set_selected: (0..model.available_css.n_items())
+                                        .find(|&i| model.available_css.string(i).as_deref() == Some(model.active_css.as_str()))
+                                        .unwrap_or(0),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let selected = dd.selected_item()
+                                            .and_downcast::<gtk::StringObject>()
+                                            .map(|s| s.string().to_string());
+                                        sender.input(ThemeSettingsInput::CssFileSelected(selected));
+                                    } @css_handler,
+                                },
+                            },
+                        },
                     },
                 },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Font",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Primary font",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "The primary font in OkShell. Sent to matugen as okshell.font.primary",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_fonts),
-                        set_enable_search: true,
-                        set_expression: Some(&gtk::PropertyExpression::new(
-                            gtk::StringObject::static_type(),
-                            None::<gtk::Expression>,
-                            "string",
-                        )),
-                        #[watch]
-                        #[block_signal(primary_font_handler)]
-                        set_selected: (0..model.available_fonts.n_items())
-                            .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_primary_font.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::PrimaryFontSelected(selected));
-                        } @primary_font_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Secondary font",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Sent to matugen as okshell.font.secondary",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_fonts),
-                        set_enable_search: true,
-                        set_expression: Some(&gtk::PropertyExpression::new(
-                            gtk::StringObject::static_type(),
-                            None::<gtk::Expression>,
-                            "string",
-                        )),
-                        #[watch]
-                        #[block_signal(secondary_font_handler)]
-                        set_selected: (0..model.available_fonts.n_items())
-                            .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_secondary_font.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::SecondaryFontSelected(selected));
-                        } @secondary_font_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Tertiary font",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Sent to matugen as okshell.font.tertiary",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_fonts),
-                        set_enable_search: true,
-                        set_expression: Some(&gtk::PropertyExpression::new(
-                            gtk::StringObject::static_type(),
-                            None::<gtk::Expression>,
-                            "string",
-                        )),
-                        #[watch]
-                        #[block_signal(tertiary_font_handler)]
-                        set_selected: (0..model.available_fonts.n_items())
-                            .find(|&i| model.available_fonts.string(i).as_deref() == Some(model.active_tertiary_font.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::TertiaryFontSelected(selected));
-                        } @tertiary_font_handler,
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Sizing",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Widget Radius",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Corner radius of widgets. Sent to Matugen as okshell.sizing.radius_widget",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1000.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(radius_small_handler)]
-                        set_value: model.radius_widget as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::RadiusWidgetSelected(s.value() as i32));
-                        } @radius_small_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Window Radius",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Corner radius of windows. Sent to Matugen as okshell.sizing.radius_window",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 1000.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(radius_medium_handler)]
-                        set_value: model.radius_window as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::RadiusWindowSelected(s.value() as i32));
-                        } @radius_medium_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Border Width",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Width of the borders. Sent to Matugen as okshell.sizing.border_width",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.0, 20.0),
-                        set_increments: (1.0, 10.0),
-                        #[watch]
-                        #[block_signal(border_width_handler)]
-                        set_value: model.border_width as f64,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::BorderWidthSelected(s.value() as i32));
-                        } @border_width_handler,
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Custom CSS",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "CSS file",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Custom styles sheets go in ~/.config/okshell/styles/",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.available_css),
-                        #[watch]
-                        #[block_signal(css_handler)]
-                        set_selected: (0..model.available_css.n_items())
-                            .find(|&i| model.available_css.string(i).as_deref() == Some(model.active_css.as_str()))
-                            .unwrap_or(0),
-                        connect_selected_notify[sender] => move |dd| {
-                            let selected = dd.selected_item()
-                                .and_downcast::<gtk::StringObject>()
-                                .map(|s| s.string().to_string());
-                            sender.input(ThemeSettingsInput::CssFileSelected(selected));
-                        } @css_handler,
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Layers and Windows",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Opacity",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Value from 0.5 to 1 where 1 is fully opaque. Sent to Matugen as okshell.opacity",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (0.5, 1.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(window_opacity_handler)]
-                        set_value: model.window_opacity,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::WindowOpacitySelected(s.value()));
-                        } @window_opacity_handler,
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Wallpaper Matugen",
-                    set_halign: gtk::Align::Start,
-                },
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Change how the Wallpaper theme chooses colors.",
-                    set_hexpand: true,
-                    set_xalign: 0.0,
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Type",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Sets a custom color scheme type.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    #[name = "matugen_type_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.matugen_types),
-                        #[watch]
-                        #[block_signal(type_handler)]
-                        set_selected: MatugenType::all()
-                            .iter()
-                            .position(|k| k == &model.active_matugen_type)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(kind) = MatugenType::all().get(idx) {
-                                sender.input(ThemeSettingsInput::MatugenTypeSelected(*kind));
-                            }
-                        } @type_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Preference",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "When multiple colors can be extracted from an image, this will decide which to pick.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    #[name = "matugen_preference_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.matugen_preferences),
-                        #[watch]
-                        #[block_signal(preference_handler)]
-                        set_selected: MatugenPreference::all()
-                            .iter()
-                            .position(|k| k == &model.active_matugen_preference)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(kind) = MatugenPreference::all().get(idx) {
-                                sender.input(ThemeSettingsInput::MatugenPreferenceSelected(*kind));
-                            }
-                        } @preference_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Mode",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Light or dark mode.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    #[name = "matugen_mode_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 200,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.matugen_modes),
-                        #[watch]
-                        #[block_signal(mode_handler)]
-                        set_selected: MatugenMode::all()
-                            .iter()
-                            .position(|k| k == &model.active_matugen_mode)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(kind) = MatugenMode::all().get(idx) {
-                                sender.input(ThemeSettingsInput::MatugenModeSelected(*kind));
-                            }
-                        } @mode_handler,
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Contrast",
-                            set_hexpand: true,
-                        },
-
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Value from -1 to 1. -1 represents minimum contrast, 0 represents standard (i.e. the design as spec'd), and 1 represents maximum contrast.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
-                    gtk::SpinButton {
-                        set_valign: gtk::Align::Center,
-                        set_range: (-1.0, 1.0),
-                        set_increments: (0.1, 0.1),
-                        set_digits: 2,
-                        #[watch]
-                        #[block_signal(matugen_contrast_handler)]
-                        set_value: model.matugen_contrast,
-                        connect_value_changed[sender] => move |s| {
-                            sender.input(ThemeSettingsInput::MatugenContrastSelected(s.value()));
-                        } @matugen_contrast_handler,
-                    },
-                },
-
-                gtk::Separator {},
-
-                gtk::Label {
-                    add_css_class: "label-large-bold",
-                    set_label: "Color Scheme",
-                    set_halign: gtk::Align::Start,
-                },
-
-                #[name = "flow_box"]
-                gtk::FlowBox {
-                    add_css_class: "wallpaper-grid",
-                    set_selection_mode: gtk::SelectionMode::None,
-                    set_homogeneous: true,
-                    set_min_children_per_line: 1,
-                    set_max_children_per_line: 12,
-                    set_column_spacing: 8,
-                    set_row_spacing: 8,
-                    set_valign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_activate_on_single_click: false,
-                }
-            }
+            },
         }
     }
 
@@ -1293,10 +1382,26 @@ impl Component for ThemeSettingsModel {
                 .get_untracked()
                 .get(),
             theme_cards: None,
+            current_theme: config_manager().config().theme().theme().get_untracked(),
             _effects: effects,
         };
 
         let widgets = view_output!();
+
+        if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
+
+        // Keep scrolling inside the theme grid from leaking to the page. GTK
+        // passes the scroll on to the page once the grid hits its top or bottom
+        // (and during touchpad deceleration), which makes the page jump. This
+        // sits on a wrapper so the grid's own scrolled window handles the event
+        // first; a controller on the scrolled window itself would block it.
+        let swallow_scroll = gtk::EventControllerScroll::new(
+            gtk::EventControllerScrollFlags::BOTH_AXES | gtk::EventControllerScrollFlags::KINETIC,
+        );
+        swallow_scroll.connect_scroll(|_, _, _| glib::Propagation::Stop);
+        widgets.theme_scroll_guard.add_controller(swallow_scroll);
 
         let mut theme_cards = FactoryVecDeque::builder()
             .launch(widgets.flow_box.clone())
@@ -1390,6 +1495,7 @@ impl Component for ThemeSettingsModel {
                 });
             }
             ThemeSettingsInput::ThemeSelected(theme) => {
+                self.current_theme = theme;
                 config_manager().update_config(|config| {
                     config.theme.theme = theme;
                 });
@@ -1478,6 +1584,7 @@ impl Component for ThemeSettingsModel {
                 self.matugen_contrast = matugen_contrast;
             }
             ThemeSettingsInput::ThemeEffect(theme) => {
+                self.current_theme = theme;
                 if let Some(theme_cards) = &mut self.theme_cards {
                     let guard = theme_cards.guard();
                     for i in 0..guard.len() {
