@@ -183,6 +183,15 @@ impl SettingsNavigator {
         true
     }
 
+    /// Goes back to the first page, closing everything on top of it.
+    pub fn pop_to_root(&self) {
+        let inner = self.inner.borrow_mut();
+        if inner.pages.len() <= 1 {
+            return;
+        }
+        self.close_from(inner, 1);
+    }
+
     /// Closes the page `id` and everything pushed on top of it.
     /// Does nothing if that page is no longer open.
     pub fn close(&self, id: PageId) {

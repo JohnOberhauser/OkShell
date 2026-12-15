@@ -1,6 +1,6 @@
-use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsModel};
+use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
 use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
-use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsModel};
+use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::theme_settings::theme_settings::{ThemeSettingsInit, ThemeSettingsModel};
 use crate::wallpaper_settings::{WallpaperSettingsInit, WallpaperSettingsModel};
@@ -58,7 +58,10 @@ pub(crate) struct SettingsWindowModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum SettingsWindowInput {}
+pub(crate) enum SettingsWindowInput {
+    /// A sidebar item was clicked (including the one already selected).
+    SectionClicked(&'static str),
+}
 
 #[derive(Debug)]
 pub(crate) enum SettingsWindowOutput {}
@@ -131,7 +134,7 @@ impl Component for SettingsWindowModel {
     fn init(
         _params: Self::Init,
         root: Self::Root,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let model = SettingsWindowModel {
             general_settings_controller: GeneralSettingsModel::builder()
@@ -175,6 +178,12 @@ impl Component for SettingsWindowModel {
                     stack.set_visible_child_name(name);
                 }
             });
+            // `clicked` also fires when the item is already selected, so
+            // clicking the current section takes it back to its first page.
+            let sender = sender.clone();
+            button.connect_clicked(move |_| {
+                sender.input(SettingsWindowInput::SectionClicked(name));
+            });
 
             widgets.sidebar_buttons.append(&button);
             if group_leader.is_none() {
@@ -184,6 +193,21 @@ impl Component for SettingsWindowModel {
         }
 
         ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+        match message {
+            // Sections with drill-down pages go back to their first page.
+            SettingsWindowInput::SectionClicked("bar") => {
+                self.bar_settings_controller
+                    .emit(BarSettingsInput::ResetNavigation);
+            }
+            SettingsWindowInput::SectionClicked("menus") => {
+                self.menu_settings_controller
+                    .emit(MenuSettingsInput::ResetNavigation);
+            }
+            SettingsWindowInput::SectionClicked(_) => {}
+        }
     }
 }
 

@@ -20,6 +20,8 @@ pub(crate) struct MenuSettingsModel {
 pub(crate) enum MenuSettingsInput {
     OpenMenu(MenuKind),
     OpenAnimation,
+    /// Back to this section's first page (sidebar item clicked).
+    ResetNavigation,
     LeftExpansionChanged(VerticalMenuExpansion),
     RightExpansionChanged(VerticalMenuExpansion),
 
@@ -506,6 +508,9 @@ impl Component for MenuSettingsModel {
                     .detach();
                 self.navigator
                     .push_controller(&kind.page_title(), Some("Menus"), page);
+            }
+            MenuSettingsInput::ResetNavigation => {
+                self.navigator.pop_to_root();
             }
             MenuSettingsInput::OpenAnimation => {
                 let page = AnimationSettingsModel::builder().launch(()).detach();

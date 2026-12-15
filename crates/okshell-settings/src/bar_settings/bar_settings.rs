@@ -32,6 +32,8 @@ pub(crate) enum BarSettingsInput {
     RemoveMonitor(DynamicIndex),
     AvailableMonitorsChanged(Vec<String>),
     SelectedMonitorsChanged(Vec<String>),
+    /// Back to this section's first page (sidebar item clicked).
+    ResetNavigation,
 }
 
 #[derive(Debug)]
@@ -288,6 +290,9 @@ impl Component for BarSettingsModel {
         _root: &Self::Root,
     ) {
         match message {
+            BarSettingsInput::ResetNavigation => {
+                self.navigator.pop_to_root();
+            }
             BarSettingsInput::EnableFrameToggled(enabled) => {
                 config_manager().update_config(|config| {
                     config.bars.frame.enable_frame = enabled;
