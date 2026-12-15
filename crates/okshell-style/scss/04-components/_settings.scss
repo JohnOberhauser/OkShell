@@ -129,6 +129,23 @@
     padding: var(--padding-md);
 }
 
+// Disabled look for fields on cards; same values as the buttons' state layers.
+@mixin disabled-field {
+    background-color: unquote(
+        "color-mix(in srgb, var(--on-surface) 12%, transparent)"
+    );
+    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+
+    text,
+    label,
+    image,
+    button {
+        color: unquote(
+            "color-mix(in srgb, var(--on-surface) 38%, transparent)"
+        );
+    }
+}
+
 // Dropdowns and spin buttons on settings cards: filled fields one tonal step
 // up from the card, rather than a page-colored patch.
 .settings-group {
@@ -143,6 +160,12 @@
 
     dropdown > button:hover {
         background-color: var(--surface-container-highest);
+    }
+
+    // Needed explicitly: the rule above outranks the global :disabled style,
+    // and the label/arrow have their own color rule.
+    dropdown > button:disabled {
+        @include disabled-field;
     }
 
     spinbutton {
@@ -170,16 +193,7 @@
 
         // Greyed out in disabled rows, like other disabled controls.
         &:disabled {
-            background-color: unquote(
-                "color-mix(in srgb, var(--on-surface) 12%, transparent)"
-            );
-
-            > text,
-            > button {
-                color: unquote(
-                    "color-mix(in srgb, var(--on-surface) 38%, transparent)"
-                );
-            }
+            @include disabled-field;
         }
     }
 }
