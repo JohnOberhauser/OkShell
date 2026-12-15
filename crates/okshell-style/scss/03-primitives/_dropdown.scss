@@ -76,3 +76,8 @@ dropdown popover entry.search text selection {
     background-color: var(--primary);
     color: var(--on-primary);
 }
+
+dropdown arrow,
+menubutton arrow {
+    -gtk-icon-source: -gtk-icontheme("menu-down-symbolic");
+}

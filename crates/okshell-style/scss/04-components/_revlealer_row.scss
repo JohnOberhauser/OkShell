@@ -1,20 +1,24 @@
 .revealer-row-action-button-inner {
-  transition: transform 200ms ease;
+    transition: transform 200ms ease;
 }
 
 .revealer-row-action-button-inner.revealed {
-  transform: rotate(90deg);
+    transform: rotate(90deg);
+}
+
+.ok-button-medium-thin > image.revealer-row-action-button-inner {
+    -gtk-icon-size: 17px;
 }
 
 .revealer-row-content {
-  background-color: transparent;
-  border: 2px solid var(--outline);
-  border-radius: var(--radius-widget);
-  padding: 4px;
-  opacity: 0;
-  transition: opacity 200ms ease;
+    background-color: transparent;
+    border: 2px solid var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 4px;
+    opacity: 0;
+    transition: opacity 200ms ease;
 }
 
 .revealer-row-content.revealed {
-  opacity: 1;
+    opacity: 1;
 }
