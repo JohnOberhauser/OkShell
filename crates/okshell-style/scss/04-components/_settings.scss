@@ -14,23 +14,6 @@
     background-color: var(--primary);
 }
 
-.settings-menu-widget-section {
-    padding: 20px;
-    border-radius: var(--radius-widget);
-    border: 2px solid var(--outline);
-}
-
-.settings-menu-widget-section-list {
-    all: unset;
-
-    row {
-        background: transparent;
-        &:hover {
-            background: transparent;
-        }
-    }
-}
-
 .settings-sidebar {
     background-color: var(--surface);
     border-right: solid var(--border-width) var(--outline);
@@ -102,6 +85,38 @@
 .settings-widget-list > .settings-row {
     border-bottom: solid var(--border-width)
         unquote("color-mix(in srgb, var(--outline) 50%, transparent)");
+}
+
+// Rows that open another page. The whole row is the button, so unlike
+// ordinary rows it does show hover feedback.
+.settings-nav-row {
+    all: unset;
+    padding: 12px 16px;
+    min-height: 40px;
+
+    &:hover,
+    &:focus-visible {
+        background-color: unquote(
+            "color-mix(in srgb, var(--on-surface) 6%, transparent)"
+        );
+    }
+
+    // Keep the hover tint inside the group's rounded corners.
+    &:first-child {
+        border-top-left-radius: var(--radius-widget);
+        border-top-right-radius: var(--radius-widget);
+    }
+
+    &:last-child {
+        border-bottom-left-radius: var(--radius-widget);
+        border-bottom-right-radius: var(--radius-widget);
+    }
+
+    image {
+        color: unquote(
+            "color-mix(in srgb, var(--on-surface) 70%, transparent)"
+        );
+    }
 }
 
 // ── Drill-down pages ─────────────────────────────────────────────────────

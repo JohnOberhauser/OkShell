@@ -1,4 +1,9 @@
+//! An editable list of menu widgets. Used for each menu and, nested, inside
+//! containers. Widgets with settings open them on their own page.
+
+use crate::menu_settings::menu_widget_config;
 use crate::menu_settings::menu_widget_row::{MenuWidgetRowModel, MenuWidgetRowOutput};
+use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menu_widgets::MenuWidget;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
@@ -6,13 +11,21 @@ use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 pub struct MenuWidgetListInit {
+    pub title: &'static str,
+    /// Where this list lives, e.g. "Quick Settings menu" or
+    /// "Quick Settings menu · Container". Shown under config pages opened from here.
+    pub context: String,
     pub widgets: Vec<MenuWidget>,
-    pub draw_border: bool,
+    pub navigator: SettingsNavigator,
 }
 
 #[derive(Debug)]
 pub struct MenuWidgetListModel {
+    title: &'static str,
+    context: String,
+    navigator: SettingsNavigator,
     widgets: FactoryVecDeque<MenuWidgetRowModel>,
+    open_page: Option<PageId>,
 }
 
 #[derive(Debug)]
@@ -21,6 +34,7 @@ pub enum MenuWidgetListInput {
     RemoveWidget(DynamicIndex),
     MoveUp(DynamicIndex),
     MoveDown(DynamicIndex),
+    Configure(DynamicIndex),
     WidgetChanged(DynamicIndex, MenuWidget),
     SetWidgetsEffect(Vec<MenuWidget>),
 }
@@ -41,24 +55,36 @@ impl Component for MenuWidgetListModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
-            add_css_class: if init.draw_border {
-                "settings-menu-widget-section"
-            } else {
-                ""
-            },
+            set_spacing: 8,
 
-            #[local_ref]
-            widget_list -> gtk::ListBox {
-                add_css_class: "settings-menu-widget-section-list",
-                set_selection_mode: gtk::SelectionMode::None,
-            },
-
-            #[name = "add_button"]
-            gtk::MenuButton {
-                set_label: "Add widget",
+            gtk::Label {
+                set_css_classes: &["label-large-bold", "settings-section-title"],
+                set_label: model.title,
                 set_halign: gtk::Align::Start,
-                set_always_show_arrow: false,
+            },
+
+            gtk::Box {
+                add_css_class: "settings-group",
+                set_orientation: gtk::Orientation::Vertical,
+
+                #[local_ref]
+                widget_list -> gtk::Box {
+                    add_css_class: "settings-widget-list",
+                    set_orientation: gtk::Orientation::Vertical,
+                },
+
+                gtk::Box {
+                    add_css_class: "settings-row",
+                    set_orientation: gtk::Orientation::Horizontal,
+
+                    #[name = "add_button"]
+                    gtk::MenuButton {
+                        add_css_class: "settings-add-button",
+                        set_label: "Add widget",
+                        set_halign: gtk::Align::Start,
+                        set_always_show_arrow: false,
+                    },
+                },
             },
         }
     }
@@ -69,14 +95,12 @@ impl Component for MenuWidgetListModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let mut widgets = FactoryVecDeque::builder()
-            .launch(gtk::ListBox::default())
+            .launch(gtk::Box::new(gtk::Orientation::Vertical, 0))
             .forward(sender.input_sender(), |output| match output {
                 MenuWidgetRowOutput::MoveUp(idx) => MenuWidgetListInput::MoveUp(idx),
                 MenuWidgetRowOutput::MoveDown(idx) => MenuWidgetListInput::MoveDown(idx),
                 MenuWidgetRowOutput::Remove(idx) => MenuWidgetListInput::RemoveWidget(idx),
-                MenuWidgetRowOutput::WidgetChanged(idx, w) => {
-                    MenuWidgetListInput::WidgetChanged(idx, w)
-                }
+                MenuWidgetRowOutput::Configure(idx) => MenuWidgetListInput::Configure(idx),
             });
 
         {
@@ -86,7 +110,13 @@ impl Component for MenuWidgetListModel {
             }
         }
 
-        let model = MenuWidgetListModel { widgets };
+        let model = MenuWidgetListModel {
+            title: init.title,
+            context: init.context,
+            navigator: init.navigator,
+            widgets,
+            open_page: None,
+        };
 
         let widget_list = model.widgets.widget();
         let view_widgets = view_output!();
@@ -99,13 +129,7 @@ impl Component for MenuWidgetListModel {
         }
     }
 
-    fn update_with_view(
-        &mut self,
-        widgets: &mut Self::Widgets,
-        message: Self::Input,
-        sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             MenuWidgetListInput::AddWidget(widget) => {
                 self.widgets.guard().push_back(widget);
@@ -129,6 +153,19 @@ impl Component for MenuWidgetListModel {
                     self.emit_changed(&sender);
                 }
             }
+            MenuWidgetListInput::Configure(index) => {
+                let Some(row) = self.widgets.get(index.current_index()) else {
+                    return;
+                };
+                let widget = row.widget.clone();
+                self.open_page = menu_widget_config::open_config_page(
+                    &widget,
+                    &self.navigator,
+                    &self.context,
+                    sender.input_sender(),
+                    move |changed| MenuWidgetListInput::WidgetChanged(index.clone(), changed),
+                );
+            }
             MenuWidgetListInput::WidgetChanged(index, widget) => {
                 let idx = index.current_index();
                 if let Some(row) = self.widgets.guard().get_mut(idx) {
@@ -137,6 +174,24 @@ impl Component for MenuWidgetListModel {
                 self.emit_changed(&sender);
             }
             MenuWidgetListInput::SetWidgetsEffect(new_widgets) => {
+                // The config store echoes our own edits back here. Rebuilding
+                // would destroy the rows (and any open config page's target), so
+                // skip when nothing differs.
+                if self
+                    .widgets
+                    .iter()
+                    .map(|row| &row.widget)
+                    .eq(new_widgets.iter())
+                {
+                    return;
+                }
+
+                // Changed from outside (e.g. config file edited by hand). An open
+                // config page would point at a row that no longer exists.
+                if let Some(id) = self.open_page.take() {
+                    self.navigator.close(id);
+                }
+
                 let mut guard = self.widgets.guard();
                 guard.clear();
                 for widget in new_widgets {
@@ -144,8 +199,6 @@ impl Component for MenuWidgetListModel {
                 }
             }
         }
-
-        self.update_view(widgets, sender);
     }
 }
 

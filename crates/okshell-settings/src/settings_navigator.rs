@@ -7,6 +7,7 @@
 use crate::settings_clamp::SettingsClamp;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
+use relm4::{Component, ComponentController, Controller};
 use std::any::Any;
 use std::cell::RefCell;
 use std::fmt;
@@ -104,6 +105,22 @@ impl SettingsNavigator {
             content.upcast_ref::<gtk::Widget>(),
             keepalive,
         )
+    }
+
+    /// Pushes a relm4 component as a page. The page owns the controller, so the
+    /// component lives exactly as long as the page is open.
+    pub fn push_controller<C>(
+        &self,
+        title: &str,
+        subtitle: Option<&str>,
+        controller: Controller<C>,
+    ) -> PageId
+    where
+        C: Component,
+        C::Root: IsA<gtk::Widget>,
+    {
+        let widget = controller.widget().clone();
+        self.push(title, subtitle, &widget, Some(Box::new(controller)))
     }
 
     /// Goes back one page. The root page is never popped.

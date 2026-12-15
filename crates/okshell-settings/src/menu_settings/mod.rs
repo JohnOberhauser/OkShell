@@ -1,5 +1,8 @@
+mod animation_settings;
 mod container;
+mod menu_page;
 pub(crate) mod menu_settings;
+mod menu_widget_config;
 mod menu_widget_list;
 mod menu_widget_row;
 mod quick_actions_list;

@@ -1,6 +1,9 @@
+//! Settings for a container widget: its layout, plus its own widget list.
+
 use crate::menu_settings::menu_widget_list::{
     MenuWidgetListInit, MenuWidgetListModel, MenuWidgetListOutput,
 };
+use crate::settings_navigator::SettingsNavigator;
 use okshell_config::schema::menu_widgets::{ContainerConfig, MenuWidget};
 use okshell_config::schema::position::Orientation;
 use relm4::gtk::prelude::*;
@@ -8,9 +11,7 @@ use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Con
 
 #[derive(Debug)]
 pub struct ContainerConfigModel {
-    spacing: i32,
-    minimum_width: i32,
-    orientation: Orientation,
+    config: ContainerConfig,
     widget_list: Controller<MenuWidgetListModel>,
 }
 
@@ -24,10 +25,14 @@ pub enum ContainerConfigInput {
 
 #[derive(Debug)]
 pub enum ContainerConfigOutput {
-    SpacingChanged(i32),
-    MinWidthChanged(i32),
-    OrientationChanged(Orientation),
-    WidgetsChanged(Vec<MenuWidget>),
+    Changed(ContainerConfig),
+}
+
+pub struct ContainerConfigInit {
+    pub config: ContainerConfig,
+    pub navigator: SettingsNavigator,
+    /// Where this container lives, e.g. "Quick Settings menu · Container".
+    pub context: String,
 }
 
 #[relm4::component(pub)]
@@ -35,90 +40,141 @@ impl Component for ContainerConfigModel {
     type CommandOutput = ();
     type Input = ContainerConfigInput;
     type Output = ContainerConfigOutput;
-    type Init = ContainerConfig;
+    type Init = ContainerConfigInit;
 
     view! {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
-            add_css_class: "container-config",
+            set_spacing: 24,
 
-            // Spacing
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
+                set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
 
                 gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Spacing",
+                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                    set_label: "Layout",
                     set_halign: gtk::Align::Start,
-                    set_hexpand: true,
                 },
 
-                #[name = "spacing_spin"]
-                gtk::SpinButton {
-                    set_range: (0.0, 100.0),
-                    set_increments: (1.0, 10.0),
-                    #[watch]
-                    set_value: model.spacing as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(ContainerConfigInput::SpacingChanged(s.value() as i32));
+                gtk::Box {
+                    add_css_class: "settings-group",
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Orientation",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Whether widgets are placed side by side or stacked.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::DropDown {
+                            set_width_request: 200,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(&["Horizontal", "Vertical"])),
+                            set_selected: match model.config.orientation {
+                                Orientation::Horizontal => 0,
+                                Orientation::Vertical => 1,
+                            },
+                            connect_selected_notify[sender] => move |dd| {
+                                let orientation = match dd.selected() {
+                                    0 => Orientation::Horizontal,
+                                    _ => Orientation::Vertical,
+                                };
+                                sender.input(ContainerConfigInput::OrientationChanged(orientation));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Min width
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Min width",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                #[name = "width_spin"]
-                gtk::SpinButton {
-                    set_range: (0.0, 2000.0),
-                    set_increments: (1.0, 10.0),
-                    #[watch]
-                    set_value: model.minimum_width as f64,
-                    connect_value_changed[sender] => move |s| {
-                        sender.input(ContainerConfigInput::MinWidthChanged(s.value() as i32));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Spacing",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Space between widgets, in pixels.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 100.0),
+                            set_increments: (1.0, 10.0),
+                            set_value: model.config.spacing as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(ContainerConfigInput::SpacingChanged(s.value() as i32));
+                            },
+                        },
                     },
-                },
-            },
 
-            // Orientation
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
 
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Orientation",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                #[name = "orientation_dd"]
-                gtk::DropDown {
-                    set_valign: gtk::Align::Center,
-                    set_model: Some(&gtk::StringList::new(&["Horizontal", "Vertical"])),
-                    #[watch]
-                    set_selected: match model.orientation {
-                        Orientation::Horizontal => 0,
-                        Orientation::Vertical => 1,
-                    },
-                    connect_selected_notify[sender] => move |dd| {
-                        let orientation = match dd.selected() {
-                            0 => Orientation::Horizontal,
-                            _ => Orientation::Vertical,
-                        };
-                        sender.input(ContainerConfigInput::OrientationChanged(orientation));
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Minimum width",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "In pixels.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 2000.0),
+                            set_increments: (1.0, 10.0),
+                            set_value: model.config.minimum_width as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(ContainerConfigInput::MinWidthChanged(s.value() as i32));
+                            },
+                        },
                     },
                 },
             },
@@ -128,14 +184,16 @@ impl Component for ContainerConfigModel {
     }
 
     fn init(
-        config: Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let widget_list = MenuWidgetListModel::builder()
             .launch(MenuWidgetListInit {
-                widgets: config.widgets.clone(),
-                draw_border: false,
+                title: "Widgets",
+                context: init.context,
+                widgets: init.config.widgets.clone(),
+                navigator: init.navigator,
             })
             .forward(sender.input_sender(), |output| match output {
                 MenuWidgetListOutput::Changed(widgets) => {
@@ -144,9 +202,7 @@ impl Component for ContainerConfigModel {
             });
 
         let model = ContainerConfigModel {
-            spacing: config.spacing,
-            minimum_width: config.minimum_width,
-            orientation: config.orientation,
+            config: init.config,
             widget_list,
         };
 
@@ -157,21 +213,11 @@ impl Component for ContainerConfigModel {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
-            ContainerConfigInput::SpacingChanged(s) => {
-                self.spacing = s;
-                let _ = sender.output(ContainerConfigOutput::SpacingChanged(s));
-            }
-            ContainerConfigInput::MinWidthChanged(w) => {
-                self.minimum_width = w;
-                let _ = sender.output(ContainerConfigOutput::MinWidthChanged(w));
-            }
-            ContainerConfigInput::OrientationChanged(o) => {
-                self.orientation = o.clone();
-                let _ = sender.output(ContainerConfigOutput::OrientationChanged(o));
-            }
-            ContainerConfigInput::WidgetsChanged(w) => {
-                let _ = sender.output(ContainerConfigOutput::WidgetsChanged(w));
-            }
+            ContainerConfigInput::SpacingChanged(spacing) => self.config.spacing = spacing,
+            ContainerConfigInput::MinWidthChanged(width) => self.config.minimum_width = width,
+            ContainerConfigInput::OrientationChanged(o) => self.config.orientation = o,
+            ContainerConfigInput::WidgetsChanged(widgets) => self.config.widgets = widgets,
         }
+        let _ = sender.output(ContainerConfigOutput::Changed(self.config.clone()));
     }
 }

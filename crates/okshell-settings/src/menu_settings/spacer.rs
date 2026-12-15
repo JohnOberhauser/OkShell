@@ -27,23 +27,47 @@ impl Component for SpacerConfigModel {
     view! {
         #[root]
         gtk::Box {
-            set_orientation: gtk::Orientation::Horizontal,
+            set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
 
-            gtk::Label {
-                add_css_class: "label-small",
-                set_label: "Size",
-                set_halign: gtk::Align::Start,
-                set_hexpand: true,
-            },
+            gtk::Box {
+                add_css_class: "settings-group",
+                set_orientation: gtk::Orientation::Vertical,
 
-            gtk::SpinButton {
-                set_range: (0.0, 500.0),
-                set_increments: (1.0, 10.0),
-                #[watch]
-                set_value: model.size as f64,
-                connect_value_changed[sender] => move |s| {
-                    sender.input(SpacerConfigInput::SizeChanged(s.value() as i32));
+                gtk::Box {
+                    add_css_class: "settings-row",
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 16,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_hexpand: true,
+                        set_valign: gtk::Align::Center,
+
+                        gtk::Label {
+                            set_css_classes: &["label-medium", "settings-row-title"],
+                            set_label: "Size",
+                            set_halign: gtk::Align::Start,
+                        },
+                        gtk::Label {
+                            set_css_classes: &["label-small", "settings-row-subtitle"],
+                            set_label: "In pixels.",
+                            set_halign: gtk::Align::Start,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        },
+                    },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_range: (0.0, 500.0),
+                        set_increments: (1.0, 10.0),
+                        set_value: model.size as f64,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(SpacerConfigInput::SizeChanged(s.value() as i32));
+                        },
+                    },
                 },
             },
         }

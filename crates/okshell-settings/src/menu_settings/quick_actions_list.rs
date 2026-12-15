@@ -34,19 +34,38 @@ impl Component for QuickActionListModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
+            set_spacing: 8,
 
-            #[local_ref]
-            action_list -> gtk::ListBox {
-                add_css_class: "settings-menu-widget-section-list",
-                set_selection_mode: gtk::SelectionMode::None,
+            gtk::Label {
+                set_css_classes: &["label-large-bold", "settings-section-title"],
+                set_label: "Actions",
+                set_halign: gtk::Align::Start,
             },
 
-            #[name = "add_action_button"]
-            gtk::MenuButton {
-                set_label: "Add action",
-                set_halign: gtk::Align::Start,
-                set_always_show_arrow: false,
+            gtk::Box {
+                add_css_class: "settings-group",
+                set_orientation: gtk::Orientation::Vertical,
+
+                #[local_ref]
+                action_list -> gtk::Box {
+                    add_css_class: "settings-widget-list",
+                    set_orientation: gtk::Orientation::Vertical,
+                },
+
+                gtk::Box {
+                    add_css_class: "settings-row",
+                    set_orientation: gtk::Orientation::Horizontal,
+
+                    #[name = "add_action_button"]
+                    gtk::MenuButton {
+                        add_css_class: "settings-add-button",
+                        set_label: "Add action",
+                        set_halign: gtk::Align::Start,
+                        set_always_show_arrow: false,
+                        #[watch]
+                        set_sensitive: model.has_unselected_actions(),
+                    },
+                },
             },
         }
     }
@@ -57,7 +76,7 @@ impl Component for QuickActionListModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let mut actions = FactoryVecDeque::builder()
-            .launch(gtk::ListBox::default())
+            .launch(gtk::Box::new(gtk::Orientation::Vertical, 0))
             .forward(sender.input_sender(), |output| match output {
                 QuickActionRowOutput::Remove(idx) => QuickActionListInput::RemoveAction(idx),
                 QuickActionRowOutput::MoveUp(idx) => QuickActionListInput::MoveUp(idx),
@@ -76,7 +95,8 @@ impl Component for QuickActionListModel {
         let action_list = model.actions.widget();
         let widgets = view_output!();
 
-        Self::build_add_menu(&widgets.add_action_button, &sender);
+        // Only offer actions that aren't already in the list.
+        model.rebuild_add_menu(&widgets, &sender);
 
         ComponentParts { model, widgets }
     }
@@ -126,33 +146,14 @@ impl QuickActionListModel {
         let _ = sender.output(QuickActionListOutput::Changed(actions));
     }
 
-    fn selected_actions(&self) -> Vec<&QuickActionWidget> {
-        self.actions.iter().map(|row| &row.action).collect()
+    fn is_selected(&self, action: &QuickActionWidget) -> bool {
+        self.actions.iter().any(|row| &row.action == action)
     }
 
-    fn build_add_menu(button: &gtk::MenuButton, sender: &ComponentSender<Self>) {
-        let menu = gio::Menu::new();
-        let action_group = gio::SimpleActionGroup::new();
-
-        for action in QuickActionWidget::all_defaults() {
-            let action_name = action.action_name();
-            let gio_action = gio::SimpleAction::new(&action_name, None);
-
-            let sender = sender.input_sender().clone();
-            let action_clone = action.clone();
-            gio_action.connect_activate(move |_, _| {
-                sender.emit(QuickActionListInput::AddAction(action_clone.clone()));
-            });
-
-            action_group.add_action(&gio_action);
-            menu.append(
-                Some(action.display_name()),
-                Some(&format!("quickaction.{action_name}")),
-            );
-        }
-
-        button.insert_action_group("quickaction", Some(&action_group));
-        button.set_menu_model(Some(&menu));
+    fn has_unselected_actions(&self) -> bool {
+        QuickActionWidget::all_defaults()
+            .iter()
+            .any(|action| !self.is_selected(action))
     }
 
     fn rebuild_add_menu(
@@ -160,12 +161,11 @@ impl QuickActionListModel {
         widgets: &<Self as Component>::Widgets,
         sender: &ComponentSender<Self>,
     ) {
-        let selected = self.selected_actions();
         let menu = gio::Menu::new();
         let action_group = gio::SimpleActionGroup::new();
 
         for action in QuickActionWidget::all_defaults() {
-            if selected.contains(&&action) {
+            if self.is_selected(&action) {
                 continue;
             }
 
