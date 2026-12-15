@@ -108,7 +108,7 @@ impl Component for WallpaperSettingsModel {
                                 },
 
                                 gtk::Button {
-                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
                                     set_label: "Change",
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {

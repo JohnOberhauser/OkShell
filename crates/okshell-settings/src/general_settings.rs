@@ -177,7 +177,7 @@ impl Component for GeneralSettingsModel {
                                     set_valign: gtk::Align::Center,
 
                                     gtk::Button {
-                                        set_css_classes: &["label-medium", "ok-button-surface"],
+                                        set_css_classes: &["label-medium", "ok-button-surface-container-low"],
                                         set_label: "Delete",
                                         #[watch]
                                         set_sensitive: model.available_profiles.n_items() > 1,
@@ -341,7 +341,7 @@ impl Component for GeneralSettingsModel {
                                 },
 
                                 gtk::Button {
-                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
                                     set_label: "Change",
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {
@@ -379,7 +379,7 @@ impl Component for GeneralSettingsModel {
                                 },
 
                                 gtk::Button {
-                                    set_css_classes: &["label-medium", "ok-button-surface"],
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
                                     set_label: "Change",
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {

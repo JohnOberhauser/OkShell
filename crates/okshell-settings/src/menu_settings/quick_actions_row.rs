@@ -39,7 +39,7 @@ impl FactoryComponent for QuickActionRowModel {
             },
 
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "menu-up-symbolic",
                 set_tooltip_text: Some("Move up"),
                 set_valign: gtk::Align::Center,
@@ -48,7 +48,7 @@ impl FactoryComponent for QuickActionRowModel {
                 },
             },
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "menu-down-symbolic",
                 set_tooltip_text: Some("Move down"),
                 set_valign: gtk::Align::Center,
@@ -57,7 +57,7 @@ impl FactoryComponent for QuickActionRowModel {
                 },
             },
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "close-symbolic",
                 set_tooltip_text: Some("Remove"),
                 set_valign: gtk::Align::Center,

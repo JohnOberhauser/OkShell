@@ -44,8 +44,21 @@ impl FactoryComponent for ActiveWidgetModel {
                 set_label: self.widget.display_name(),
             },
 
+            // Optional, so it sits before the fixed up/down/remove buttons:
+            // those then line up at the right edge on every row.
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
+                set_icon_name: "settings-symbolic",
+                set_tooltip_text: Some("Settings"),
+                set_valign: gtk::Align::Center,
+                set_visible: self.configurable,
+                connect_clicked[sender, index] => move |_| {
+                    sender.output(ActiveWidgetOutput::Configure(index.clone())).unwrap();
+                },
+            },
+
+            gtk::Button {
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "menu-up-symbolic",
                 set_tooltip_text: Some("Move up"),
                 set_valign: gtk::Align::Center,
@@ -55,7 +68,7 @@ impl FactoryComponent for ActiveWidgetModel {
             },
 
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "menu-down-symbolic",
                 set_tooltip_text: Some("Move down"),
                 set_valign: gtk::Align::Center,
@@ -65,7 +78,7 @@ impl FactoryComponent for ActiveWidgetModel {
             },
 
             gtk::Button {
-                add_css_class: "ok-button-surface",
+                add_css_class: "ok-button-surface-container-low",
                 set_icon_name: "close-symbolic",
                 set_tooltip_text: Some("Remove"),
                 set_valign: gtk::Align::Center,
@@ -74,16 +87,6 @@ impl FactoryComponent for ActiveWidgetModel {
                 },
             },
 
-            gtk::Button {
-                add_css_class: "ok-button-surface",
-                set_icon_name: "menu-right-symbolic",
-                set_tooltip_text: Some("Settings"),
-                set_valign: gtk::Align::Center,
-                set_visible: self.configurable,
-                connect_clicked[sender, index] => move |_| {
-                    sender.output(ActiveWidgetOutput::Configure(index.clone())).unwrap();
-                },
-            },
         }
     }
 

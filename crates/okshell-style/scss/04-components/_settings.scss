@@ -118,6 +118,13 @@
     }
 }
 
+// "Add widget" / "Add action" / "Add monitor". A MenuButton draws an inner
+// button, so the button style goes on that.
+.settings-add-button > button {
+    @include buttons.button-base("--surface-container-low", "--on-surface");
+    @include buttons.state-layers("--surface-container-low", "--on-surface");
+}
+
 // ── Drill-down pages ─────────────────────────────────────────────────────
 
 // Pull the first section up under the page title. Drill-down pages wrap the

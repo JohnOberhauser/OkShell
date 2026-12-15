@@ -165,6 +165,7 @@ impl Component for BarSettingsModel {
 
                                 #[name = "add_monitor_button"]
                                 gtk::MenuButton {
+                                    add_css_class: "settings-add-button",
                                     set_label: "Add monitor",
                                     set_valign: gtk::Align::Center,
                                     #[watch]

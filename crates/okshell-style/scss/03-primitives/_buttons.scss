@@ -68,6 +68,16 @@ button.ok-button-surface.ok-button-no-disabled {
     }
 }
 
+.ok-button-surface-container-low {
+    @include button-base("--surface-container-low", "--on-surface");
+}
+button.ok-button-surface-container-low {
+    @include state-layers("--surface-container-low", "--on-surface");
+    &:disabled {
+        background-color: var(--surface-container-low);
+    }
+}
+
 .ok-button-surface-primary-container {
     @include button-base("--surface", "--on-surface");
 }
