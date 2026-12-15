@@ -45,6 +45,7 @@ use okshell_config::schema::config::{
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::*;
 use relm4::gtk::gdk;
+use relm4::gtk::glib;
 use relm4::{
     Component, ComponentParts, ComponentSender,
     gtk::{self, Orientation, prelude::*},
@@ -73,7 +74,10 @@ pub(crate) struct BarModel {
     min_width: i32,
     css_class: String,
     revealed: bool,
+    pointer_hovered: bool,
+    drag_hovered: bool,
     hovered: bool,
+    hide_token: u64,
     _effects: EffectScope,
 }
 
@@ -86,7 +90,9 @@ pub(crate) enum BarInput {
     SetMinHeight(i32),
     SetRevealed(bool),
     ToggleRevealed,
-    SetHovered(bool),
+    SetPointerHovered(bool),
+    SetDragHovered(bool),
+    HideTimeout(u64),
 }
 
 #[derive(Debug)]
@@ -120,10 +126,18 @@ impl Component for BarModel {
             set_height_request: hover_strip_height,
             add_controller = gtk::EventControllerMotion {
                 connect_enter[sender] => move |_, _, _| {
-                    let _ = sender.input_sender().send(BarInput::SetHovered(true));
+                    sender.input(BarInput::SetPointerHovered(true));
                 },
                 connect_leave[sender] => move |_| {
-                    let _ = sender.input_sender().send(BarInput::SetHovered(false));
+                    sender.input(BarInput::SetPointerHovered(false));
+                },
+            },
+            add_controller = gtk::DropControllerMotion {
+                connect_enter[sender] => move |_, _, _| {
+                    sender.input(BarInput::SetDragHovered(true));
+                },
+                connect_leave[sender] => move |_| {
+                    sender.input(BarInput::SetDragHovered(false));
                 },
             },
 
@@ -402,7 +416,10 @@ impl Component for BarModel {
             min_height: 0,
             css_class,
             revealed: false,
+            pointer_hovered: false,
+            drag_hovered: false,
             hovered: false,
+            hide_token: 0,
             _effects: effects,
         };
 
@@ -484,8 +501,18 @@ impl Component for BarModel {
             BarInput::ToggleRevealed => {
                 self.revealed = !self.revealed;
             }
-            BarInput::SetHovered(hovered) => {
-                self.hovered = hovered;
+            BarInput::SetPointerHovered(h) => {
+                self.pointer_hovered = h;
+                self.on_hover_changed(&sender);
+            }
+            BarInput::SetDragHovered(h) => {
+                self.drag_hovered = h;
+                self.on_hover_changed(&sender);
+            }
+            BarInput::HideTimeout(generation) => {
+                if generation == self.hide_token && !self.pointer_hovered && !self.drag_hovered {
+                    self.hovered = false;
+                }
             }
         }
         self.update_view(widgets, sender);
@@ -493,6 +520,21 @@ impl Component for BarModel {
 }
 
 impl BarModel {
+    fn on_hover_changed(&mut self, sender: &ComponentSender<Self>) {
+        // Any change invalidates a pending hide.
+        self.hide_token = self.hide_token.wrapping_add(1);
+
+        if self.pointer_hovered || self.drag_hovered {
+            self.hovered = true;
+        } else {
+            let generation = self.hide_token;
+            let tx = sender.input_sender().clone();
+            glib::timeout_add_local_once(Duration::from_millis(150), move || {
+                let _ = tx.send(BarInput::HideTimeout(generation));
+            });
+        }
+    }
+
     fn build_widget(
         orientation: Orientation,
         bar_type: BarType,
