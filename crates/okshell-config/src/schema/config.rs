@@ -361,6 +361,9 @@ impl Default for Wallpaper {
 pub struct Frame {
     pub enable_frame: bool,
     pub monitor_filter: Vec<String>,
+    /// Space in pixels between the screen edges, bars and menus. Only used
+    /// when the frame isn't drawn.
+    pub gap: i32,
 }
 
 impl Default for Frame {
@@ -368,6 +371,7 @@ impl Default for Frame {
         Self {
             enable_frame: true,
             monitor_filter: vec![],
+            gap: 8,
         }
     }
 }

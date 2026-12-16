@@ -41,7 +41,8 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bar_widgets::BarWidget;
 use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+    BarsStoreFields, ConfigStoreFields, FrameStoreFields, HorizontalBarStoreFields,
+    VerticalBarStoreFields,
 };
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::*;
@@ -79,6 +80,9 @@ pub(crate) struct BarModel {
     drag_hovered: bool,
     hovered: bool,
     hide_token: u64,
+    /// The frame isn't drawn, so the bar floats with gaps around it.
+    floating: bool,
+    gap: i32,
     _effects: EffectScope,
 }
 
@@ -94,6 +98,8 @@ pub(crate) enum BarInput {
     SetPointerHovered(bool),
     SetDragHovered(bool),
     HideTimeout(u64),
+    SetFloating(bool),
+    SetGap(i32),
 }
 
 #[derive(Debug)]
@@ -151,6 +157,14 @@ impl Component for BarModel {
                     set_css_classes: &["bar", model.css_class.as_str()],
                     #[watch]
                     set_visible: !model.is_empty(),
+                    #[watch]
+                    set_margin_top: model.margins().top,
+                    #[watch]
+                    set_margin_bottom: model.margins().bottom,
+                    #[watch]
+                    set_margin_start: model.margins().start,
+                    #[watch]
+                    set_margin_end: model.margins().end,
                     #[watch]
                     set_hexpand: model.h_expand,
                     set_vexpand: model.v_expand,
@@ -406,6 +420,23 @@ impl Component for BarModel {
             }
         }
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let draw_frame = config_manager()
+                .config()
+                .bars()
+                .frame()
+                .enable_frame()
+                .get();
+            sender_clone.input(BarInput::SetFloating(!draw_frame));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let gap = config_manager().config().bars().frame().gap().get();
+            sender_clone.input(BarInput::SetGap(gap));
+        });
+
         let model = BarModel {
             monitor: params.monitor,
             h_expand,
@@ -423,6 +454,8 @@ impl Component for BarModel {
             drag_hovered: false,
             hovered: false,
             hide_token: 0,
+            floating: false,
+            gap: 0,
             _effects: effects,
         };
 
@@ -517,12 +550,66 @@ impl Component for BarModel {
                     self.hovered = false;
                 }
             }
+            BarInput::SetFloating(floating) => {
+                self.floating = floating;
+            }
+            BarInput::SetGap(gap) => {
+                self.gap = gap.max(0);
+            }
         }
         self.update_view(widgets, sender);
     }
 }
 
+struct Margins {
+    top: i32,
+    bottom: i32,
+    start: i32,
+    end: i32,
+}
+
 impl BarModel {
+    fn is_empty(&self) -> bool {
+        self.start_widgets.is_empty()
+            && self.center_widgets.is_empty()
+            && self.end_widgets.is_empty()
+            && self.min_width == 0
+            && self.min_height == 0
+    }
+
+    /// Gaps on the outer side and the two ends of the bar, none on the side facing the windows.
+    /// The side bars' top/bottom gaps double as the gap to the top/bottom bars, and the bar
+    /// container then measures exactly outer gap + bar, which is what the frame spacer needs.
+    fn margins(&self) -> Margins {
+        let gap = if self.floating { self.gap } else { 0 };
+        match self.bar_type {
+            BarType::Top => Margins {
+                top: gap,
+                bottom: 0,
+                start: gap,
+                end: gap,
+            },
+            BarType::Bottom => Margins {
+                top: 0,
+                bottom: gap,
+                start: gap,
+                end: gap,
+            },
+            BarType::Left => Margins {
+                top: gap,
+                bottom: gap,
+                start: gap,
+                end: 0,
+            },
+            BarType::Right => Margins {
+                top: gap,
+                bottom: gap,
+                start: 0,
+                end: gap,
+            },
+        }
+    }
+
     fn on_hover_changed(&mut self, sender: &ComponentSender<Self>) {
         // Any change invalidates a pending hide.
         self.hide_token = self.hide_token.wrapping_add(1);
@@ -536,14 +623,6 @@ impl BarModel {
                 let _ = tx.send(BarInput::HideTimeout(generation));
             });
         }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.start_widgets.is_empty()
-            && self.center_widgets.is_empty()
-            && self.end_widgets.is_empty()
-            && self.min_width == 0
-            && self.min_height == 0
     }
 
     fn build_widget(

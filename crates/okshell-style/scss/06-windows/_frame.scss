@@ -6,12 +6,22 @@
     background-color: #00000001;
 }
 
+// Frame not drawn: bars and menus float as separate cards. The gaps between
+// them are margins set from Rust (bars.frame.gap), so the frame spacers can
+// count them correctly. Borders here must not change any widget's size, so
+// bars use an inset shadow instead of a border.
 .frame-window.frame-hidden {
     .bar,
     .menu-scroll-window {
-        margin: 4px;
         background-color: var(--frame-bg);
-        border: var(--frame-border-width) solid var(--frame-border);
         border-radius: var(--radius-window);
+    }
+
+    .bar {
+        box-shadow: inset 0 0 0 var(--frame-border-width) var(--frame-border);
+    }
+
+    .menu-scroll-window {
+        border: var(--frame-border-width) solid var(--frame-border);
     }
 }

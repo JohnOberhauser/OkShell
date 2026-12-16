@@ -26,7 +26,9 @@ use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
 use okshell_common::scoped_effects::EffectScope;
-use okshell_config::schema::config::{ConfigStoreFields, MenuStoreFields, MenusStoreFields};
+use okshell_config::schema::config::{
+    BarsStoreFields, ConfigStoreFields, FrameStoreFields, MenuStoreFields, MenusStoreFields,
+};
 use okshell_config::schema::menu_widgets::MenuWidget;
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::Get;
@@ -51,6 +53,9 @@ pub(crate) struct MenuModel {
     widget_controllers: Vec<Box<dyn GenericWidgetController>>,
     minimum_width: i32,
     css_class: String,
+    /// The frame isn't drawn, so the menu floats with gaps around it.
+    floating: bool,
+    gap: i32,
     _effects: EffectScope,
 }
 
@@ -59,6 +64,8 @@ pub(crate) enum MenuInput {
     RevealChanged(bool),
     SetWidget(Vec<MenuWidget>),
     SetMinimumWidth(i32),
+    SetFloating(bool),
+    SetGap(i32),
     AddHyprlandScreenshareWidget,
     ForwardHyprlandScreenshareReply(tokio::sync::oneshot::Sender<String>, String),
 }
@@ -90,6 +97,8 @@ impl Component for MenuModel {
             #[watch]
             set_width_request: model.minimum_width,
             set_propagate_natural_width: false,
+            #[watch]
+            set_margin_all: model.margin(),
 
             #[name = "widget_container"]
             gtk::Box {
@@ -237,10 +246,34 @@ impl Component for MenuModel {
             }
         }
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let draw_frame = okshell_config::config_manager::config_manager()
+                .config()
+                .bars()
+                .frame()
+                .enable_frame()
+                .get();
+            sender_clone.input(MenuInput::SetFloating(!draw_frame));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let gap = okshell_config::config_manager::config_manager()
+                .config()
+                .bars()
+                .frame()
+                .gap()
+                .get();
+            sender_clone.input(MenuInput::SetGap(gap));
+        });
+
         let model = MenuModel {
             widget_controllers: Vec::new(),
             minimum_width: 410,
             css_class,
+            floating: false,
+            gap: 0,
             _effects: effects,
         };
 
@@ -338,6 +371,12 @@ impl Component for MenuModel {
             MenuInput::SetMinimumWidth(width) => {
                 self.minimum_width = width;
             }
+            MenuInput::SetFloating(floating) => {
+                self.floating = floating;
+            }
+            MenuInput::SetGap(gap) => {
+                self.gap = gap.max(0);
+            }
             MenuInput::AddHyprlandScreenshareWidget => {
                 let controller = Box::new(
                     ScreenshareMenuWidgetModel::builder()
@@ -362,6 +401,13 @@ impl Component for MenuModel {
             }
         }
         self.update_view(widgets, sender);
+    }
+}
+
+impl MenuModel {
+    /// Same gap on every side: one gap from the bars it opens from and from the screen edges.
+    fn margin(&self) -> i32 {
+        if self.floating { self.gap } else { 0 }
     }
 }
 
