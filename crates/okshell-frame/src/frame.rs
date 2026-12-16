@@ -15,7 +15,7 @@ use crate::frame_draw_widget::FrameDrawWidget;
 use crate::frame_spacer::{FrameSpacerInit, FrameSpacerInput, FrameSpacerModel};
 use crate::menu_stack::{MenuStack, RevealOrigin};
 use crate::menus::menu::MenuInput::ForwardHyprlandScreenshareReply;
-use crate::menus::menu::{MenuInit, MenuInput, MenuModel, MenuOutput, MenuType};
+use crate::menus::menu::{BarVisibility, MenuInit, MenuInput, MenuModel, MenuOutput, MenuType};
 
 const CLOCK_MENU: &str = "clock";
 const CLIPBOARD_MENU: &str = "clipboard";
@@ -54,6 +54,7 @@ pub struct Frame {
     app_launcher_menu: Controller<MenuModel>,
     wallpaper_menu: Controller<MenuModel>,
     screenshare_menu: Controller<MenuModel>,
+    bar_visibility: BarVisibility,
     _effects: EffectScope,
 }
 
@@ -90,6 +91,7 @@ pub enum FrameInput {
     BarToggleAll(bool),
     BarRevealAll(bool),
     BarHideAll(bool),
+    BarVisibilityChanged(Edge, bool),
 }
 
 #[derive(Debug)]
@@ -646,6 +648,7 @@ impl Component for Frame {
             app_launcher_menu,
             wallpaper_menu,
             screenshare_menu,
+            bar_visibility: BarVisibility::default(),
             _effects: effects,
         };
 
@@ -1016,12 +1019,37 @@ impl Component for Frame {
                         .emit(FrameSpacerInput::SetRevealed(false));
                 }
             }
+            FrameInput::BarVisibilityChanged(edge, visible) => {
+                match edge {
+                    Edge::Top => self.bar_visibility.top = visible,
+                    Edge::Bottom => self.bar_visibility.bottom = visible,
+                    Edge::Left => self.bar_visibility.left = visible,
+                    Edge::Right => self.bar_visibility.right = visible,
+                    _ => {}
+                }
+                for menu in self.menus() {
+                    menu.emit(MenuInput::SetBarVisibility(self.bar_visibility));
+                }
+            }
         }
         self.update_view(widgets, sender);
     }
 }
 
 impl Frame {
+    fn menus(&self) -> [&Controller<MenuModel>; 8] {
+        [
+            &self.clock_menu,
+            &self.clipboard_menu,
+            &self.quick_settings_menu,
+            &self.notification_menu,
+            &self.screenshot_menu,
+            &self.app_launcher_menu,
+            &self.wallpaper_menu,
+            &self.screenshare_menu,
+        ]
+    }
+
     fn toggle_menu(&mut self, name: &str, widgets: &mut FrameWidgets) {
         let mut now_visible = true;
         let in_left = widgets.left_stack.child_by_name(name).is_some();
@@ -1499,9 +1527,15 @@ impl Frame {
         bar_type: BarType,
         monitor: gdk::Monitor,
     ) -> Controller<BarModel> {
+        let edge = match bar_type {
+            BarType::Top => Edge::Top,
+            BarType::Bottom => Edge::Bottom,
+            BarType::Left => Edge::Left,
+            BarType::Right => Edge::Right,
+        };
         BarModel::builder()
             .launch(BarInit { bar_type, monitor })
-            .forward(sender.input_sender(), |msg| match msg {
+            .forward(sender.input_sender(), move |msg| match msg {
                 BarOutput::ClockClicked => FrameInput::ToggleClockMenu,
                 BarOutput::ClipboardClicked => FrameInput::ToggleClipboardMenu,
                 BarOutput::MainMenuClicked => FrameInput::ToggleQuickSettingsMenu,
@@ -1510,6 +1544,9 @@ impl Frame {
                 BarOutput::AppLauncherClicked => FrameInput::ToggleAppLauncherMenu,
                 BarOutput::WallpaperClicked => FrameInput::ToggleWallpaperMenu,
                 BarOutput::CloseMenu => FrameInput::CloseMenus,
+                BarOutput::VisibilityChanged(visible) => {
+                    FrameInput::BarVisibilityChanged(edge, visible)
+                }
             })
     }
 

@@ -83,6 +83,9 @@ pub(crate) struct BarModel {
     /// The frame isn't drawn, so the bar floats with gaps around it.
     floating: bool,
     gap: i32,
+    hover_strip_width: i32,
+    hover_strip_height: i32,
+    reported_visible: Option<bool>,
     _effects: EffectScope,
 }
 
@@ -112,6 +115,8 @@ pub(crate) enum BarOutput {
     AppLauncherClicked,
     WallpaperClicked,
     CloseMenu,
+    /// The bar started or stopped showing (has content and is revealed).
+    VisibilityChanged(bool),
 }
 
 pub(crate) struct BarInit {
@@ -129,8 +134,12 @@ impl Component for BarModel {
     view! {
         #[root]
         gtk::Box {
-            set_width_request: hover_strip_width,
-            set_height_request: hover_strip_height,
+            // A 1px strip along the screen edge, so a hidden bar can be revealed by hovering.
+            // An empty bar has nothing to reveal, so it gets no strip and takes no space.
+            #[watch]
+            set_width_request: if model.is_empty() { -1 } else { model.hover_strip_width },
+            #[watch]
+            set_height_request: if model.is_empty() { -1 } else { model.hover_strip_height },
             add_controller = gtk::EventControllerMotion {
                 connect_enter[sender] => move |_, _, _| {
                     sender.input(BarInput::SetPointerHovered(true));
@@ -456,6 +465,9 @@ impl Component for BarModel {
             hide_token: 0,
             floating: false,
             gap: 0,
+            hover_strip_width,
+            hover_strip_height,
+            reported_visible: None,
             _effects: effects,
         };
 
@@ -557,6 +569,14 @@ impl Component for BarModel {
                 self.gap = gap.max(0);
             }
         }
+
+        // Hover-reveals don't count, so menus don't shift while the pointer passes over a bar.
+        let visible = !self.is_empty() && self.revealed;
+        if self.reported_visible != Some(visible) {
+            self.reported_visible = Some(visible);
+            let _ = sender.output(BarOutput::VisibilityChanged(visible));
+        }
+
         self.update_view(widgets, sender);
     }
 }

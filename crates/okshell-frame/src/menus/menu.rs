@@ -49,13 +49,25 @@ pub(crate) enum MenuType {
     HyprlandScreenshare,
 }
 
+/// Which bars are showing on this monitor, so a menu knows whether each of its sides faces a
+/// bar (inner gap) or the screen edge (outer gap).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct BarVisibility {
+    pub top: bool,
+    pub bottom: bool,
+    pub left: bool,
+    pub right: bool,
+}
+
 pub(crate) struct MenuModel {
     widget_controllers: Vec<Box<dyn GenericWidgetController>>,
     minimum_width: i32,
     css_class: String,
     /// The frame isn't drawn, so the menu floats with gaps around it.
     floating: bool,
-    gap: i32,
+    outer_gap: i32,
+    inner_gap: i32,
+    bar_visibility: BarVisibility,
     _effects: EffectScope,
 }
 
@@ -65,7 +77,9 @@ pub(crate) enum MenuInput {
     SetWidget(Vec<MenuWidget>),
     SetMinimumWidth(i32),
     SetFloating(bool),
-    SetGap(i32),
+    SetOuterGap(i32),
+    SetInnerGap(i32),
+    SetBarVisibility(BarVisibility),
     AddHyprlandScreenshareWidget,
     ForwardHyprlandScreenshareReply(tokio::sync::oneshot::Sender<String>, String),
 }
@@ -98,7 +112,13 @@ impl Component for MenuModel {
             set_width_request: model.minimum_width,
             set_propagate_natural_width: false,
             #[watch]
-            set_margin_all: model.margin(),
+            set_margin_top: model.margin(model.bar_visibility.top),
+            #[watch]
+            set_margin_bottom: model.margin(model.bar_visibility.bottom),
+            #[watch]
+            set_margin_start: model.margin(model.bar_visibility.left),
+            #[watch]
+            set_margin_end: model.margin(model.bar_visibility.right),
 
             #[name = "widget_container"]
             gtk::Box {
@@ -263,9 +283,20 @@ impl Component for MenuModel {
                 .config()
                 .bars()
                 .frame()
+                .outer_gap()
+                .get();
+            sender_clone.input(MenuInput::SetOuterGap(gap));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let gap = okshell_config::config_manager::config_manager()
+                .config()
+                .bars()
+                .frame()
                 .inner_gap()
                 .get();
-            sender_clone.input(MenuInput::SetGap(gap));
+            sender_clone.input(MenuInput::SetInnerGap(gap));
         });
 
         let model = MenuModel {
@@ -273,7 +304,9 @@ impl Component for MenuModel {
             minimum_width: 410,
             css_class,
             floating: false,
-            gap: 0,
+            outer_gap: 0,
+            inner_gap: 0,
+            bar_visibility: BarVisibility::default(),
             _effects: effects,
         };
 
@@ -374,8 +407,14 @@ impl Component for MenuModel {
             MenuInput::SetFloating(floating) => {
                 self.floating = floating;
             }
-            MenuInput::SetGap(gap) => {
-                self.gap = gap.max(0);
+            MenuInput::SetOuterGap(gap) => {
+                self.outer_gap = gap.max(0);
+            }
+            MenuInput::SetInnerGap(gap) => {
+                self.inner_gap = gap.max(0);
+            }
+            MenuInput::SetBarVisibility(visibility) => {
+                self.bar_visibility = visibility;
             }
             MenuInput::AddHyprlandScreenshareWidget => {
                 let controller = Box::new(
@@ -405,9 +444,14 @@ impl Component for MenuModel {
 }
 
 impl MenuModel {
-    /// The inner gap on every side: menus only ever sit against bars or screen edges.
-    fn margin(&self) -> i32 {
-        if self.floating { self.gap } else { 0 }
+    /// A side facing a visible bar gets the inner gap; a side facing the screen edge gets the
+    /// outer gap, matching the bars' own distance from the edge.
+    fn margin(&self, bar_visible: bool) -> i32 {
+        match (self.floating, bar_visible) {
+            (false, _) => 0,
+            (true, true) => self.inner_gap,
+            (true, false) => self.outer_gap,
+        }
     }
 }
 
