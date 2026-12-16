@@ -99,7 +99,7 @@ impl Component for BarSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-medium", "settings-row-title"],
-                                    set_label: "Enable frame",
+                                    set_label: "Draw frame",
                                     set_halign: gtk::Align::Start,
                                     set_valign: gtk::Align::Center,
                                     set_hexpand: true,
@@ -121,8 +121,6 @@ impl Component for BarSettingsModel {
                                 add_css_class: "settings-row",
                                 set_orientation: gtk::Orientation::Horizontal,
                                 set_spacing: 16,
-                                #[watch]
-                                set_sensitive: model.enable_frame,
 
                                 gtk::Box {
                                     set_orientation: gtk::Orientation::Vertical,
