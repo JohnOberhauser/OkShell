@@ -6,6 +6,7 @@ use crate::bar_settings::bar_widget_section::{
 };
 use crate::settings_navigator::SettingsNavigator;
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::shell_commands::{ShellCommand, send_shell_command};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bar_widgets::BarWidget;
 use okshell_config::schema::config::{
@@ -31,6 +32,15 @@ impl BarEdge {
             BarEdge::Bottom => "Bottom bar",
             BarEdge::Left => "Left bar",
             BarEdge::Right => "Right bar",
+        }
+    }
+
+    fn toggle_command(self) -> ShellCommand {
+        match self {
+            BarEdge::Top => ShellCommand::BarToggleTop,
+            BarEdge::Bottom => ShellCommand::BarToggleBottom,
+            BarEdge::Left => ShellCommand::BarToggleLeft,
+            BarEdge::Right => ShellCommand::BarToggleRight,
         }
     }
 
@@ -189,6 +199,7 @@ pub(crate) struct BarConfigModel {
 
 #[derive(Debug)]
 pub(crate) enum BarConfigInput {
+    ToggleClicked,
     MinSizeChanged(i32),
     RevealByDefaultChanged(bool),
     SectionChanged(BarSection, Vec<BarWidget>),
@@ -229,6 +240,41 @@ impl Component for BarConfigModel {
                 gtk::Box {
                     add_css_class: "settings-group",
                     set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: "Show or hide",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: "Toggle the bar on the focused monitor. You can also do this from the command line with okshellctl bar.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::Button {
+                            set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                            set_label: "Toggle",
+                            set_valign: gtk::Align::Center,
+                            connect_clicked[sender] => move |_| {
+                                sender.input(BarConfigInput::ToggleClicked);
+                            },
+                        },
+                    },
 
                     gtk::Box {
                         add_css_class: "settings-row",
@@ -372,6 +418,9 @@ impl Component for BarConfigModel {
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
+            BarConfigInput::ToggleClicked => {
+                send_shell_command(self.edge.toggle_command());
+            }
             BarConfigInput::MinSizeChanged(value) => {
                 self.min_size = value;
                 write_min_size(self.edge, value);

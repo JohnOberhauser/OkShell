@@ -1,5 +1,6 @@
 use crate::relm_app::{Shell, ShellInput};
 use okshell_cache::wallpaper::set_wallpaper;
+use okshell_common::shell_commands::{ShellCommand, register_shell_command_sender};
 use okshell_services::{brightness_service, hyprland_service};
 use okshell_session::session_lock::session_lock;
 use okshell_settings::{close_settings, open_settings};
@@ -14,6 +15,15 @@ use zbus::interface;
 
 pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
     let (shell_tx, mut shell_rx) = mpsc::unbounded_channel();
+
+    let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel();
+    register_shell_command_sender(cmd_tx);
+    let forward_tx = shell_tx.clone();
+    glib::spawn_future_local(async move {
+        while let Some(cmd) = cmd_rx.recv().await {
+            let _ = forward_tx.send(cmd.into());
+        }
+    });
 
     tokio::spawn(start_shell_service(shell_tx));
 
@@ -217,6 +227,17 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
             }
         }
     });
+}
+
+impl From<ShellCommand> for IPCCommand {
+    fn from(cmd: ShellCommand) -> Self {
+        match cmd {
+            ShellCommand::BarToggleTop => IPCCommand::BarToggleTop,
+            ShellCommand::BarToggleBottom => IPCCommand::BarToggleBottom,
+            ShellCommand::BarToggleLeft => IPCCommand::BarToggleLeft,
+            ShellCommand::BarToggleRight => IPCCommand::BarToggleRight,
+        }
+    }
 }
 
 enum IPCCommand {
