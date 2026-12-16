@@ -42,6 +42,7 @@ OkShell is a customizable desktop shell for Hyprland. It is built in Rust using 
 ![screenshot](/docs/public/assets/screenshot3.png)
 ![screenshot](/docs/public/assets/screenshot4.png)
 ![screenshot](/docs/public/assets/screenshot5.png)
+![screenshot](/docs/public/assets/screenshot6.png)
 
 ### Features
 

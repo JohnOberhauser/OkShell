@@ -33,6 +33,7 @@ const shots = [
   { src: '/assets/screenshot3.png',      alt: 'Wallpaper picker and theme' },
   { src: '/assets/screenshot4.png',      alt: 'Quick settings menu' },
   { src: '/assets/screenshot5.png',      alt: 'Settings app' },
+  { src: '/assets/screenshot6.png',      alt: 'Clipboard history and isolated bars' },
 ]
 </script>
 
