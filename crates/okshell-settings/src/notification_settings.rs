@@ -1,16 +1,20 @@
 use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::text_entry_dialog::{
+    TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
+};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, NotificationsStoreFields};
 use okshell_config::schema::position::NotificationPosition;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::prelude::{BoxExt, CastNone, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, WidgetExt};
+use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
 
-#[derive(Debug, Clone)]
 pub(crate) struct NotificationSettingsModel {
     position: NotificationPosition,
     window_margins: i32,
+    blocked_apps: Vec<String>,
+    add_filter_dialog: Option<Controller<TextEntryDialogModel>>,
     _effects: EffectScope,
 }
 
@@ -18,8 +22,13 @@ pub(crate) struct NotificationSettingsModel {
 pub(crate) enum NotificationSettingsInput {
     PositionChanged(NotificationPosition),
     WindowMarginChanged(i32),
+    AddFilterClicked,
+    FilterChosen(String),
+    RemoveFilterClicked(String),
+    DialogCanceled,
     PositionEffect(NotificationPosition),
     WindowMarginEffect(i32),
+    BlockedAppsEffect(Vec<String>),
 }
 
 #[derive(Debug)]
@@ -153,6 +162,52 @@ impl Component for NotificationSettingsModel {
                             },
                         },
                     },
+
+                    // ── Filters ─────────────────────────────────────────
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 16,
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+
+                                gtk::Label {
+                                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                                    set_label: "Blocked apps",
+                                    set_halign: gtk::Align::Start,
+                                },
+                                gtk::Label {
+                                    set_css_classes: &["label-small", "settings-row-subtitle"],
+                                    set_label: "Notifications from apps whose name matches a pattern are blocked. Use * to match any text, for example discord* or *updater.",
+                                    set_halign: gtk::Align::Start,
+                                    set_xalign: 0.0,
+                                    set_wrap: true,
+                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                },
+                            },
+
+                            gtk::Button {
+                                set_css_classes: &["label-medium", "ok-button-primary"],
+                                set_label: "Add",
+                                set_valign: gtk::Align::Center,
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(NotificationSettingsInput::AddFilterClicked);
+                                },
+                            },
+                        },
+
+                        #[name = "filter_list"]
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+                        },
+                    },
                 },
             },
         }
@@ -182,6 +237,16 @@ impl Component for NotificationSettingsModel {
             sender_clone.input(NotificationSettingsInput::WindowMarginEffect(value));
         });
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager()
+                .config()
+                .notifications()
+                .blocked_apps()
+                .get();
+            sender_clone.input(NotificationSettingsInput::BlockedAppsEffect(value));
+        });
+
         let model = NotificationSettingsModel {
             position: config_manager()
                 .config()
@@ -193,10 +258,18 @@ impl Component for NotificationSettingsModel {
                 .notifications()
                 .popup_window_margins()
                 .get_untracked(),
+            blocked_apps: config_manager()
+                .config()
+                .notifications()
+                .blocked_apps()
+                .get_untracked(),
+            add_filter_dialog: None,
             _effects: effects,
         };
 
         let widgets = view_output!();
+
+        model.rebuild_filter_rows(&widgets.filter_list, &sender);
 
         if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
             viewport.set_scroll_to_focus(false);
@@ -225,14 +298,97 @@ impl Component for NotificationSettingsModel {
                     config.notifications.popup_window_margins = margin;
                 });
             }
+            NotificationSettingsInput::AddFilterClicked => {
+                let dialog = TextEntryDialogModel::builder()
+                    .launch(TextEntryDialogInit {
+                        message: "Block notifications from apps matching".to_string(),
+                        negative_label: "Cancel".to_string(),
+                        positive_label: "Add".to_string(),
+                        entry_placeholder: "App name or pattern".to_string(),
+                        entry2_placeholder: String::new(),
+                        show_second_entry: false,
+                    })
+                    .forward(sender.input_sender(), |msg| match msg {
+                        TextEntryDialogOutput::PositiveSelected(pattern, _) => {
+                            NotificationSettingsInput::FilterChosen(pattern)
+                        }
+                        TextEntryDialogOutput::NegativeSelected => {
+                            NotificationSettingsInput::DialogCanceled
+                        }
+                    });
+
+                self.add_filter_dialog = Some(dialog);
+            }
+            NotificationSettingsInput::FilterChosen(pattern) => {
+                let pattern = pattern.trim().to_string();
+                if !pattern.is_empty() && !self.blocked_apps.contains(&pattern) {
+                    config_manager().update_config(|config| {
+                        config.notifications.blocked_apps.push(pattern);
+                    });
+                }
+            }
+            NotificationSettingsInput::RemoveFilterClicked(pattern) => {
+                config_manager().update_config(|config| {
+                    config.notifications.blocked_apps.retain(|p| p != &pattern);
+                });
+            }
+            NotificationSettingsInput::DialogCanceled => {}
             NotificationSettingsInput::PositionEffect(position) => {
                 self.position = position;
             }
             NotificationSettingsInput::WindowMarginEffect(margin) => {
                 self.window_margins = margin;
             }
+            NotificationSettingsInput::BlockedAppsEffect(patterns) => {
+                self.blocked_apps = patterns;
+                self.rebuild_filter_rows(&widgets.filter_list, &sender);
+            }
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl NotificationSettingsModel {
+    fn rebuild_filter_rows(&self, list: &gtk::Box, sender: &ComponentSender<Self>) {
+        while let Some(child) = list.first_child() {
+            list.remove(&child);
+        }
+
+        if self.blocked_apps.is_empty() {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+            row.add_css_class("settings-row");
+            let label = gtk::Label::new(Some("No apps blocked"));
+            label.set_css_classes(&["label-small", "settings-row-subtitle"]);
+            label.set_halign(gtk::Align::Start);
+            row.append(&label);
+            list.append(&row);
+            return;
+        }
+
+        for pattern in &self.blocked_apps {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+            row.add_css_class("settings-row");
+
+            let title = gtk::Label::new(Some(pattern));
+            title.set_css_classes(&["label-medium", "settings-row-title"]);
+            title.set_halign(gtk::Align::Start);
+            title.set_hexpand(true);
+            title.set_valign(gtk::Align::Center);
+            title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            row.append(&title);
+
+            let remove = gtk::Button::with_label("Remove");
+            remove.set_css_classes(&["label-medium", "ok-button-surface-container-low"]);
+            remove.set_valign(gtk::Align::Center);
+            let s = sender.clone();
+            let p = pattern.clone();
+            remove.connect_clicked(move |_| {
+                s.input(NotificationSettingsInput::RemoveFilterClicked(p.clone()));
+            });
+            row.append(&remove);
+
+            list.append(&row);
+        }
     }
 }

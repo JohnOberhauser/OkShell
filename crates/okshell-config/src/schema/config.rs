@@ -321,6 +321,9 @@ impl Default for Menus {
 pub struct Notifications {
     pub notification_position: NotificationPosition,
     pub popup_window_margins: i32,
+    /// Glob patterns matched against the sending app's name. Matching
+    /// notifications are blocked.
+    pub blocked_apps: Vec<String>,
 }
 
 impl Default for Notifications {
@@ -328,6 +331,7 @@ impl Default for Notifications {
         Self {
             notification_position: NotificationPosition::Right,
             popup_window_margins: 0,
+            blocked_apps: Vec::new(),
         }
     }
 }

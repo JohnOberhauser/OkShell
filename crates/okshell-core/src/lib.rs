@@ -5,7 +5,8 @@ mod relm_app;
 use crate::relm_app::{Shell, ShellInit};
 use any_spawner::Executor;
 use okshell_config::schema::config::{
-    ConfigStoreFields, GeneralStoreFields, IconsStoreFields, ThemeStoreFields,
+    ConfigStoreFields, GeneralStoreFields, IconsStoreFields, NotificationsStoreFields,
+    ThemeStoreFields,
 };
 use okshell_idle::inhibitor::IdleInhibitor;
 use okshell_services::weather_service;
@@ -99,6 +100,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
         let weather = weather_service();
         weather.set_units(TemperatureUnit::from(temp_unit));
+    });
+
+    Effect::new(move |_| {
+        let patterns = config_manager.config().notifications().blocked_apps().get();
+        okshell_services::notification_service().set_blocklist(patterns);
     });
 
     let app = RelmApp::new("okshell.main");
