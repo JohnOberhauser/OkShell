@@ -1,7 +1,17 @@
 .frame-window {
-  background-color: transparent;
+    background-color: transparent;
 }
 
 .frame-spacer-window {
-  background-color: #00000001;
+    background-color: #00000001;
+}
+
+.frame-window.frame-hidden {
+    .bar,
+    .menu-scroll-window {
+        margin: 4px;
+        background-color: var(--frame-bg);
+        border: var(--frame-border-width) solid var(--frame-border);
+        border-radius: var(--radius-window);
+    }
 }

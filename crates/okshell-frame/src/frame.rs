@@ -661,13 +661,18 @@ impl Component for Frame {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             FrameInput::SetDrawFrame(draw_frame) => {
                 widgets
                     .frame_draw_widget
                     .update_style(|s| s.draw_frame = draw_frame);
+                if draw_frame {
+                    root.remove_css_class("frame-hidden");
+                } else {
+                    root.add_css_class("frame-hidden");
+                }
             }
             FrameInput::QueueFrameRedraw => {
                 widgets.frame_draw_widget.queue_draw();

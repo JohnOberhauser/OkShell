@@ -150,6 +150,8 @@ impl Component for BarModel {
                 gtk::CenterBox {
                     set_css_classes: &["bar", model.css_class.as_str()],
                     #[watch]
+                    set_visible: !model.is_empty(),
+                    #[watch]
                     set_hexpand: model.h_expand,
                     set_vexpand: model.v_expand,
                     set_orientation: model.orientation,
@@ -534,6 +536,14 @@ impl BarModel {
                 let _ = tx.send(BarInput::HideTimeout(generation));
             });
         }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.start_widgets.is_empty()
+            && self.center_widgets.is_empty()
+            && self.end_widgets.is_empty()
+            && self.min_width == 0
+            && self.min_height == 0
     }
 
     fn build_widget(

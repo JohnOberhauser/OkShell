@@ -334,6 +334,16 @@ impl MenuStack {
     pub fn new(origin: RevealOrigin) -> Self {
         let obj: Self = glib::Object::new();
         obj.imp().state.borrow_mut().origin = origin;
+        obj.add_css_class(match origin {
+            RevealOrigin::Top => "origin-top",
+            RevealOrigin::Bottom => "origin-bottom",
+            RevealOrigin::Left => "origin-left",
+            RevealOrigin::Right => "origin-right",
+            RevealOrigin::TopLeft => "origin-top-left",
+            RevealOrigin::TopRight => "origin-top-right",
+            RevealOrigin::BottomLeft => "origin-bottom-left",
+            RevealOrigin::BottomRight => "origin-bottom-right",
+        });
         obj
     }
 
