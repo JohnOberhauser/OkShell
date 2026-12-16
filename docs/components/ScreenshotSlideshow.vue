@@ -89,7 +89,6 @@ onBeforeUnmount(stop)
   position: relative;
   overflow: hidden;
   border-radius: 8px;
-  background: var(--vp-c-bg-soft);
 }
 
 .track {
@@ -103,6 +102,7 @@ onBeforeUnmount(stop)
   aspect-ratio: 16 / 9;
   object-fit: cover;
   display: block;
+  margin: 0;
 }
 
 .nav {
