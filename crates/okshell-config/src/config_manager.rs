@@ -10,7 +10,9 @@ use reactive_stores::{ArcStore, Patch};
 use tracing::{error, info};
 
 use crate::config_utils::*;
-use crate::errors::{ProfileCreateError, ProfileDeleteError};
+use crate::errors::{
+    ProfileCreateError, ProfileDeleteError, ProfileDuplicateError, ProfileRenameError,
+};
 use crate::paths::*;
 use crate::schema::config::Config;
 
@@ -24,6 +26,14 @@ static CONFIG_MANAGER: OnceLock<ConfigManager> = OnceLock::new();
 
 pub fn config_manager() -> &'static ConfigManager {
     CONFIG_MANAGER.get_or_init(ConfigManager::new)
+}
+
+/// A profile name becomes a file name, so it can't be empty, hidden, or contain a path.
+pub fn is_valid_profile_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name == name.trim()
+        && !name.starts_with('.')
+        && !name.contains(['/', '\\', '\0'])
 }
 
 impl ConfigManager {
@@ -69,6 +79,10 @@ impl ConfigManager {
     }
 
     pub fn create_profile(&self, name: &str) -> Result<(), ProfileCreateError> {
+        if !is_valid_profile_name(name) {
+            return Err(ProfileCreateError::InvalidName);
+        }
+
         let path = profile_path(name);
         if path.exists() {
             return Err(ProfileCreateError::AlreadyExists);
@@ -80,6 +94,57 @@ impl ConfigManager {
 
         self.available_profiles.patch(list_available_profiles());
         self.set_active_profile(Some(name.to_string()));
+        Ok(())
+    }
+
+    /// Renames a profile's file. If it's the active profile, the active name follows it.
+    pub fn rename_profile(&self, old: &str, new: &str) -> Result<(), ProfileRenameError> {
+        if !is_valid_profile_name(new) {
+            return Err(ProfileRenameError::InvalidName);
+        }
+        if old == new {
+            return Ok(());
+        }
+
+        let old_path = profile_path(old);
+        let new_path = profile_path(new);
+        if !old_path.exists() {
+            return Err(ProfileRenameError::NotFound);
+        }
+        if new_path.exists() {
+            return Err(ProfileRenameError::AlreadyExists);
+        }
+
+        fs::rename(&old_path, &new_path).map_err(ProfileRenameError::Io)?;
+
+        let was_active = self.active_profile.read_untracked().as_deref() == Some(old);
+        if was_active {
+            self.active_profile.patch(Some(new.to_string()));
+            write_active_profile_to_cache(Some(new));
+        }
+
+        self.available_profiles.patch(list_available_profiles());
+        Ok(())
+    }
+
+    /// Copies a profile's file under a new name. The active profile doesn't change.
+    pub fn duplicate_profile(&self, source: &str, new: &str) -> Result<(), ProfileDuplicateError> {
+        if !is_valid_profile_name(new) {
+            return Err(ProfileDuplicateError::InvalidName);
+        }
+
+        let source_path = profile_path(source);
+        let new_path = profile_path(new);
+        if !source_path.exists() {
+            return Err(ProfileDuplicateError::NotFound);
+        }
+        if new_path.exists() {
+            return Err(ProfileDuplicateError::AlreadyExists);
+        }
+
+        fs::copy(&source_path, &new_path).map_err(ProfileDuplicateError::Io)?;
+
+        self.available_profiles.patch(list_available_profiles());
         Ok(())
     }
 

@@ -4,18 +4,25 @@ use okshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
 };
 use okshell_config::config_manager::config_manager;
+use okshell_config::errors::{
+    ProfileCreateError, ProfileDeleteError, ProfileDuplicateError, ProfileRenameError,
+};
 use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
 use okshell_config::schema::location_query::{LocationQueryConfig, LocationQueryType, OrdF64};
 use okshell_config::schema::temperature::TemperatureUnitConfig;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, ListModelExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, PopoverExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
 
 pub(crate) struct GeneralSettingsModel {
     active_profile: Option<String>,
-    available_profiles: gtk::StringList,
+    available_profiles: Vec<String>,
+    pending_delete: Option<String>,
+    profile_error: Option<String>,
     new_profile_dialog: Option<Controller<TextEntryDialogModel>>,
+    rename_profile_dialog: Option<Controller<TextEntryDialogModel>>,
+    duplicate_profile_dialog: Option<Controller<TextEntryDialogModel>>,
     time_format_24_h: bool,
     location_query_types: gtk::StringList,
     active_location_query_type: LocationQueryType,
@@ -35,10 +42,16 @@ pub(crate) enum GeneralSettingsInput {
     ActiveProfileEffect(Option<String>),
     AvailableProfilesEffect(Vec<String>),
     NewProfileClicked,
-    ActiveProfileSelected(Option<String>),
+    ActivateProfileClicked(String),
     NewProfileNameChosen(String),
     DialogCanceled,
-    DeleteProfileClicked,
+    DeleteProfileClicked(String),
+    DeleteProfileConfirmed(String),
+    DeleteProfileCanceled,
+    RenameProfileClicked(String),
+    RenameProfileChosen(String, String),
+    DuplicateProfileClicked(String),
+    DuplicateProfileChosen(String, String),
     LocationQueryTypeSelected(LocationQueryType),
     LocationQueryEffect(LocationQueryConfig),
     ChangeCoordinatesClicked,
@@ -89,112 +102,61 @@ impl Component for GeneralSettingsModel {
                         set_halign: gtk::Align::Start,
                     },
 
-                    // ── Profile ─────────────────────────────────────────
+                    // ── Profiles ────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,
 
-                        gtk::Label {
-                            set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Profile",
-                            set_halign: gtk::Align::Start,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 16,
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+
+                                gtk::Label {
+                                    set_css_classes: &["label-large-bold", "settings-section-title"],
+                                    set_label: "Profiles",
+                                    set_halign: gtk::Align::Start,
+                                },
+                                gtk::Label {
+                                    set_css_classes: &["label-small", "settings-row-subtitle"],
+                                    set_label: "Each profile keeps its own configuration.",
+                                    set_halign: gtk::Align::Start,
+                                    set_xalign: 0.0,
+                                    set_wrap: true,
+                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                },
+                            },
+
+                            gtk::Button {
+                                set_css_classes: &["label-medium", "ok-button-primary"],
+                                set_label: "New",
+                                set_valign: gtk::Align::Center,
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(GeneralSettingsInput::NewProfileClicked);
+                                },
+                            },
                         },
 
+                        #[name = "profile_list"]
                         gtk::Box {
                             add_css_class: "settings-group",
                             set_orientation: gtk::Orientation::Vertical,
+                        },
 
-                            gtk::Box {
-                                add_css_class: "settings-row",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 16,
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Vertical,
-                                    set_hexpand: true,
-                                    set_valign: gtk::Align::Center,
-
-                                    gtk::Label {
-                                        set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Active profile",
-                                        set_halign: gtk::Align::Start,
-                                    },
-                                    gtk::Label {
-                                        set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Each profile keeps its own configuration.",
-                                        set_halign: gtk::Align::Start,
-                                        set_xalign: 0.0,
-                                        set_wrap: true,
-                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                    },
-                                },
-
-                                #[name = "profile_dropdown"]
-                                gtk::DropDown {
-                                    set_width_request: 200,
-                                    set_valign: gtk::Align::Center,
-                                    set_model: Some(&model.available_profiles),
-                                    set_selected: (0..model.available_profiles.n_items())
-                                        .find(|&i| model.available_profiles.string(i).as_deref() == model.active_profile.as_deref())
-                                        .unwrap_or(0),
-                                    connect_selected_notify[sender] => move |dd| {
-                                        let selected = dd.selected_item()
-                                            .and_downcast::<gtk::StringObject>()
-                                            .map(|s| s.string().to_string());
-                                        sender.input(GeneralSettingsInput::ActiveProfileSelected(selected));
-                                    },
-                                },
-                            },
-
-                            gtk::Box {
-                                add_css_class: "settings-row",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 16,
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Vertical,
-                                    set_hexpand: true,
-                                    set_valign: gtk::Align::Center,
-
-                                    gtk::Label {
-                                        set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Manage profiles",
-                                        set_halign: gtk::Align::Start,
-                                    },
-                                    gtk::Label {
-                                        set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Create a new profile or delete the active one.",
-                                        set_halign: gtk::Align::Start,
-                                        set_xalign: 0.0,
-                                        set_wrap: true,
-                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                    },
-                                },
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 8,
-                                    set_valign: gtk::Align::Center,
-
-                                    gtk::Button {
-                                        set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                                        set_label: "Delete",
-                                        #[watch]
-                                        set_sensitive: model.available_profiles.n_items() > 1,
-                                        connect_clicked[sender] => move |_| {
-                                            sender.input(GeneralSettingsInput::DeleteProfileClicked);
-                                        },
-                                    },
-
-                                    gtk::Button {
-                                        set_css_classes: &["label-medium", "ok-button-primary"],
-                                        set_label: "New",
-                                        connect_clicked[sender] => move |_| {
-                                            sender.input(GeneralSettingsInput::NewProfileClicked);
-                                        },
-                                    },
-                                },
-                            },
+                        gtk::Label {
+                            set_css_classes: &["label-small", "settings-row-subtitle"],
+                            set_halign: gtk::Align::Start,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            #[watch]
+                            set_visible: model.profile_error.is_some(),
+                            #[watch]
+                            set_label: model.profile_error.as_deref().unwrap_or(""),
                         },
                     },
 
@@ -497,8 +459,12 @@ impl Component for GeneralSettingsModel {
 
         let model = GeneralSettingsModel {
             active_profile: None,
-            available_profiles: gtk::StringList::new(&[]),
+            available_profiles: Vec::new(),
+            pending_delete: None,
+            profile_error: None,
             new_profile_dialog: None,
+            rename_profile_dialog: None,
+            duplicate_profile_dialog: None,
             time_format_24_h: false,
             location_query_types,
             active_location_query_type: config_manager()
@@ -533,35 +499,25 @@ impl Component for GeneralSettingsModel {
         _root: &Self::Root,
     ) {
         match message {
-            GeneralSettingsInput::ActiveProfileSelected(selected_profile) => {
-                config_manager().set_active_profile(selected_profile);
+            GeneralSettingsInput::ActivateProfileClicked(name) => {
+                if self.active_profile.as_deref() != Some(name.as_str()) {
+                    config_manager().set_active_profile(Some(name));
+                }
             }
             GeneralSettingsInput::ActiveProfileEffect(profile) => {
                 self.active_profile = profile;
-                let idx = (0..self.available_profiles.n_items())
-                    .find(|&i| {
-                        self.available_profiles.string(i).as_deref()
-                            == self.active_profile.as_deref()
-                    })
-                    .unwrap_or(0);
-                widgets.profile_dropdown.set_selected(idx);
+                self.rebuild_profile_rows(&widgets.profile_list, &sender);
             }
             GeneralSettingsInput::AvailableProfilesEffect(profiles) => {
-                // Rebuild the list in-place
-                while self.available_profiles.n_items() > 0 {
-                    self.available_profiles.remove(0);
+                if self
+                    .pending_delete
+                    .as_ref()
+                    .is_some_and(|p| !profiles.contains(p))
+                {
+                    self.pending_delete = None;
                 }
-                for p in &profiles {
-                    self.available_profiles.append(p);
-                }
-                // Re-sync selected index
-                let idx = (0..self.available_profiles.n_items())
-                    .find(|&i| {
-                        self.available_profiles.string(i).as_deref()
-                            == self.active_profile.as_deref()
-                    })
-                    .unwrap_or(0);
-                widgets.profile_dropdown.set_selected(idx);
+                self.available_profiles = profiles;
+                self.rebuild_profile_rows(&widgets.profile_list, &sender);
             }
             GeneralSettingsInput::NewProfileClicked => {
                 let dialog = TextEntryDialogModel::builder()
@@ -585,15 +541,90 @@ impl Component for GeneralSettingsModel {
                 self.new_profile_dialog = Some(dialog);
             }
             GeneralSettingsInput::NewProfileNameChosen(name) => {
-                let _ = config_manager().create_profile(name.as_str());
+                self.profile_error = config_manager()
+                    .create_profile(name.trim())
+                    .err()
+                    .map(|e| create_error_message(&e));
+            }
+            GeneralSettingsInput::RenameProfileClicked(name) => {
+                self.profile_error = None;
+                let from = name.clone();
+                let dialog = TextEntryDialogModel::builder()
+                    .launch(TextEntryDialogInit {
+                        message: format!("Rename “{name}”"),
+                        negative_label: "Cancel".to_string(),
+                        positive_label: "Rename".to_string(),
+                        entry_placeholder: "New name".to_string(),
+                        entry2_placeholder: String::new(),
+                        show_second_entry: false,
+                    })
+                    .forward(sender.input_sender(), move |msg| match msg {
+                        TextEntryDialogOutput::PositiveSelected(to, _) => {
+                            GeneralSettingsInput::RenameProfileChosen(from.clone(), to)
+                        }
+                        TextEntryDialogOutput::NegativeSelected => {
+                            GeneralSettingsInput::DialogCanceled
+                        }
+                    });
+
+                self.rename_profile_dialog = Some(dialog);
+            }
+            GeneralSettingsInput::RenameProfileChosen(from, to) => {
+                self.profile_error = config_manager()
+                    .rename_profile(&from, to.trim())
+                    .err()
+                    .map(|e| rename_error_message(&e));
+            }
+            GeneralSettingsInput::DuplicateProfileClicked(name) => {
+                self.profile_error = None;
+                let source = name.clone();
+                let dialog = TextEntryDialogModel::builder()
+                    .launch(TextEntryDialogInit {
+                        message: format!("Duplicate “{name}” as"),
+                        negative_label: "Cancel".to_string(),
+                        positive_label: "Duplicate".to_string(),
+                        entry_placeholder: format!("{name} copy"),
+                        entry2_placeholder: String::new(),
+                        show_second_entry: false,
+                    })
+                    .forward(sender.input_sender(), move |msg| match msg {
+                        TextEntryDialogOutput::PositiveSelected(new, _) => {
+                            GeneralSettingsInput::DuplicateProfileChosen(source.clone(), new)
+                        }
+                        TextEntryDialogOutput::NegativeSelected => {
+                            GeneralSettingsInput::DialogCanceled
+                        }
+                    });
+
+                self.duplicate_profile_dialog = Some(dialog);
+            }
+            GeneralSettingsInput::DuplicateProfileChosen(source, new) => {
+                self.profile_error = config_manager()
+                    .duplicate_profile(&source, new.trim())
+                    .err()
+                    .map(|e| duplicate_error_message(&e));
             }
             GeneralSettingsInput::DialogCanceled => {
                 // do nothing
             }
-            GeneralSettingsInput::DeleteProfileClicked => {
-                if let Some(active) = &self.active_profile {
-                    let _ = config_manager().delete_profile(active.as_str());
+            GeneralSettingsInput::DeleteProfileClicked(name) => {
+                self.profile_error = None;
+                self.pending_delete = Some(name);
+                self.rebuild_profile_rows(&widgets.profile_list, &sender);
+            }
+            GeneralSettingsInput::DeleteProfileConfirmed(name) => {
+                self.pending_delete = None;
+                if self.available_profiles.len() > 1 {
+                    self.profile_error = config_manager()
+                        .delete_profile(name.as_str())
+                        .err()
+                        .map(|e| delete_error_message(&e));
                 }
+                self.rebuild_profile_rows(&widgets.profile_list, &sender);
+            }
+            GeneralSettingsInput::DeleteProfileCanceled => {
+                self.pending_delete = None;
+                self.rebuild_profile_rows(&widgets.profile_list, &sender);
             }
             GeneralSettingsInput::TimeFormat24HToggled(format) => {
                 let config_manager = config_manager();
@@ -707,5 +738,176 @@ impl Component for GeneralSettingsModel {
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl GeneralSettingsModel {
+    fn rebuild_profile_rows(&self, list: &gtk::Box, sender: &ComponentSender<Self>) {
+        while let Some(child) = list.first_child() {
+            list.remove(&child);
+        }
+
+        let can_delete = self.available_profiles.len() > 1;
+
+        for name in &self.available_profiles {
+            let is_active = self.active_profile.as_deref() == Some(name.as_str());
+            let is_pending = self.pending_delete.as_deref() == Some(name.as_str());
+
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+            row.add_css_class("settings-row");
+
+            let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            text.set_hexpand(true);
+            text.set_valign(gtk::Align::Center);
+
+            let title = gtk::Label::new(Some(name));
+            title.set_css_classes(&["label-medium", "settings-row-title"]);
+            title.set_halign(gtk::Align::Start);
+            title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            text.append(&title);
+
+            let subtitle_text = if is_pending {
+                Some("Delete this profile and its configuration?")
+            } else {
+                None
+            };
+            if let Some(subtitle_text) = subtitle_text {
+                let subtitle = gtk::Label::new(Some(subtitle_text));
+                subtitle.set_css_classes(&["label-small", "settings-row-subtitle"]);
+                subtitle.set_halign(gtk::Align::Start);
+                subtitle.set_xalign(0.0);
+                subtitle.set_wrap(true);
+                subtitle.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+                text.append(&subtitle);
+            }
+
+            row.append(&text);
+
+            let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            buttons.set_valign(gtk::Align::Center);
+
+            if is_pending {
+                let cancel = gtk::Button::with_label("Cancel");
+                cancel.set_css_classes(&["label-medium", "ok-button-surface-container-low"]);
+                let s = sender.clone();
+                cancel.connect_clicked(move |_| {
+                    s.input(GeneralSettingsInput::DeleteProfileCanceled);
+                });
+                buttons.append(&cancel);
+
+                let confirm = gtk::Button::with_label("Delete");
+                confirm.set_css_classes(&["label-medium", "ok-button-primary"]);
+                let s = sender.clone();
+                let n = name.clone();
+                confirm.connect_clicked(move |_| {
+                    s.input(GeneralSettingsInput::DeleteProfileConfirmed(n.clone()));
+                });
+                buttons.append(&confirm);
+            } else {
+                if is_active {
+                    let active = gtk::Label::new(Some("Active"));
+                    active.set_css_classes(&["label-medium-bold", "settings-row-subtitle"]);
+                    active.set_valign(gtk::Align::Center);
+                    buttons.append(&active);
+                } else {
+                    let activate = gtk::Button::with_label("Activate");
+                    activate.set_css_classes(&["label-medium", "ok-button-primary"]);
+                    let s = sender.clone();
+                    let n = name.clone();
+                    activate.connect_clicked(move |_| {
+                        s.input(GeneralSettingsInput::ActivateProfileClicked(n.clone()));
+                    });
+                    buttons.append(&activate);
+                }
+
+                let menu_items = gtk::Box::new(gtk::Orientation::Vertical, 2);
+                let popover = gtk::Popover::new();
+                popover.set_has_arrow(false);
+                popover.set_position(gtk::PositionType::Bottom);
+                popover.set_child(Some(&menu_items));
+
+                let entries: [(&str, bool, fn(String) -> GeneralSettingsInput); 3] = [
+                    ("Rename", true, GeneralSettingsInput::RenameProfileClicked),
+                    (
+                        "Duplicate",
+                        true,
+                        GeneralSettingsInput::DuplicateProfileClicked,
+                    ),
+                    (
+                        "Delete",
+                        can_delete,
+                        GeneralSettingsInput::DeleteProfileClicked,
+                    ),
+                ];
+                for (label, sensitive, make_input) in entries {
+                    let item = gtk::Button::with_label(label);
+                    item.set_css_classes(&["label-medium", "flat"]);
+                    item.set_sensitive(sensitive);
+                    if let Some(child) = item.child().and_downcast::<gtk::Label>() {
+                        child.set_xalign(0.0);
+                    }
+                    let s = sender.clone();
+                    let n = name.clone();
+                    let p = popover.clone();
+                    item.connect_clicked(move |_| {
+                        p.popdown();
+                        s.input(make_input(n.clone()));
+                    });
+                    menu_items.append(&item);
+                }
+
+                let more = gtk::MenuButton::new();
+                more.set_icon_name("dots-vertical-symbolic");
+                more.set_tooltip_text(Some("More actions"));
+                more.set_valign(gtk::Align::Center);
+                more.set_size_request(40, 40);
+                more.set_popover(Some(&popover));
+                if let Some(inner) = more.first_child() {
+                    inner.add_css_class("ok-button-surface-container-low");
+                }
+                buttons.append(&more);
+            }
+
+            row.append(&buttons);
+            list.append(&row);
+        }
+    }
+}
+
+const INVALID_NAME_MESSAGE: &str =
+    "Profile names can't be empty, start with a dot, or contain slashes.";
+
+fn create_error_message(e: &ProfileCreateError) -> String {
+    match e {
+        ProfileCreateError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
+        ProfileCreateError::AlreadyExists => "A profile with that name already exists.".to_string(),
+        ProfileCreateError::Io(e) => format!("Couldn't create the profile: {e}"),
+    }
+}
+
+fn rename_error_message(e: &ProfileRenameError) -> String {
+    match e {
+        ProfileRenameError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
+        ProfileRenameError::NotFound => "That profile no longer exists.".to_string(),
+        ProfileRenameError::AlreadyExists => "A profile with that name already exists.".to_string(),
+        ProfileRenameError::Io(e) => format!("Couldn't rename the profile: {e}"),
+    }
+}
+
+fn duplicate_error_message(e: &ProfileDuplicateError) -> String {
+    match e {
+        ProfileDuplicateError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
+        ProfileDuplicateError::NotFound => "That profile no longer exists.".to_string(),
+        ProfileDuplicateError::AlreadyExists => {
+            "A profile with that name already exists.".to_string()
+        }
+        ProfileDuplicateError::Io(e) => format!("Couldn't duplicate the profile: {e}"),
+    }
+}
+
+fn delete_error_message(e: &ProfileDeleteError) -> String {
+    match e {
+        ProfileDeleteError::NotFound => "That profile no longer exists.".to_string(),
+        ProfileDeleteError::Io(e) => format!("Couldn't delete the profile: {e}"),
     }
 }
