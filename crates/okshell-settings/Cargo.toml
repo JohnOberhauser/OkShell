@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 dirs.workspace = true
 fontconfig.workspace = true
+okshell-cache.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
 okshell-matugen.workspace = true

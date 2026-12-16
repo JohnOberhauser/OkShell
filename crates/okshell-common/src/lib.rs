@@ -6,6 +6,7 @@ pub mod scoped_effects;
 pub mod shell_commands;
 pub mod text_entry_dialog;
 pub mod theme_card;
+pub mod wallpaper_grid;
 pub mod watchers;
 
 pub use watchers::WatcherToken;

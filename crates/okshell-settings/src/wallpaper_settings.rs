@@ -1,16 +1,24 @@
 use crate::settings_clamp::SettingsClamp;
+use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::wallpaper_grid::{
+    WallpaperGridInit, WallpaperGridInput, WallpaperGridModel, WallpaperGridOutput,
+};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, WallpaperStoreFields};
 use okshell_config::schema::content_fit::ContentFit;
 use okshell_config::schema::wallpaper::ThemeFilterStrength;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, FileExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{
+    BoxExt, ButtonExt, CastNone, EditableExt, EntryExt, FileExt, OrientableExt, WidgetExt,
+};
 use relm4::gtk::{gio, glib};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use std::path::PathBuf;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct WallpaperSettingsModel {
+    grid: Controller<WallpaperGridModel>,
     wallpaper_directory: String,
     content_fit: ContentFit,
     apply_theme_filter: bool,
@@ -20,6 +28,9 @@ pub(crate) struct WallpaperSettingsModel {
 
 #[derive(Debug)]
 pub(crate) enum WallpaperSettingsInput {
+    WallpaperClicked(PathBuf),
+    SearchChanged(String),
+    ClearSearch,
     ChangeWallpaperDirectoryClicked,
     ContentFitChanged(ContentFit),
     ThemeFilterChanged(bool),
@@ -163,6 +174,39 @@ impl Component for WallpaperSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: "Wallpapers",
+                            set_halign: gtk::Align::Start,
+                        },
+
+                        #[name = "search_entry"]
+                        gtk::Entry {
+                            add_css_class: "ok-entry-with-border",
+                            set_placeholder_text: Some("Search"),
+                            set_hexpand: true,
+                            connect_changed[sender] => move |entry| {
+                                sender.input(WallpaperSettingsInput::SearchChanged(entry.text().to_string()));
+                            },
+                            set_icon_from_icon_name: (
+                                gtk::EntryIconPosition::Secondary,
+                                Some("close-symbolic")
+                            ),
+                            set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
+                            connect_icon_press[sender] => move |_, pos| {
+                                if pos == gtk::EntryIconPosition::Secondary {
+                                    sender.input(WallpaperSettingsInput::ClearSearch);
+                                }
+                            },
+                        },
+
+                        model.grid.widget().clone() {},
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
                             set_label: "Theme filter",
                             set_halign: gtk::Align::Start,
                         },
@@ -260,6 +304,18 @@ impl Component for WallpaperSettingsModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let grid = WallpaperGridModel::builder()
+            .launch(WallpaperGridInit {
+                thumbnail_width: 160,
+                thumbnail_height: 90,
+                row_count: 3,
+            })
+            .forward(sender.input_sender(), |output| match output {
+                WallpaperGridOutput::Clicked(path) => {
+                    WallpaperSettingsInput::WallpaperClicked(path)
+                }
+            });
+
         let mut effects = EffectScope::new();
 
         let sender_clone = sender.clone();
@@ -297,6 +353,7 @@ impl Component for WallpaperSettingsModel {
         });
 
         let model = WallpaperSettingsModel {
+            grid,
             wallpaper_directory: config_manager()
                 .config()
                 .wallpaper()
@@ -338,6 +395,15 @@ impl Component for WallpaperSettingsModel {
         _root: &Self::Root,
     ) {
         match message {
+            WallpaperSettingsInput::WallpaperClicked(path) => {
+                set_wallpaper(&path);
+            }
+            WallpaperSettingsInput::SearchChanged(text) => {
+                self.grid.emit(WallpaperGridInput::SetSearch(text));
+            }
+            WallpaperSettingsInput::ClearSearch => {
+                widgets.search_entry.set_text("");
+            }
             WallpaperSettingsInput::ChangeWallpaperDirectoryClicked => {
                 let dialog = gtk::FileDialog::builder()
                     .title("Choose Wallpaper Directory")
@@ -370,6 +436,8 @@ impl Component for WallpaperSettingsModel {
                 }),
 
             WallpaperSettingsInput::WallpaperDirectoryEffect(path) => {
+                self.grid
+                    .emit(WallpaperGridInput::SetDirectory(path.clone()));
                 self.wallpaper_directory = path;
             }
             WallpaperSettingsInput::ContentFitEffect(content_fit) => {

@@ -1,7 +1,9 @@
-use crate::menus::menu_widgets::wallpaper::parallelogram::ParallelogramPaintable;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::scoped_effects::EffectScope;
+use okshell_common::wallpaper_grid::{
+    WallpaperGridInit, WallpaperGridInput, WallpaperGridModel, WallpaperGridOutput,
+};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields, WallpaperStoreFields};
 use okshell_config::schema::content_fit::ContentFit;
@@ -9,40 +11,22 @@ use okshell_config::schema::themes::Themes;
 use okshell_config::schema::wallpaper::ThemeFilterStrength;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
-use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
-use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
-use std::collections::HashMap;
+use relm4::gtk::{gio, glib};
+use relm4::{
+    Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, gtk,
+};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 use tracing::info;
-
-fn is_image_file(path: &std::path::Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| {
-            matches!(
-                ext.to_lowercase().as_str(),
-                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "svg" | "tiff" | "tif"
-            )
-        })
-}
 
 /// Tinting the wallpaper with theme colors only makes sense for static themes.
 fn tint_available_for(theme: Themes) -> bool {
     !matches!(theme, Themes::Wallpaper | Themes::Default)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct WallpaperMenuWidgetModel {
     is_revealed: bool,
-    dir_monitor: Option<gio::FileMonitor>,
-    files: Vec<PathBuf>,
-    list_store: gio::ListStore,
-    _thumbnail_width: i32,
-    thumbnail_height: i32,
-    /// Number of thumbnail rows visible before the grid scrolls.
-    row_count: u32,
-    filter: gtk::CustomFilter,
+    grid: Controller<WallpaperGridModel>,
 
     wallpaper_directory: String,
     content_fit: ContentFit,
@@ -57,9 +41,6 @@ pub(crate) struct WallpaperMenuWidgetModel {
 #[derive(Debug)]
 pub(crate) enum WallpaperMenuWidgetInput {
     ParentRevealChanged(bool),
-    FileAdded(PathBuf),
-    FileRemoved(PathBuf),
-    FilesUpdated,
     FileClicked(PathBuf),
     SearchFilterChanged(String),
     SearchFilterActivate,
@@ -270,38 +251,7 @@ impl Component for WallpaperMenuWidgetModel {
             },
 
             // Thumbnail grid: fixed height, scrolls vertically
-            gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                set_height_request: (model.thumbnail_height * model.row_count as i32) + 24,
-
-                #[name = "scroll_window"]
-                gtk::ScrolledWindow {
-                    add_css_class: "border-surface",
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    #[watch]
-                    set_visible: !model.files.is_empty(),
-                    set_hscrollbar_policy: gtk::PolicyType::Never,
-                    set_vscrollbar_policy: gtk::PolicyType::Automatic,
-
-                    #[name = "grid_view"]
-                    gtk::GridView {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_min_columns: 1,
-                        set_max_columns: 16,
-                        add_css_class: "wallpaper-grid",
-                    }
-                },
-
-                gtk::Label {
-                    #[watch]
-                    set_visible: model.files.is_empty(),
-                    set_vexpand: true,
-                    set_valign: gtk::Align::Center,
-                    set_css_classes: &["wallpaper-empty-message", "label-medium-bold"],
-                    set_label: "No wallpapers available",
-                },
-            }
+            model.grid.widget().clone() {},
         }
     }
 
@@ -310,120 +260,15 @@ impl Component for WallpaperMenuWidgetModel {
         _root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let list_store = gio::ListStore::new::<gtk::StringObject>();
-        let filter = gtk::CustomFilter::new(|_| true);
-        let filter_model =
-            gtk::FilterListModel::new(Some(list_store.clone()), Some(filter.clone()));
-        let selection = gtk::SingleSelection::new(Some(filter_model.clone()));
-        selection.set_autoselect(false);
-        selection.set_can_unselect(true);
-
-        let factory = gtk::SignalListItemFactory::new();
-        let texture_cache: Arc<Mutex<HashMap<String, gdk::MemoryTexture>>> = Arc::default();
-
-        factory.connect_setup(move |_, list_item| {
-            let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
-            let picture = gtk::Picture::new();
-            picture.set_content_fit(gtk::ContentFit::Cover);
-            picture.set_width_request(params.thumbnail_width);
-            // Fixed row height so the vertical grid has a steady rhythm
-            picture.set_height_request(params.thumbnail_height);
-            picture.add_css_class("wallpaper-thumbnail");
-            list_item.set_child(Some(&picture));
-        });
-
-        let cache = texture_cache.clone();
-        factory.connect_bind(move |_, list_item| {
-            let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
-            let string_obj = list_item
-                .item()
-                .and_downcast::<gtk::StringObject>()
-                .unwrap();
-            let path_str = string_obj.string().to_string();
-            let picture = list_item.child().and_downcast::<gtk::Picture>().unwrap();
-
-            // Clear any previous texture while we load
-            picture.set_paintable(gdk::Paintable::NONE);
-
-            // Store the path we're loading so we can check for staleness
-            unsafe { picture.set_data::<String>("loading-path", path_str.clone()) };
-
-            // Check cache first
-            {
-                let cache = cache.lock().unwrap();
-                if let Some(texture) = cache.get(&path_str) {
-                    picture.set_paintable(Some(texture));
-                    return;
-                }
-            }
-
-            // Spawn thumbnail decode on a background thread.
-            let (tx, rx) =
-                std::sync::mpsc::channel::<(String, Option<(glib::Bytes, i32, i32, i32, bool)>)>();
-
-            std::thread::spawn(move || {
-                let result = gdk_pixbuf::Pixbuf::from_file_at_scale(
-                    &path_str,
-                    -1,
-                    params.thumbnail_height,
-                    true,
-                )
-                .ok()
-                .map(|pixbuf: gdk_pixbuf::Pixbuf| {
-                    let width = pixbuf.width();
-                    let height = pixbuf.height();
-                    let rowstride = pixbuf.rowstride();
-                    let has_alpha = pixbuf.has_alpha();
-                    let bytes = pixbuf.pixel_bytes().unwrap();
-                    (bytes, width, height, rowstride, has_alpha)
-                });
-                let _ = tx.send((path_str, result));
+        let grid = WallpaperGridModel::builder()
+            .launch(WallpaperGridInit {
+                thumbnail_width: params.thumbnail_width,
+                thumbnail_height: params.thumbnail_height,
+                row_count: params.row_count,
+            })
+            .forward(sender.input_sender(), |output| match output {
+                WallpaperGridOutput::Clicked(path) => WallpaperMenuWidgetInput::FileClicked(path),
             });
-
-            // Poll the channel from the main loop
-            let cache_insert = cache.clone();
-            glib::idle_add_local_once(move || {
-                let Ok((path_str, result)) = rx.recv() else {
-                    return;
-                };
-
-                let still_current = unsafe {
-                    picture
-                        .data::<String>("loading-path")
-                        .map(|p| p.as_ref() == &path_str)
-                        .unwrap_or(false)
-                };
-
-                if still_current && let Some((bytes, width, height, rowstride, has_alpha)) = result
-                {
-                    let format = if has_alpha {
-                        gdk::MemoryFormat::R8g8b8a8
-                    } else {
-                        gdk::MemoryFormat::R8g8b8
-                    };
-                    let texture =
-                        gdk::MemoryTexture::new(width, height, format, &bytes, rowstride as usize);
-
-                    cache_insert
-                        .lock()
-                        .unwrap()
-                        .insert(path_str, texture.clone());
-
-                    picture.set_paintable(Some(&texture));
-                }
-            });
-        });
-
-        factory.connect_unbind(|_, list_item| {
-            let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
-            let picture = list_item.child().and_downcast::<gtk::Picture>().unwrap();
-            if let Some(paintable) = picture.paintable().and_downcast::<ParallelogramPaintable>() {
-                paintable.set_texture(None);
-            }
-            picture.set_paintable(gdk::Paintable::NONE);
-            // Clear the loading-path so any in-flight async load becomes stale
-            unsafe { picture.set_data::<String>("loading-path", String::new()) };
-        });
 
         let mut effects = EffectScope::new();
         let sender_clone = sender.clone();
@@ -471,13 +316,7 @@ impl Component for WallpaperMenuWidgetModel {
 
         let model = WallpaperMenuWidgetModel {
             is_revealed: false,
-            dir_monitor: None,
-            files: Vec::new(),
-            list_store,
-            _thumbnail_width: params.thumbnail_width,
-            thumbnail_height: params.thumbnail_height,
-            row_count: params.row_count,
-            filter,
+            grid,
 
             wallpaper_directory: "".to_string(),
             content_fit: wallpaper_config().content_fit().get_untracked(),
@@ -495,20 +334,6 @@ impl Component for WallpaperMenuWidgetModel {
         };
 
         let widgets = view_output!();
-
-        widgets.grid_view.set_model(Some(&selection));
-        widgets.grid_view.set_factory(Some(&factory));
-
-        let filter_model_clone = filter_model.clone();
-        let sender_clone = sender.clone();
-        widgets.grid_view.set_single_click_activate(true);
-        widgets.grid_view.connect_activate(move |_, position| {
-            if let Some(item) = filter_model_clone.item(position) {
-                let string_obj = item.downcast_ref::<gtk::StringObject>().unwrap();
-                let path = PathBuf::from(string_obj.string().as_str());
-                sender_clone.input(WallpaperMenuWidgetInput::FileClicked(path));
-            }
-        });
 
         ComponentParts { model, widgets }
     }
@@ -544,94 +369,10 @@ impl Component for WallpaperMenuWidgetModel {
                 self.is_revealed = revealed;
             }
             WallpaperMenuWidgetInput::DirectoryEffect(wallpaper_dir) => {
-                self.dir_monitor = None;
-                self.files.clear();
                 info!("dir changed: {}", wallpaper_dir);
-
-                let path = std::path::Path::new(&wallpaper_dir);
-                if path.is_dir() {
-                    let dir = gio::File::for_path(path);
-
-                    if let Ok(enumerator) = dir.enumerate_children(
-                        gio::FILE_ATTRIBUTE_STANDARD_NAME,
-                        gio::FileQueryInfoFlags::NONE,
-                        gio::Cancellable::NONE,
-                    ) {
-                        while let Ok(Some(info)) = enumerator.next_file(gio::Cancellable::NONE) {
-                            let child_path = path.join(info.name());
-                            if is_image_file(&child_path) {
-                                self.files.push(child_path);
-                            }
-                        }
-                    }
-
-                    if let Ok(monitor) =
-                        dir.monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
-                    {
-                        let sender = sender.clone();
-                        monitor.connect_changed(move |_, file, _, event| {
-                            let path = file.path().unwrap();
-                            match event {
-                                gio::FileMonitorEvent::ChangesDoneHint => {
-                                    sender.input(WallpaperMenuWidgetInput::FileAdded(path));
-                                }
-                                gio::FileMonitorEvent::Deleted => {
-                                    sender.input(WallpaperMenuWidgetInput::FileRemoved(path));
-                                }
-                                _ => {}
-                            }
-                        });
-                        self.dir_monitor = Some(monitor);
-                    }
-
-                    sender.input(WallpaperMenuWidgetInput::FilesUpdated);
-                } else {
-                    self.list_store.remove_all();
-                }
+                self.grid
+                    .emit(WallpaperGridInput::SetDirectory(wallpaper_dir.clone()));
                 self.wallpaper_directory = wallpaper_dir;
-            }
-
-            WallpaperMenuWidgetInput::FileAdded(path) => {
-                if is_image_file(&path) && !self.files.contains(&path) {
-                    self.files.push(path.clone());
-                    let path_str = path.to_string_lossy().to_string();
-                    let mut insert_pos = self.list_store.n_items();
-                    for i in 0..self.list_store.n_items() {
-                        if let Some(item) = self.list_store.item(i) {
-                            let existing = item.downcast_ref::<gtk::StringObject>().unwrap();
-                            if path_str.as_str() < existing.string().as_str() {
-                                insert_pos = i;
-                                break;
-                            }
-                        }
-                    }
-                    let string_obj = gtk::StringObject::new(&path_str);
-                    self.list_store.insert(insert_pos, &string_obj);
-                }
-            }
-
-            WallpaperMenuWidgetInput::FileRemoved(path) => {
-                self.files.retain(|p| p != &path);
-                let path_str = path.to_string_lossy().to_string();
-                for i in 0..self.list_store.n_items() {
-                    if let Some(item) = self.list_store.item(i) {
-                        let existing = item.downcast_ref::<gtk::StringObject>().unwrap();
-                        if existing.string().as_str() == path_str {
-                            self.list_store.remove(i);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            WallpaperMenuWidgetInput::FilesUpdated => {
-                self.list_store.remove_all();
-                let mut sorted: Vec<_> = self.files.iter().collect();
-                sorted.sort();
-                for file_path in sorted {
-                    let string_obj = gtk::StringObject::new(&file_path.to_string_lossy());
-                    self.list_store.append(&string_obj);
-                }
             }
             WallpaperMenuWidgetInput::FileClicked(path) => {
                 set_wallpaper(&path);
@@ -681,19 +422,7 @@ impl Component for WallpaperMenuWidgetModel {
             }
             WallpaperMenuWidgetInput::SearchFilterActivate => {}
             WallpaperMenuWidgetInput::SearchFilterChanged(text) => {
-                let text_lower = text.to_lowercase();
-                self.filter.set_filter_func(move |obj| {
-                    if text_lower.is_empty() {
-                        return true;
-                    }
-                    let string_obj = obj.downcast_ref::<gtk::StringObject>().unwrap();
-                    let path = string_obj.string().to_lowercase();
-                    // Match on the filename only, not the full path
-                    std::path::Path::new(path.as_str())
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(|name| name.contains(text_lower.as_str()))
-                });
+                self.grid.emit(WallpaperGridInput::SetSearch(text));
             }
             WallpaperMenuWidgetInput::ThemeEffect(theme) => {
                 self.tint_available = tint_available_for(theme);
