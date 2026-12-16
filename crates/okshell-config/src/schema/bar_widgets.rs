@@ -2,6 +2,7 @@ use reactive_stores::{KeyMap, Patch, PatchField, Store, StorePath};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::schema::bar_toggle::BarToggleConfig;
 use crate::schema::location_query::OrdF64;
 use crate::schema::quick_settings_icon::QuickSettingsIcon;
 use crate::schema::widget_enum::widget_enum;
@@ -11,6 +12,7 @@ widget_enum! {
     pub enum BarWidget {
         AudioInput => "Audio Input",
         AudioOutput => "Audio Output",
+        BarToggle(BarToggleConfig) => "Bar Toggle",
         Battery => "Battery",
         Bluetooth => "Bluetooth",
         Cava(CavaConfig) => "Cava",

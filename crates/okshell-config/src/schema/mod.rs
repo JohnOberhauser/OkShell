@@ -1,4 +1,5 @@
 pub mod animation;
+pub mod bar_toggle;
 pub mod bar_widgets;
 pub mod config;
 pub mod content_fit;

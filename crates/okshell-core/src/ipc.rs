@@ -236,6 +236,9 @@ impl From<ShellCommand> for IPCCommand {
             ShellCommand::BarToggleBottom => IPCCommand::BarToggleBottom,
             ShellCommand::BarToggleLeft => IPCCommand::BarToggleLeft,
             ShellCommand::BarToggleRight => IPCCommand::BarToggleRight,
+            ShellCommand::BarToggleAll(x) => IPCCommand::BarToggleAll(x),
+            ShellCommand::BarRevealAll(x) => IPCCommand::BarRevealAll(x),
+            ShellCommand::BarHideAll(x) => IPCCommand::BarHideAll(x),
         }
     }
 }

@@ -2,6 +2,7 @@
 //! list (bars now, menus later), so each config component is written once
 //! and looks the same wherever it's opened from.
 
+use crate::bar_settings::bar_toggle_config::{BarToggleConfigModel, BarToggleConfigOutput};
 use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
 use crate::bar_settings::hyprland_workspaces_config::{
     HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
@@ -23,7 +24,10 @@ pub(crate) struct WidgetConfigPage {
 pub(crate) fn has_config(widget: &BarWidget) -> bool {
     matches!(
         widget,
-        BarWidget::Cava(_) | BarWidget::HyprlandWorkspaces(_) | BarWidget::QuickSettings(_)
+        BarWidget::BarToggle(_)
+            | BarWidget::Cava(_)
+            | BarWidget::HyprlandWorkspaces(_)
+            | BarWidget::QuickSettings(_)
     )
 }
 
@@ -34,6 +38,13 @@ pub(crate) fn build_config_page<M: 'static>(
     on_change: impl Fn(BarWidget) -> M + 'static,
 ) -> Option<WidgetConfigPage> {
     match widget {
+        BarWidget::BarToggle(config) => Some(page(
+            BarToggleConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    BarToggleConfigOutput::Changed(c) => on_change(BarWidget::BarToggle(c)),
+                }),
+        )),
         BarWidget::Cava(config) => Some(page(
             CavaConfigModel::builder()
                 .launch(config.clone())

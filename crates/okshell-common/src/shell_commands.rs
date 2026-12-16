@@ -7,6 +7,9 @@ pub enum ShellCommand {
     BarToggleBottom,
     BarToggleLeft,
     BarToggleRight,
+    BarToggleAll(bool),
+    BarRevealAll(bool),
+    BarHideAll(bool),
 }
 
 static SENDER: OnceLock<UnboundedSender<ShellCommand>> = OnceLock::new();

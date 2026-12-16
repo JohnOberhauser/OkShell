@@ -1,5 +1,6 @@
 use crate::bars::bar_widgets::audio_input::{AudioInputInit, AudioInputModel};
 use crate::bars::bar_widgets::audio_output::{AudioOutputInit, AudioOutputModel};
+use crate::bars::bar_widgets::bar_toggle::{BarToggleInit, BarToggleModel};
 use crate::bars::bar_widgets::battery::{BatteryInit, BatteryModel};
 use crate::bars::bar_widgets::bluetooth::{BluetoothInit, BluetoothModel};
 use crate::bars::bar_widgets::cava::{CavaInit, CavaModel};
@@ -551,6 +552,14 @@ impl BarModel {
             BarWidget::AudioOutput => Box::new(
                 AudioOutputModel::builder()
                     .launch(AudioOutputInit { orientation })
+                    .detach(),
+            ),
+            BarWidget::BarToggle(config) => Box::new(
+                BarToggleModel::builder()
+                    .launch(BarToggleInit {
+                        orientation,
+                        config: config.clone(),
+                    })
                     .detach(),
             ),
             BarWidget::Battery => Box::new(BatteryModel::builder().launch(BatteryInit {}).detach()),

@@ -1,6 +1,7 @@
 pub(crate) mod app_launcher;
 pub(crate) mod audio_input;
 pub(crate) mod audio_output;
+pub(crate) mod bar_toggle;
 pub(crate) mod battery;
 pub(crate) mod bluetooth;
 pub(crate) mod cava;
