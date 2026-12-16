@@ -263,7 +263,7 @@ impl Component for MenuModel {
                 .config()
                 .bars()
                 .frame()
-                .gap()
+                .inner_gap()
                 .get();
             sender_clone.input(MenuInput::SetGap(gap));
         });
@@ -405,7 +405,7 @@ impl Component for MenuModel {
 }
 
 impl MenuModel {
-    /// Same gap on every side: one gap from the bars it opens from and from the screen edges.
+    /// The inner gap on every side: menus only ever sit against bars or screen edges.
     fn margin(&self) -> i32 {
         if self.floating { self.gap } else { 0 }
     }

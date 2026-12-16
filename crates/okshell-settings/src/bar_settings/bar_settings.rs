@@ -13,7 +13,8 @@ use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Con
 #[derive(Debug)]
 pub(crate) struct BarSettingsModel {
     enable_frame: bool,
-    gap: i32,
+    outer_gap: i32,
+    inner_gap: i32,
     chips: FactoryVecDeque<MonitorChipModel>,
     available_monitors: Vec<String>,
     selected_monitors: Vec<String>,
@@ -29,8 +30,10 @@ pub(crate) struct BarSettingsModel {
 pub(crate) enum BarSettingsInput {
     EnableFrameToggled(bool),
     EnableFrameChanged(bool),
-    GapChanged(i32),
-    GapEffect(i32),
+    OuterGapChanged(i32),
+    InnerGapChanged(i32),
+    OuterGapEffect(i32),
+    InnerGapEffect(i32),
     AddMonitor(String),
     RemoveMonitor(DynamicIndex),
     AvailableMonitorsChanged(Vec<String>),
@@ -134,12 +137,12 @@ impl Component for BarSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Gap",
+                                        set_label: "Outer gap",
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Space between the screen edges, bars and menus, in pixels. Only used when the frame isn't drawn.",
+                                        set_label: "Space between the bars and the screen edges, and between bars, in pixels. Only used when the frame isn't drawn.",
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -152,11 +155,51 @@ impl Component for BarSettingsModel {
                                     set_range: (0.0, 100.0),
                                     set_increments: (1.0, 4.0),
                                     #[watch]
-                                    #[block_signal(gap_handler)]
-                                    set_value: model.gap as f64,
+                                    #[block_signal(outer_gap_handler)]
+                                    set_value: model.outer_gap as f64,
                                     connect_value_changed[sender] => move |s| {
-                                        sender.input(BarSettingsInput::GapChanged(s.value() as i32));
-                                    } @gap_handler,
+                                        sender.input(BarSettingsInput::OuterGapChanged(s.value() as i32));
+                                    } @outer_gap_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: !model.enable_frame,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: "Inner gap",
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: "Space between the bars and the menus, in pixels. Only used when the frame isn't drawn.",
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 100.0),
+                                    set_increments: (1.0, 4.0),
+                                    #[watch]
+                                    #[block_signal(inner_gap_handler)]
+                                    set_value: model.inner_gap as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(BarSettingsInput::InnerGapChanged(s.value() as i32));
+                                    } @inner_gap_handler,
                                 },
                             },
 
@@ -247,8 +290,14 @@ impl Component for BarSettingsModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
-            let gap = config_manager().config().bars().frame().gap().get();
-            sender_clone.input(BarSettingsInput::GapEffect(gap));
+            let gap = config_manager().config().bars().frame().outer_gap().get();
+            sender_clone.input(BarSettingsInput::OuterGapEffect(gap));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let gap = config_manager().config().bars().frame().inner_gap().get();
+            sender_clone.input(BarSettingsInput::InnerGapEffect(gap));
         });
 
         let sender_clone = sender.clone();
@@ -283,7 +332,8 @@ impl Component for BarSettingsModel {
 
         let model = BarSettingsModel {
             enable_frame: false,
-            gap: 0,
+            outer_gap: 0,
+            inner_gap: 0,
             chips,
             available_monitors: Vec::new(),
             selected_monitors: Vec::new(),
@@ -349,14 +399,23 @@ impl Component for BarSettingsModel {
             BarSettingsInput::EnableFrameChanged(enable) => {
                 self.enable_frame = enable;
             }
-            BarSettingsInput::GapChanged(gap) => {
-                self.gap = gap;
+            BarSettingsInput::OuterGapChanged(gap) => {
+                self.outer_gap = gap;
                 config_manager().update_config(|config| {
-                    config.bars.frame.gap = gap;
+                    config.bars.frame.outer_gap = gap;
                 });
             }
-            BarSettingsInput::GapEffect(gap) => {
-                self.gap = gap;
+            BarSettingsInput::InnerGapChanged(gap) => {
+                self.inner_gap = gap;
+                config_manager().update_config(|config| {
+                    config.bars.frame.inner_gap = gap;
+                });
+            }
+            BarSettingsInput::OuterGapEffect(gap) => {
+                self.outer_gap = gap;
+            }
+            BarSettingsInput::InnerGapEffect(gap) => {
+                self.inner_gap = gap;
             }
             BarSettingsInput::AddMonitor(name) => {
                 if !self.selected_monitors.contains(&name) {

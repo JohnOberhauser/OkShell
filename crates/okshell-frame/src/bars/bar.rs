@@ -433,7 +433,7 @@ impl Component for BarModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
-            let gap = config_manager().config().bars().frame().gap().get();
+            let gap = config_manager().config().bars().frame().outer_gap().get();
             sender_clone.input(BarInput::SetGap(gap));
         });
 
