@@ -38,9 +38,5 @@
   &:disabled label {
     color: color-mix(in srgb, var(--on-surface) 38%, transparent);
   }
-
-  &:focus-visible {
-    border: var(--border-width) solid var(--primary);
-  }
 }
 
