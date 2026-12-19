@@ -1,9 +1,11 @@
+mod audio_mix;
 mod capture;
 mod common;
 pub mod record;
 mod selectors;
 mod utils;
 
+pub use audio_mix::AUDIO_MIX_SINK_NAME;
 pub use capture::{CaptureBackend, ScreenshotResult};
 pub use selectors::area_selector::select_region;
 
@@ -80,7 +82,9 @@ pub enum RecordFormat {
 #[derive(Debug, Clone)]
 pub struct ScreenRecordRequest {
     pub area: CaptureArea,
-    pub audio: Option<String>,
+    /// Audio sources to record (PulseAudio/PipeWire source names). Empty for
+    /// none; more than one are mixed into a single track.
+    pub audio: Vec<String>,
     pub format: RecordFormat,
 }
 

@@ -1,4 +1,5 @@
 use crate::RecordFormat;
+use crate::audio_mix::AudioMix;
 use crate::utils::default_recording_path;
 use anyhow::Result;
 use nix::sys::signal::{Signal, kill};
@@ -46,7 +47,7 @@ impl RecordHandle {
 }
 
 pub(crate) fn start_recording(
-    audio: Option<String>,
+    audio: Vec<String>,
     format: RecordFormat,
     args: WfRecorderArgs,
     delay: Duration,
@@ -115,10 +116,26 @@ pub(crate) fn start_recording(
         cmd.args(["-p", "crf=23"]);
         cmd.args(["-p", "preset=fast"]);
         cmd.args(["-x", "yuv420p"]);
-        if let Some(audio) = audio
-            && format != RecordFormat::Gif
-        {
-            cmd.arg(format!("--audio={}", audio));
+        // wf-recorder takes one audio source; several are mixed into one first.
+        // `mix` must stay alive until wf-recorder exits.
+        let mut mix = None;
+        let audio_source = match (format, audio.as_slice()) {
+            (RecordFormat::Gif, _) | (_, []) => None, // GIFs have no sound
+            (_, [single]) => Some(single.clone()),
+            (_, sources) => match AudioMix::new(sources) {
+                Ok(m) => {
+                    let source = m.source();
+                    mix = Some(m);
+                    Some(source)
+                }
+                Err(e) => {
+                    eprintln!("audio mix failed ({e:#}); recording only {}", sources[0]);
+                    Some(sources[0].clone())
+                }
+            },
+        };
+        if let Some(source) = audio_source {
+            cmd.arg(format!("--audio={source}"));
         }
 
         let mut child: Child = match cmd.spawn() {
@@ -140,6 +157,9 @@ pub(crate) fn start_recording(
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+
+        // Recording is over; remove the temporary audio mix before converting.
+        drop(mix);
 
         let saved_path = match format {
             RecordFormat::Mp4 => path,

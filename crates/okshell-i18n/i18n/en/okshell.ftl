@@ -417,7 +417,8 @@ screen-record-format-mp4 = Format: MP4
 screen-record-format-gif = Format: GIF
 screen-record-format-option-mp4 = MP4
 screen-record-format-option-gif = GIF (no audio)
-screen-record-no-audio = No Audio
+screen-record-no-speaker-audio = No speaker audio
+screen-record-no-microphone = No microphone
 screen-record-saved = Recording saved
 
 ## Screen share menu

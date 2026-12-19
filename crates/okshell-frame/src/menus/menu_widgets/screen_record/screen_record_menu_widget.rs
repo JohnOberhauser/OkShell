@@ -8,7 +8,8 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelModel,
 };
 use crate::menus::menu_widgets::screen_record::audio_option::{
-    AudioOption, AudioOptionsList, get_audio_option_icon_name, get_audio_option_label,
+    AudioKind, AudioOption, AudioOptionsList, audio_options, get_audio_option_icon_name,
+    get_audio_option_label,
 };
 use crate::menus::menu_widgets::screen_record::format_option::{
     FormatOption, FormatOptionsList, format_icon_name, format_row_label,
@@ -42,8 +43,10 @@ pub(crate) struct ScreenRecordMenuWidgetModel {
     delay_row: Controller<RevealerRowModel<RevealerRowLabelModel, DelayOptionsList>>,
     format: RecordFormat,
     format_row: Controller<RevealerRowModel<RevealerRowLabelModel, FormatOptionsList>>,
-    audio_row: Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>>,
-    selected_audio_option: AudioOption,
+    speaker_row: Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>>,
+    selected_speakers: AudioOption,
+    mic_row: Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>>,
+    selected_mic: AudioOption,
     recording_handle: Option<RecordHandle>,
     /// Elapsed recording time, e.g. "01:23", or the time left during the start delay.
     elapsed_text: String,
@@ -101,7 +104,8 @@ impl Component for ScreenRecordMenuWidgetModel {
 
             model.delay_row.widget().clone() {},
             model.format_row.widget().clone() {},
-            model.audio_row.widget().clone() {},
+            model.speaker_row.widget().clone() {},
+            model.mic_row.widget().clone() {},
 
             gtk::Box {
                 add_css_class: "big-button-row",
@@ -246,20 +250,6 @@ impl Component for ScreenRecordMenuWidgetModel {
     ) -> ComponentParts<Self> {
         Self::spawn_default_output_watcher(&sender);
 
-        let content = RevealerRowLabelModel::builder()
-            .launch(RevealerRowLabelInit {
-                label: t!("screen-record-no-audio"),
-            })
-            .detach();
-
-        let revealed_content = AudioOptionsList::builder()
-            .launch(vec![AudioOption { value: None }])
-            .forward(sender.input_sender(), |msg| match msg {
-                OptionsListOutput::Selected(opt) => {
-                    ScreenRecordMenuWidgetInput::AudioOptionSelected(opt)
-                }
-            });
-
         let delay_row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
                 label: t!("screenshot-menu-delay", seconds = 0),
@@ -311,14 +301,8 @@ impl Component for ScreenRecordMenuWidgetModel {
             })
             .detach();
 
-        let audio_row = RevealerRowModel::<RevealerRowLabelModel, AudioOptionsList>::builder()
-            .launch(RevealerRowInit {
-                icon_name: "audio-volume-muted-symbolic".into(),
-                action_button_sensitive: false,
-                content,
-                revealed_content,
-            })
-            .detach();
+        let speaker_row = Self::build_audio_row(AudioKind::Speakers, &sender);
+        let mic_row = Self::build_audio_row(AudioKind::Microphone, &sender);
 
         let mut effects = EffectScope::new();
 
@@ -338,8 +322,10 @@ impl Component for ScreenRecordMenuWidgetModel {
             delay_row,
             format: RecordFormat::Mp4,
             format_row,
-            audio_row,
-            selected_audio_option: AudioOption { value: None },
+            speaker_row,
+            selected_speakers: AudioOption::off(AudioKind::Speakers),
+            mic_row,
+            selected_mic: AudioOption::off(AudioKind::Microphone),
             recording_handle,
             elapsed_text: String::new(),
             phase: RecordPhase::Recording,
@@ -381,20 +367,26 @@ impl Component for ScreenRecordMenuWidgetModel {
                     )));
                 self.format_row.emit(RevealerRowInput::SetRevealed(false));
                 // GIFs have no sound.
-                self.audio_row
-                    .widget()
-                    .set_sensitive(opt.value != RecordFormat::Gif);
+                let has_audio = opt.value != RecordFormat::Gif;
+                self.speaker_row.widget().set_sensitive(has_audio);
+                self.mic_row.widget().set_sensitive(has_audio);
             }
             ScreenRecordMenuWidgetInput::AudioOptionSelected(opt) => {
-                self.selected_audio_option = opt.clone();
-                self.audio_row
-                    .model()
+                let row = match opt.kind {
+                    AudioKind::Speakers => &self.speaker_row,
+                    AudioKind::Microphone => &self.mic_row,
+                };
+                row.model()
                     .content
                     .emit(SetLabel(get_audio_option_label(&opt)));
-                self.audio_row.emit(RevealerRowInput::UpdateActionIconName(
+                row.emit(RevealerRowInput::UpdateActionIconName(
                     get_audio_option_icon_name(&opt),
                 ));
-                self.audio_row.emit(RevealerRowInput::SetRevealed(false));
+                row.emit(RevealerRowInput::SetRevealed(false));
+                match opt.kind {
+                    AudioKind::Speakers => self.selected_speakers = opt,
+                    AudioKind::Microphone => self.selected_mic = opt,
+                }
             }
             ScreenRecordMenuWidgetInput::AllClicked => self.start_record(CaptureArea::All, sender),
             ScreenRecordMenuWidgetInput::WindowClicked => {
@@ -437,25 +429,48 @@ impl Component for ScreenRecordMenuWidgetModel {
     ) {
         match message {
             ScreenRecordMenuWidgetCommandOutput::AudioDevicesChanges(devices) => {
-                let mut devices: Vec<AudioOption> = devices
-                    .iter()
-                    .map(|d| AudioOption {
-                        value: Some(d.clone()),
-                    })
-                    .collect();
-
-                devices.insert(0, AudioOption { value: None });
-
-                self.audio_row
-                    .model()
-                    .revealed_content
-                    .emit(OptionsListInput::SetOptions(devices))
+                for (row, kind) in [
+                    (&self.speaker_row, AudioKind::Speakers),
+                    (&self.mic_row, AudioKind::Microphone),
+                ] {
+                    row.model()
+                        .revealed_content
+                        .emit(OptionsListInput::SetOptions(audio_options(kind, &devices)));
+                }
             }
         }
     }
 }
 
 impl ScreenRecordMenuWidgetModel {
+    /// A row for choosing the speaker (what's playing) or microphone source, starting "off".
+    fn build_audio_row(
+        kind: AudioKind,
+        sender: &ComponentSender<Self>,
+    ) -> Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>> {
+        let off = AudioOption::off(kind);
+        let content = RevealerRowLabelModel::builder()
+            .launch(RevealerRowLabelInit {
+                label: get_audio_option_label(&off),
+            })
+            .detach();
+        let revealed_content = AudioOptionsList::builder()
+            .launch(vec![off.clone()])
+            .forward(sender.input_sender(), |msg| match msg {
+                OptionsListOutput::Selected(opt) => {
+                    ScreenRecordMenuWidgetInput::AudioOptionSelected(opt)
+                }
+            });
+        RevealerRowModel::<RevealerRowLabelModel, AudioOptionsList>::builder()
+            .launch(RevealerRowInit {
+                icon_name: get_audio_option_icon_name(&off),
+                action_button_sensitive: false,
+                content,
+                revealed_content,
+            })
+            .detach()
+    }
+
     /// Run the elapsed-time timer while recording (or counting down); stop it otherwise.
     fn sync_elapsed_timer(&mut self, sender: &ComponentSender<Self>) {
         self.refresh_elapsed_text();
@@ -520,11 +535,11 @@ impl ScreenRecordMenuWidgetModel {
             return;
         }
         let _ = sender.output(ScreenRecordMenuWidgetOutput::CloseMenu);
-        let audio: Option<String> = self
-            .selected_audio_option
-            .value
-            .as_ref()
-            .map(|v| v.name.get());
+        // One source is recorded directly; both are mixed into one track.
+        let audio: Vec<String> = [&self.selected_mic, &self.selected_speakers]
+            .into_iter()
+            .filter_map(|opt| opt.value.as_ref().map(|device| device.name.get()))
+            .collect();
         let sender_clone = sender.clone();
         let mut delay = Duration::from_secs(self.delay as u64);
         if matches!(area, CaptureArea::All) {
