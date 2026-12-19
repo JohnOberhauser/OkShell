@@ -3,3 +3,8 @@
 .screenshot-repeat-area-button > box {
   padding: 0;
 }
+
+// "Show cursor" row icon: same size as the revealer rows' icons.
+image.screenshot-cursor-row-icon {
+  -gtk-icon-size: var(--icon-md);
+}

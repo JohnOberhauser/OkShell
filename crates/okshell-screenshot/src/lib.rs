@@ -58,6 +58,8 @@ pub enum OutputTarget {
 pub struct ScreenshotRequest {
     pub area: CaptureArea,
     pub target: OutputTarget,
+    /// Draw the mouse pointer into the screenshot.
+    pub include_cursor: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -217,6 +219,7 @@ pub fn take_screenshot<F>(request: ScreenshotRequest, delay: Duration, on_done: 
 where
     F: FnOnce(Result<ScreenshotResult>) + Send + 'static,
 {
+    let cursor = request.include_cursor;
     match request.area {
         CaptureArea::SelectRegion => {
             let outputs = match query_outputs() {
@@ -228,7 +231,11 @@ where
                 Ok(region) => {
                     remember_region(&region);
                     capture_and_finish_async(
-                        move || CaptureBackend::new()?.capture_region(&region),
+                        move || {
+                            CaptureBackend::new()?
+                                .with_cursor(cursor)
+                                .capture_region(&region)
+                        },
                         target,
                         delay,
                         on_done,
@@ -239,7 +246,11 @@ where
         }
         CaptureArea::LastRegion => match last_region() {
             Some(region) => capture_and_finish_async(
-                move || CaptureBackend::new()?.capture_region(&region),
+                move || {
+                    CaptureBackend::new()?
+                        .with_cursor(cursor)
+                        .capture_region(&region)
+                },
                 request.target,
                 delay,
                 on_done,
@@ -256,7 +267,11 @@ where
                 &outputs,
                 move |monitor_result| match monitor_result {
                     Ok(name) => capture_and_finish_async(
-                        move || CaptureBackend::new()?.capture_output(&name),
+                        move || {
+                            CaptureBackend::new()?
+                                .with_cursor(cursor)
+                                .capture_output(&name)
+                        },
                         target,
                         delay,
                         on_done,
@@ -273,7 +288,11 @@ where
             let target = request.target.clone();
             window_selector::select_window(&outputs, move |window_result| match window_result {
                 Ok(win) => capture_and_finish_async(
-                    move || CaptureBackend::new()?.capture_window(&win),
+                    move || {
+                        CaptureBackend::new()?
+                            .with_cursor(cursor)
+                            .capture_window(&win)
+                    },
                     target,
                     delay,
                     on_done,
@@ -283,7 +302,7 @@ where
         }
         CaptureArea::All => {
             capture_and_finish_async(
-                || CaptureBackend::new()?.capture_all(),
+                move || CaptureBackend::new()?.with_cursor(cursor).capture_all(),
                 request.target,
                 delay,
                 on_done,

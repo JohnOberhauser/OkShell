@@ -21,7 +21,10 @@ pub struct ScreenshotResult {
 }
 
 /// Low-level capture backend wrapping wlr-screencopy.
-pub struct CaptureBackend;
+pub struct CaptureBackend {
+    /// Ask the compositor to draw the mouse pointer into captured frames.
+    overlay_cursor: bool,
+}
 
 /// Per-frame capture state driven by wlr-screencopy events.
 #[derive(Debug)]
@@ -53,10 +56,18 @@ struct CaptureState {
 }
 
 impl CaptureBackend {
+    /// Include the mouse pointer in captures (off by default).
+    pub fn with_cursor(mut self, overlay_cursor: bool) -> Self {
+        self.overlay_cursor = overlay_cursor;
+        self
+    }
+
     pub fn new() -> Result<Self> {
         // Quick check that we can connect to wayland.
         Connection::connect_to_env().map_err(|e| ScreenshotError::WaylandConnect(e.to_string()))?;
-        Ok(Self)
+        Ok(Self {
+            overlay_cursor: false,
+        })
     }
 
     /// Capture all outputs and stitch them together.
@@ -192,7 +203,8 @@ impl CaptureBackend {
             .ok_or_else(|| ScreenshotError::OutputNotFound(output_name.to_string()))?;
 
         // Request a screencopy frame.
-        let frame = screencopy_mgr.capture_output(0, &wl_output, &qh, ());
+        let frame =
+            screencopy_mgr.capture_output(i32::from(self.overlay_cursor), &wl_output, &qh, ());
 
         // Roundtrip to receive buffer format info.
         queue

@@ -19,7 +19,9 @@ use okshell_screenshot::{
 use okshell_sounds::play_shutter;
 use okshell_utils::notifications::show_file_saved_notification;
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use relm4::{
+    Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk, gtk::glib,
+};
 use std::time::Duration;
 
 pub(crate) struct ScreenshotMenuWidgetModel {
@@ -28,6 +30,7 @@ pub(crate) struct ScreenshotMenuWidgetModel {
     save_option: OutputTarget,
     save_row: Controller<RevealerRowModel<RevealerRowLabelModel, SaveOptionsList>>,
     has_last_region: bool,
+    include_cursor: bool,
 }
 
 #[derive(Debug)]
@@ -39,6 +42,7 @@ pub(crate) enum ScreenshotMenuWidgetInput {
     WindowClicked,
     AreaClicked,
     LastAreaClicked,
+    IncludeCursorChanged(bool),
     ParentRevealChanged(bool),
 }
 
@@ -74,6 +78,37 @@ impl Component for ScreenshotMenuWidgetModel {
 
             model.delay_row.widget().clone() {},
             model.save_row.widget().clone() {},
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_height_request: 48,
+
+                gtk::Image {
+                    add_css_class: "screenshot-cursor-row-icon",
+                    set_icon_name: Some("input-mouse-symbolic"),
+                    set_width_request: 48,
+                },
+
+                gtk::Label {
+                    add_css_class: "label-medium-bold",
+                    set_margin_start: 10,
+                    set_hexpand: true,
+                    set_xalign: 0.0,
+                    set_label: &t!("screenshot-menu-show-cursor"),
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    set_margin_end: 6,
+                    #[watch]
+                    #[block_signal(include_cursor_handler)]
+                    set_active: model.include_cursor,
+                    connect_state_set[sender] => move |_, enabled| {
+                        sender.input(ScreenshotMenuWidgetInput::IncludeCursorChanged(enabled));
+                        glib::Propagation::Proceed
+                    } @include_cursor_handler,
+                },
+            },
 
             gtk::Box {
                 add_css_class: "big-button-row",
@@ -264,6 +299,7 @@ impl Component for ScreenshotMenuWidgetModel {
             save_option: OutputTarget::FileAndClipboard,
             save_row: save_option_row,
             has_last_region: has_last_region(),
+            include_cursor: false,
         };
 
         let widgets = view_output!();
@@ -307,6 +343,7 @@ impl Component for ScreenshotMenuWidgetModel {
                     ScreenshotRequest {
                         area: CaptureArea::All,
                         target: self.save_option.clone(),
+                        include_cursor: self.include_cursor,
                     },
                     Duration::from_secs(self.delay as u64).max(Duration::from_millis(500)),
                     |result| match result {
@@ -321,6 +358,7 @@ impl Component for ScreenshotMenuWidgetModel {
                     ScreenshotRequest {
                         area: CaptureArea::SelectMonitor,
                         target: self.save_option.clone(),
+                        include_cursor: self.include_cursor,
                     },
                     Duration::from_secs(self.delay as u64),
                     move |result| match result {
@@ -335,6 +373,7 @@ impl Component for ScreenshotMenuWidgetModel {
                     ScreenshotRequest {
                         area: CaptureArea::SelectWindow,
                         target: self.save_option.clone(),
+                        include_cursor: self.include_cursor,
                     },
                     Duration::from_secs(self.delay as u64),
                     move |result| match result {
@@ -348,12 +387,16 @@ impl Component for ScreenshotMenuWidgetModel {
                     self.has_last_region = has_last_region();
                 }
             }
+            ScreenshotMenuWidgetInput::IncludeCursorChanged(enabled) => {
+                self.include_cursor = enabled;
+            }
             ScreenshotMenuWidgetInput::LastAreaClicked => {
                 let _ = sender.output(ScreenshotMenuWidgetOutput::CloseMenu);
                 take_screenshot(
                     ScreenshotRequest {
                         area: CaptureArea::LastRegion,
                         target: self.save_option.clone(),
+                        include_cursor: self.include_cursor,
                     },
                     // No selection overlay here, so give the menu time to close first.
                     Duration::from_secs(self.delay as u64).max(Duration::from_millis(500)),
@@ -369,6 +412,7 @@ impl Component for ScreenshotMenuWidgetModel {
                     ScreenshotRequest {
                         area: CaptureArea::SelectRegion,
                         target: self.save_option.clone(),
+                        include_cursor: self.include_cursor,
                     },
                     Duration::from_secs(self.delay as u64),
                     |result| match result {
