@@ -68,10 +68,20 @@ pub struct ScreenshotRequest {
     pub include_cursor: bool,
 }
 
+/// File type for screen recordings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RecordFormat {
+    #[default]
+    Mp4,
+    /// Recorded as MP4, then converted with the `ffmpeg` CLI. No audio.
+    Gif,
+}
+
 #[derive(Debug, Clone)]
 pub struct ScreenRecordRequest {
     pub area: CaptureArea,
     pub audio: Option<String>,
+    pub format: RecordFormat,
 }
 
 #[derive(Debug, Clone)]
@@ -142,7 +152,13 @@ where
                         width: region.width,
                         height: region.height,
                     };
-                    on_started(Ok(start_recording(request.audio, args, settle, on_done)));
+                    on_started(Ok(start_recording(
+                        request.audio,
+                        request.format,
+                        args,
+                        settle,
+                        on_done,
+                    )));
                 }
                 Err(e) => on_started(Err(e.into())),
             });
@@ -155,7 +171,13 @@ where
                     width: region.width,
                     height: region.height,
                 };
-                on_started(Ok(start_recording(request.audio, args, settle, on_done)));
+                on_started(Ok(start_recording(
+                    request.audio,
+                    request.format,
+                    args,
+                    settle,
+                    on_done,
+                )));
             }
             None => on_started(Err(ScreenshotError::NoLastRegion.into())),
         },
@@ -169,7 +191,13 @@ where
                 move |monitor_result| match monitor_result {
                     Ok(name) => {
                         let args = WfRecorderArgs::Monitor { name };
-                        on_started(Ok(start_recording(request.audio, args, settle, on_done)));
+                        on_started(Ok(start_recording(
+                            request.audio,
+                            request.format,
+                            args,
+                            settle,
+                            on_done,
+                        )));
                     }
                     Err(e) => on_started(Err(e.into())),
                 },
@@ -188,7 +216,13 @@ where
                         width: win.width,
                         height: win.height,
                     };
-                    on_started(Ok(start_recording(request.audio, args, settle, on_done)));
+                    on_started(Ok(start_recording(
+                        request.audio,
+                        request.format,
+                        args,
+                        settle,
+                        on_done,
+                    )));
                 }
                 Err(e) => on_started(Err(e.into())),
             });
@@ -203,7 +237,13 @@ where
                     match monitor_result {
                         Ok(name) => {
                             let args = WfRecorderArgs::Monitor { name };
-                            on_started(Ok(start_recording(request.audio, args, settle, on_done)));
+                            on_started(Ok(start_recording(
+                                request.audio,
+                                request.format,
+                                args,
+                                settle,
+                                on_done,
+                            )));
                         }
                         Err(e) => on_started(Err(e.into())),
                     }
@@ -212,6 +252,7 @@ where
                 // No overlay on this path; the caller's delay covers the menu closing.
                 on_started(Ok(start_recording(
                     request.audio,
+                    request.format,
                     WfRecorderArgs::All,
                     delay,
                     on_done,

@@ -1,8 +1,9 @@
+use crate::RecordFormat;
 use crate::utils::default_recording_path;
 use anyhow::Result;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::{
     Arc,
@@ -28,6 +29,11 @@ impl RecordHandle {
         self.stopped.store(true, Ordering::SeqCst);
     }
 
+    /// Stop was requested; the recording is finishing up (e.g. converting to GIF).
+    pub fn is_stopping(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
+    }
+
     /// Time left before recording begins (zero once it has started).
     pub fn time_until_start(&self) -> Duration {
         self.started_at.saturating_duration_since(Instant::now())
@@ -41,6 +47,7 @@ impl RecordHandle {
 
 pub(crate) fn start_recording(
     audio: Option<String>,
+    format: RecordFormat,
     args: WfRecorderArgs,
     delay: Duration,
     on_done: impl FnOnce(Result<RecordResult>) + Send + 'static,
@@ -65,11 +72,20 @@ pub(crate) fn start_recording(
             );
         }
 
-        let path = default_recording_path();
+        let final_path = default_recording_path();
         // ensure dir exists
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = final_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
+        // GIFs are recorded to a temporary MP4 first, then converted.
+        let path = match format {
+            RecordFormat::Mp4 => final_path.clone(),
+            RecordFormat::Gif => std::env::temp_dir().join(
+                final_path
+                    .file_name()
+                    .unwrap_or_else(|| std::ffi::OsStr::new("okshell-record.mp4")),
+            ),
+        };
 
         let mut cmd = Command::new("wf-recorder");
         match args {
@@ -99,7 +115,9 @@ pub(crate) fn start_recording(
         cmd.args(["-p", "crf=23"]);
         cmd.args(["-p", "preset=fast"]);
         cmd.args(["-x", "yuv420p"]);
-        if let Some(audio) = audio {
+        if let Some(audio) = audio
+            && format != RecordFormat::Gif
+        {
             cmd.arg(format!("--audio={}", audio));
         }
 
@@ -123,12 +141,49 @@ pub(crate) fn start_recording(
             std::thread::sleep(Duration::from_millis(100));
         }
 
+        let saved_path = match format {
+            RecordFormat::Mp4 => path,
+            RecordFormat::Gif => finish_gif(&path, &final_path.with_extension("gif"), &final_path),
+        };
+
         on_done(Ok(RecordResult {
-            saved_path: Some(path),
+            saved_path: Some(saved_path),
         }));
     });
 
     handle
+}
+
+/// Convert the temporary MP4 at `mp4` to a GIF at `gif` and delete the MP4.
+/// If conversion fails (e.g. `ffmpeg` is missing), move the MP4 to `fallback`
+/// instead so the recording is not lost. Returns the path that was saved.
+fn finish_gif(mp4: &Path, gif: &Path, fallback: &Path) -> PathBuf {
+    // Two-pass palette for good colours; 15 fps and at most 1280px wide keep the size sane.
+    let status = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error", "-i"])
+        .arg(mp4)
+        .args([
+            "-vf",
+            "fps=15,scale='min(iw,1280)':-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse",
+        ])
+        .arg(gif)
+        .status();
+
+    match status {
+        Ok(s) if s.success() => {
+            let _ = std::fs::remove_file(mp4);
+            gif.to_path_buf()
+        }
+        result => {
+            eprintln!("GIF conversion failed ({result:?}); keeping the MP4 instead");
+            let _ = std::fs::remove_file(gif);
+            // rename fails across filesystems (e.g. /tmp on tmpfs), so fall back to copy.
+            if std::fs::rename(mp4, fallback).is_err() && std::fs::copy(mp4, fallback).is_ok() {
+                let _ = std::fs::remove_file(mp4);
+            }
+            fallback.to_path_buf()
+        }
+    }
 }
 
 pub(crate) enum WfRecorderArgs {

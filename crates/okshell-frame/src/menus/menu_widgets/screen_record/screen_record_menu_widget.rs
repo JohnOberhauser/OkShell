@@ -10,6 +10,9 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 use crate::menus::menu_widgets::screen_record::audio_option::{
     AudioOption, AudioOptionsList, get_audio_option_icon_name, get_audio_option_label,
 };
+use crate::menus::menu_widgets::screen_record::format_option::{
+    FormatOption, FormatOptionsList, format_icon_name, format_row_label,
+};
 use crate::menus::menu_widgets::screen_record::recording_service::{
     RecordingState, RecordingStateStoreFields, recording_state,
 };
@@ -20,7 +23,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_common::watch;
 use okshell_i18n::t;
 use okshell_screenshot::record::{RecordHandle, RecordResult};
-use okshell_screenshot::{CaptureArea, ScreenRecordRequest};
+use okshell_screenshot::{CaptureArea, RecordFormat, ScreenRecordRequest};
 use okshell_services::audio_service;
 use okshell_utils::notifications::show_file_saved_notification;
 use reactive_graph::traits::{Get, GetUntracked};
@@ -37,13 +40,14 @@ use wayle_audio::core::device::input::InputDevice;
 pub(crate) struct ScreenRecordMenuWidgetModel {
     delay: u32,
     delay_row: Controller<RevealerRowModel<RevealerRowLabelModel, DelayOptionsList>>,
+    format: RecordFormat,
+    format_row: Controller<RevealerRowModel<RevealerRowLabelModel, FormatOptionsList>>,
     audio_row: Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>>,
     selected_audio_option: AudioOption,
     recording_handle: Option<RecordHandle>,
     /// Elapsed recording time, e.g. "01:23", or the time left during the start delay.
     elapsed_text: String,
-    /// Still counting down the start delay.
-    waiting_to_start: bool,
+    phase: RecordPhase,
     elapsed_timer: Option<SourceId>,
     _effects: EffectScope,
 }
@@ -51,6 +55,7 @@ pub(crate) struct ScreenRecordMenuWidgetModel {
 #[derive(Debug)]
 pub(crate) enum ScreenRecordMenuWidgetInput {
     DelaySelected(DelayOption),
+    FormatSelected(FormatOption),
     AudioOptionSelected(AudioOption),
     AllClicked,
     MonitorClicked,
@@ -95,6 +100,7 @@ impl Component for ScreenRecordMenuWidgetModel {
             },
 
             model.delay_row.widget().clone() {},
+            model.format_row.widget().clone() {},
             model.audio_row.widget().clone() {},
 
             gtk::Box {
@@ -199,10 +205,10 @@ impl Component for ScreenRecordMenuWidgetModel {
                         set_hexpand: true,
                         set_xalign: 0.0,
                         #[watch]
-                        set_label: &if model.waiting_to_start {
-                            t!("screen-record-starting-in")
-                        } else {
-                            t!("screen-record-recording-screen")
+                        set_label: &match model.phase {
+                            RecordPhase::Waiting => t!("screen-record-starting-in"),
+                            RecordPhase::Recording => t!("screen-record-recording-screen"),
+                            RecordPhase::Saving => t!("screen-record-saving"),
                         },
                     },
 
@@ -218,6 +224,8 @@ impl Component for ScreenRecordMenuWidgetModel {
                     add_css_class: "ok-button-primary",
                     set_margin_top: 12,
                     set_valign: gtk::Align::Center,
+                    #[watch]
+                    set_sensitive: model.phase != RecordPhase::Saving,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenRecordMenuWidgetInput::StopClicked);
                     },
@@ -273,6 +281,36 @@ impl Component for ScreenRecordMenuWidgetModel {
             })
             .detach();
 
+        let format_row_content = RevealerRowLabelModel::builder()
+            .launch(RevealerRowLabelInit {
+                label: format_row_label(RecordFormat::Mp4),
+            })
+            .detach();
+
+        let format_row_revealed_content = FormatOptionsList::builder()
+            .launch(vec![
+                FormatOption {
+                    value: RecordFormat::Mp4,
+                },
+                FormatOption {
+                    value: RecordFormat::Gif,
+                },
+            ])
+            .forward(sender.input_sender(), |msg| match msg {
+                OptionsListOutput::Selected(opt) => {
+                    ScreenRecordMenuWidgetInput::FormatSelected(opt)
+                }
+            });
+
+        let format_row = RevealerRowModel::<RevealerRowLabelModel, FormatOptionsList>::builder()
+            .launch(RevealerRowInit {
+                icon_name: format_icon_name(RecordFormat::Mp4),
+                action_button_sensitive: false,
+                content: format_row_content,
+                revealed_content: format_row_revealed_content,
+            })
+            .detach();
+
         let audio_row = RevealerRowModel::<RevealerRowLabelModel, AudioOptionsList>::builder()
             .launch(RevealerRowInit {
                 icon_name: "audio-volume-muted-symbolic".into(),
@@ -298,11 +336,13 @@ impl Component for ScreenRecordMenuWidgetModel {
         let model = ScreenRecordMenuWidgetModel {
             delay: 0,
             delay_row,
+            format: RecordFormat::Mp4,
+            format_row,
             audio_row,
             selected_audio_option: AudioOption { value: None },
             recording_handle,
             elapsed_text: String::new(),
-            waiting_to_start: false,
+            phase: RecordPhase::Recording,
             elapsed_timer: None,
             _effects: effects,
         };
@@ -328,6 +368,22 @@ impl Component for ScreenRecordMenuWidgetModel {
                     .content
                     .emit(SetLabel(t!("screenshot-menu-delay", seconds = opt.value)));
                 self.delay_row.emit(RevealerRowInput::SetRevealed(false));
+            }
+            ScreenRecordMenuWidgetInput::FormatSelected(opt) => {
+                self.format = opt.value;
+                self.format_row
+                    .model()
+                    .content
+                    .emit(SetLabel(format_row_label(opt.value)));
+                self.format_row
+                    .emit(RevealerRowInput::UpdateActionIconName(format_icon_name(
+                        opt.value,
+                    )));
+                self.format_row.emit(RevealerRowInput::SetRevealed(false));
+                // GIFs have no sound.
+                self.audio_row
+                    .widget()
+                    .set_sensitive(opt.value != RecordFormat::Gif);
             }
             ScreenRecordMenuWidgetInput::AudioOptionSelected(opt) => {
                 self.selected_audio_option = opt.clone();
@@ -428,17 +484,23 @@ impl ScreenRecordMenuWidgetModel {
 
     fn refresh_elapsed_text(&mut self) {
         let Some(handle) = &self.recording_handle else {
-            self.waiting_to_start = false;
+            self.phase = RecordPhase::Recording;
             self.elapsed_text.clear();
             return;
         };
         let remaining = handle.time_until_start();
-        self.waiting_to_start = !remaining.is_zero();
-        self.elapsed_text = if self.waiting_to_start {
+        (self.phase, self.elapsed_text) = if handle.is_stopping() {
+            // Finishing up (e.g. converting to GIF); the time no longer means anything.
+            (RecordPhase::Saving, String::new())
+        } else if !remaining.is_zero() {
             // Round up, so a 3 second delay shows 00:03, 00:02, 00:01 and never 00:00.
-            format_elapsed(Duration::from_secs(remaining.as_secs_f64().ceil() as u64))
+            let secs = remaining.as_secs_f64().ceil() as u64;
+            (
+                RecordPhase::Waiting,
+                format_elapsed(Duration::from_secs(secs)),
+            )
         } else {
-            format_elapsed(handle.elapsed())
+            (RecordPhase::Recording, format_elapsed(handle.elapsed()))
         };
     }
 
@@ -470,7 +532,11 @@ impl ScreenRecordMenuWidgetModel {
             delay = delay.max(Duration::from_millis(500));
         }
         okshell_screenshot::record_screen(
-            ScreenRecordRequest { area, audio },
+            ScreenRecordRequest {
+                area,
+                audio,
+                format: self.format,
+            },
             delay,
             move |handle_result| match handle_result {
                 Ok(handle) => {
@@ -496,6 +562,16 @@ impl Drop for ScreenRecordMenuWidgetModel {
             id.remove();
         }
     }
+}
+
+/// What the recording indicator shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RecordPhase {
+    /// Counting down the start delay.
+    Waiting,
+    Recording,
+    /// Stop was pressed; the file is being finalised (e.g. converted to GIF).
+    Saving,
 }
 
 /// "MM:SS", or "H:MM:SS" once past an hour.

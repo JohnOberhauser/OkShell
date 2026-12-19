@@ -410,6 +410,13 @@ screen-record-recording-screen = Recording screen…
 # Shown next to a countdown (e.g. 00:03) while the start delay runs.
 screen-record-starting-in = Recording starts in…
 screen-record-stop = Stop
+# Shown after Stop while the file is finalised (e.g. converted to GIF).
+screen-record-saving = Saving recording…
+# Title of the format row; the options below it use screen-record-format-option-*.
+screen-record-format-mp4 = Format: MP4
+screen-record-format-gif = Format: GIF
+screen-record-format-option-mp4 = MP4
+screen-record-format-option-gif = GIF (no audio)
 screen-record-no-audio = No Audio
 screen-record-saved = Recording saved
 
