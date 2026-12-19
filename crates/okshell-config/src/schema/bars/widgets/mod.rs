@@ -1,11 +1,13 @@
 mod bar_toggle;
 mod cava;
 mod hyprland_workspaces;
+mod notifications;
 mod quick_settings;
 
 pub use bar_toggle::*;
 pub use cava::*;
 pub use hyprland_workspaces::*;
+pub use notifications::*;
 pub use quick_settings::*;
 
 use reactive_stores::Store;
@@ -36,7 +38,7 @@ widget_enum! {
         MemoryUsage => "bar-widget-memory-usage",
         Network => "bar-widget-network",
         NightLight => "bar-widget-night-light",
-        Notifications => "bar-widget-notifications",
+        Notifications(NotificationsConfig) => "bar-widget-notifications",
         PowerProfile => "bar-widget-power-profile",
         QuickSettings(QuickSettingsConfig) => "bar-widget-quick-settings",
         Reboot => "bar-widget-reboot",

@@ -228,6 +228,11 @@ bar-workspaces-use-letters-description = Show a, b, c… instead of 1, 2, 3…
 bar-quick-settings-icon = Icon
 bar-quick-settings-icon-description = Shown on the quick settings button in the bar.
 
+## Bar page: notifications widget
+
+bar-notifications-show-alert-dot = Show alert dot
+bar-notifications-show-alert-dot-description = Show a red dot on the icon while there are notifications.
+
 ## Menus page
 
 menus-expansion-section = Expansion

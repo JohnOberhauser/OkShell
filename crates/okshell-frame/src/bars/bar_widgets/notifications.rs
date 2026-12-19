@@ -1,3 +1,4 @@
+use okshell_config::schema::bars::NotificationsConfig;
 use okshell_services::notification_service;
 use okshell_utils::notifications::spawn_notifications_watcher;
 use relm4::gtk::Orientation;
@@ -7,6 +8,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 #[derive(Debug, Clone)]
 pub(crate) struct NotificationsModel {
     orientation: Orientation,
+    config: NotificationsConfig,
     icon_name: String,
 }
 
@@ -20,6 +22,7 @@ pub(crate) enum NotificationsOutput {
 
 pub(crate) struct NotificationsInit {
     pub(crate) orientation: Orientation,
+    pub(crate) config: NotificationsConfig,
 }
 
 #[derive(Debug)]
@@ -73,6 +76,7 @@ impl Component for NotificationsModel {
 
         let model = NotificationsModel {
             orientation: params.orientation,
+            config: params.config,
             icon_name: "notification-symbolic".into(),
         };
 
@@ -91,7 +95,7 @@ impl Component for NotificationsModel {
         match message {
             NotificationsCommandOutput::NotificationsChanged => {
                 let service = notification_service();
-                if service.notifications.get().is_empty() {
+                if !self.config.show_alert_dot || service.notifications.get().is_empty() {
                     self.icon_name = "notification-symbolic".into();
                 } else {
                     self.icon_name = "notification-alert-symbolic".into();

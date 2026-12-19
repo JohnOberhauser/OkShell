@@ -769,9 +769,12 @@ impl BarModel {
                     .launch(NightLightInit { orientation })
                     .detach(),
             ),
-            BarWidget::Notifications => Box::new(
+            BarWidget::Notifications(config) => Box::new(
                 NotificationsModel::builder()
-                    .launch(NotificationsInit { orientation })
+                    .launch(NotificationsInit {
+                        orientation,
+                        config: config.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         NotificationsOutput::Clicked => BarOutput::NotificationsClicked,
                     }),

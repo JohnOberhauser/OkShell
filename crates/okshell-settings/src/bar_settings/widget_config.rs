@@ -7,6 +7,9 @@ use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
 use crate::bar_settings::hyprland_workspaces_config::{
     HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
 };
+use crate::bar_settings::notifications_config::{
+    NotificationsConfigModel, NotificationsConfigOutput,
+};
 use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
@@ -27,6 +30,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
         BarWidget::BarToggle(_)
             | BarWidget::Cava(_)
             | BarWidget::HyprlandWorkspaces(_)
+            | BarWidget::Notifications(_)
             | BarWidget::QuickSettings(_)
     )
 }
@@ -59,6 +63,13 @@ pub(crate) fn build_config_page<M: 'static>(
                     HyprlandWorkspacesConfigOutput::Changed(c) => {
                         on_change(BarWidget::HyprlandWorkspaces(c))
                     }
+                }),
+        )),
+        BarWidget::Notifications(config) => Some(page(
+            NotificationsConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    NotificationsConfigOutput::Changed(c) => on_change(BarWidget::Notifications(c)),
                 }),
         )),
         BarWidget::QuickSettings(config) => Some(page(

@@ -43,7 +43,7 @@ impl Default for Bars {
                     BarWidget::Screenshot,
                     BarWidget::Wallpaper,
                     BarWidget::Clipboard,
-                    BarWidget::Notifications,
+                    BarWidget::Notifications(NotificationsConfig::default()),
                     BarWidget::AudioInput,
                     BarWidget::AudioOutput,
                     BarWidget::Bluetooth,
