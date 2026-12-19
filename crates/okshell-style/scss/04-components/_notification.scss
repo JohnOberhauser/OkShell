@@ -6,3 +6,36 @@
   border-color: var(--outline);
   padding: 8px;
 }
+
+// Notification history in the menu: a virtualized ListView. Rows are plain
+// containers, so drop the default list styling and space them like a box.
+.notifications-list {
+  background: none;
+}
+
+// Spacing between rows is a margin set from Rust inside each row's revealer,
+// so it animates with the row. Don't add margins here: they'd jump on removal.
+.notifications-list > row {
+  background: none;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+
+.notifications-list > row:hover,
+.notifications-list > row:selected,
+.notifications-list > row:focus-within {
+  background: none;
+}
+
+// Fade that goes with the row's slide in/out (same timing as the dynamic box).
+// Rows are visible by default, so rows scrolling into view don't fade.
+.notification-row-revealer {
+  opacity: 1;
+  transition: opacity 200ms ease-in 50ms;
+}
+
+.notification-row-revealer.hidden {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}

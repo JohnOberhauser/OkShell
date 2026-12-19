@@ -12,6 +12,9 @@ use crate::menus::menu_widgets::container::{ContainerInput, ContainerModel};
 use crate::menus::menu_widgets::network::network_menu_widget::{
     NetworkMenuWidgetInput, NetworkMenuWidgetModel,
 };
+use crate::menus::menu_widgets::notifications::notifications::{
+    NotificationsInput, NotificationsModel,
+};
 use crate::menus::menu_widgets::power_profile::power_profile_menu_widget::{
     PowerProfileMenuWidgetInput, PowerProfileMenuWidgetModel,
 };
@@ -67,6 +70,7 @@ fn notify_one(controller: &(dyn GenericWidgetController + 'static), visible: boo
         AudioInMenuWidgetModel,
         AudioInMenuWidgetInput::ParentRevealChanged
     );
+    forward!(NotificationsModel, NotificationsInput::ParentRevealChanged);
     forward!(
         PowerProfileMenuWidgetModel,
         PowerProfileMenuWidgetInput::ParentRevealChanged
