@@ -27,6 +27,9 @@ pub enum ScreenshotError {
     #[error("hyprland IPC failed: {0}")]
     HyprlandIpc(String),
 
+    #[error("no area has been selected yet")]
+    NoLastRegion,
+
     #[error("user cancelled selection")]
     Cancelled,
 }

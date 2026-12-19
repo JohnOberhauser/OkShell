@@ -1,0 +1,5 @@
+// "Repeat last area" row: drop the button's default inner padding so its icon
+// and label line up with the delay/save revealer rows above.
+.screenshot-repeat-area-button > box {
+  padding: 0;
+}

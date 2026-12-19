@@ -419,6 +419,7 @@ screenshare-workspace = Workspace
 ## Screenshot menu widget
 
 screenshot-menu-title = Screenshot
+screenshot-menu-repeat-last-area = Repeat last area
 # Title of the save row; the options below it use screenshot-menu-save-option-*.
 screenshot-menu-save-file-and-clipboard = Save: File & clipboard
 screenshot-menu-save-file = Save: File

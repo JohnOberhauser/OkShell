@@ -13,7 +13,8 @@ use crate::menus::menu_widgets::screenshot::save_option::{
 use notify_rust::Notification;
 use okshell_i18n::t;
 use okshell_screenshot::{
-    CaptureArea, OutputTarget, ScreenshotRequest, ScreenshotResult, take_screenshot,
+    CaptureArea, OutputTarget, ScreenshotRequest, ScreenshotResult, has_last_region,
+    take_screenshot,
 };
 use okshell_sounds::play_shutter;
 use okshell_utils::notifications::show_file_saved_notification;
@@ -26,6 +27,7 @@ pub(crate) struct ScreenshotMenuWidgetModel {
     delay_row: Controller<RevealerRowModel<RevealerRowLabelModel, DelayOptionsList>>,
     save_option: OutputTarget,
     save_row: Controller<RevealerRowModel<RevealerRowLabelModel, SaveOptionsList>>,
+    has_last_region: bool,
 }
 
 #[derive(Debug)]
@@ -36,6 +38,8 @@ pub(crate) enum ScreenshotMenuWidgetInput {
     MonitorClicked,
     WindowClicked,
     AreaClicked,
+    LastAreaClicked,
+    ParentRevealChanged(bool),
 }
 
 #[derive(Debug)]
@@ -143,6 +147,31 @@ impl Component for ScreenshotMenuWidgetModel {
                     },
                 },
             },
+
+            gtk::Button {
+                set_css_classes: &["ok-button-surface", "ok-button-medium", "screenshot-repeat-area-button"],
+                set_margin_top: 8,
+                #[watch]
+                set_visible: model.has_last_region,
+                connect_clicked[sender] => move |_| {
+                    sender.input(ScreenshotMenuWidgetInput::LastAreaClicked);
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+
+                    gtk::Image {
+                        set_icon_name: Some("media-repeat-symbolic"),
+                        set_width_request: 48,
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-medium",
+                        set_margin_start: 10,
+                        set_label: &t!("screenshot-menu-repeat-last-area"),
+                    },
+                },
+            },
         }
     }
 
@@ -234,6 +263,7 @@ impl Component for ScreenshotMenuWidgetModel {
             delay_row,
             save_option: OutputTarget::FileAndClipboard,
             save_row: save_option_row,
+            has_last_region: has_last_region(),
         };
 
         let widgets = view_output!();
@@ -242,7 +272,7 @@ impl Component for ScreenshotMenuWidgetModel {
 
     fn update_with_view(
         &mut self,
-        _widgets: &mut Self::Widgets,
+        widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
         _root: &Self::Root,
@@ -313,6 +343,26 @@ impl Component for ScreenshotMenuWidgetModel {
                     },
                 );
             }
+            ScreenshotMenuWidgetInput::ParentRevealChanged(revealed) => {
+                if revealed {
+                    self.has_last_region = has_last_region();
+                }
+            }
+            ScreenshotMenuWidgetInput::LastAreaClicked => {
+                let _ = sender.output(ScreenshotMenuWidgetOutput::CloseMenu);
+                take_screenshot(
+                    ScreenshotRequest {
+                        area: CaptureArea::LastRegion,
+                        target: self.save_option.clone(),
+                    },
+                    // No selection overlay here, so give the menu time to close first.
+                    Duration::from_secs(self.delay as u64).max(Duration::from_millis(500)),
+                    |result| match result {
+                        Ok(r) => complete_screenshot(r),
+                        Err(e) => eprintln!("screenshot failed: {e}"),
+                    },
+                );
+            }
             ScreenshotMenuWidgetInput::AreaClicked => {
                 let _ = sender.output(ScreenshotMenuWidgetOutput::CloseMenu);
                 take_screenshot(
@@ -328,6 +378,10 @@ impl Component for ScreenshotMenuWidgetModel {
                 );
             }
         }
+
+        // Overriding update_with_view skips the automatic view update, so run the
+        // #[watch] bindings (e.g. the repeat-area row's visibility) here.
+        self.update_view(widgets, sender);
     }
 }
 

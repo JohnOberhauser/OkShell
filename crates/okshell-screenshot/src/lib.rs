@@ -15,7 +15,27 @@ use image::ImageEncoder;
 use selectors::area_selector::RegionSelection;
 use selectors::{monitor_selector, window_selector};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::Duration;
+
+/// The most recent area picked with `CaptureArea::SelectRegion`, kept in memory
+/// so `CaptureArea::LastRegion` can capture it again without re-selecting.
+static LAST_REGION: Mutex<Option<RegionSelection>> = Mutex::new(None);
+
+fn remember_region(region: &RegionSelection) {
+    if let Ok(mut last) = LAST_REGION.lock() {
+        *last = Some(region.clone());
+    }
+}
+
+fn last_region() -> Option<RegionSelection> {
+    LAST_REGION.lock().ok().and_then(|last| last.clone())
+}
+
+/// Whether an area has been selected this session, so `CaptureArea::LastRegion` can be used.
+pub fn has_last_region() -> bool {
+    last_region().is_some()
+}
 
 #[derive(Debug, Clone)]
 pub enum CaptureArea {
@@ -23,6 +43,8 @@ pub enum CaptureArea {
     SelectRegion,
     SelectMonitor,
     SelectWindow,
+    /// The area picked by the last `SelectRegion` screenshot. Fails if there is none.
+    LastRegion,
 }
 
 #[derive(Debug, Clone)]
@@ -119,6 +141,18 @@ pub fn record_screen<S, D>(
                 Err(e) => on_started(Err(e.into())),
             });
         }
+        CaptureArea::LastRegion => match last_region() {
+            Some(region) => {
+                let args = WfRecorderArgs::Region {
+                    x: region.x,
+                    y: region.y,
+                    width: region.width,
+                    height: region.height,
+                };
+                on_started(Ok(start_recording(request.audio, args, on_done)));
+            }
+            None => on_started(Err(ScreenshotError::NoLastRegion.into())),
+        },
         CaptureArea::SelectMonitor => {
             let outputs = match query_outputs() {
                 Ok(o) => o,
@@ -191,15 +225,27 @@ where
             };
             let target = request.target.clone();
             select_region(&outputs, move |region_result| match region_result {
-                Ok(region) => capture_and_finish_async(
-                    move || CaptureBackend::new()?.capture_region(&region),
-                    target,
-                    delay,
-                    on_done,
-                ),
+                Ok(region) => {
+                    remember_region(&region);
+                    capture_and_finish_async(
+                        move || CaptureBackend::new()?.capture_region(&region),
+                        target,
+                        delay,
+                        on_done,
+                    )
+                }
                 Err(e) => on_done(Err(e)),
             });
         }
+        CaptureArea::LastRegion => match last_region() {
+            Some(region) => capture_and_finish_async(
+                move || CaptureBackend::new()?.capture_region(&region),
+                request.target,
+                delay,
+                on_done,
+            ),
+            None => on_done(Err(ScreenshotError::NoLastRegion)),
+        },
         CaptureArea::SelectMonitor => {
             let outputs = match query_outputs() {
                 Ok(o) => o,
