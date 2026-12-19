@@ -3,6 +3,7 @@ use okshell_common::dynamic_box::dynamic_box::{
 };
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::notification::{NotificationInit, NotificationModel, NotificationOutput};
+use okshell_i18n::t;
 use okshell_services::notification_service;
 use okshell_utils::notifications::{spawn_dnd_watcher, spawn_notifications_watcher};
 use relm4::gtk::RevealerTransitionType;
@@ -74,7 +75,7 @@ impl Component for NotificationsModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold",
                     set_halign: gtk::Align::Start,
-                    set_label: "Notification History",
+                    set_label: &t!("notification-history-title"),
                     set_hexpand: true,
                 },
 
@@ -87,7 +88,7 @@ impl Component for NotificationsModel {
 
                     gtk::Label {
                         add_css_class: "label-small",
-                        set_label: "Clear all",
+                        set_label: &t!("common-clear-all"),
                     },
                 },
             },
@@ -96,7 +97,7 @@ impl Component for NotificationsModel {
                 add_css_class: "label-medium",
                 #[watch]
                 set_visible: model.empty_label_visible,
-                set_label: "Empty",
+                set_label: &t!("common-empty"),
             },
 
             #[name = "scrolled_window"]

@@ -5,6 +5,7 @@ use okshell_cache::pinned_apps::{PinnedApp, pin_app, unpin_app};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
+use okshell_i18n::t;
 use okshell_services::hyprland_service;
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
@@ -516,7 +517,7 @@ impl HyprlandDockItemModel {
             });
         });
         action_group.add_action(&action);
-        menu.append(Some("Pin to dock"), Some("main.pin"));
+        menu.append(Some(&t!("dock-pin")), Some("main.pin"));
     }
 
     fn add_unpin_to_menu(
@@ -536,7 +537,7 @@ impl HyprlandDockItemModel {
             );
         });
         action_group.add_action(&action);
-        menu.append(Some("Unpin"), Some("main.unpin"));
+        menu.append(Some(&t!("dock-unpin")), Some("main.unpin"));
     }
 }
 
@@ -551,7 +552,7 @@ fn add_launch_to_menu(
         shell_apps::launch(&app);
     });
     action_group.add_action(&action);
-    menu.append(Some("Launch"), Some("main.launch"));
+    menu.append(Some(&t!("dock-launch")), Some("main.launch"));
 }
 
 fn add_app_actions_to_menu(
@@ -622,7 +623,10 @@ fn add_move_focused_client_to_menu(
         if address == current_ws_address {
             continue;
         }
-        let item = gio::MenuItem::new(Some(&format!("Workspace address: {}", address)), None);
+        let item = gio::MenuItem::new(
+            Some(&t!("dock-workspace-address", address = address.to_string())),
+            None,
+        );
         item.set_action_and_target_value(
             Some("main.move-focused"),
             Some(&(address.to_string()).to_variant()),
@@ -630,7 +634,7 @@ fn add_move_focused_client_to_menu(
         submenu.append_item(&item);
     }
 
-    let menu_item = gio::MenuItem::new(Some("Move focused"), None);
+    let menu_item = gio::MenuItem::new(Some(&t!("dock-move-focused")), None);
     menu_item.set_submenu(Some(&submenu));
     menu.append_item(&menu_item);
 }
@@ -658,7 +662,7 @@ fn add_close_focused_to_menu(
         });
     });
     action_group.add_action(&action);
-    menu.append(Some("Close Focused"), Some("main.close-focused"));
+    menu.append(Some(&t!("dock-close-focused")), Some("main.close-focused"));
 }
 
 fn add_quit_to_menu(menu: &gio::Menu, action_group: &gio::SimpleActionGroup, class: &str) {
@@ -689,7 +693,7 @@ fn add_quit_to_menu(menu: &gio::Menu, action_group: &gio::SimpleActionGroup, cla
         }
     });
     action_group.add_action(&action);
-    menu.append(Some("Quit"), Some("main.quit"));
+    menu.append(Some(&t!("dock-quit")), Some("main.quit"));
 }
 
 fn add_window_details_to_menu(

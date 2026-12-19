@@ -4,6 +4,7 @@ use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
+use okshell_i18n::t;
 use relm4::gtk::RevealerTransitionType;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
@@ -52,7 +53,7 @@ impl Component for ClipboardModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold",
                     set_halign: gtk::Align::Start,
-                    set_label: "Clipboard History",
+                    set_label: &t!("clipboard-history-title"),
                     set_hexpand: true,
                 },
 
@@ -65,7 +66,7 @@ impl Component for ClipboardModel {
 
                     gtk::Label {
                         add_css_class: "label-small",
-                        set_label: "Clear all",
+                        set_label: &t!("common-clear-all"),
                     },
                 },
             },
@@ -74,7 +75,7 @@ impl Component for ClipboardModel {
                 add_css_class: "label-medium",
                 #[watch]
                 set_visible: !model.delete_button_visible,
-                set_label: "Empty",
+                set_label: &t!("common-empty"),
             },
 
             #[name = "scrolled_window"]

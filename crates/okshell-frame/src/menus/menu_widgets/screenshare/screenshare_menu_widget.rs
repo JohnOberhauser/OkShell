@@ -1,5 +1,6 @@
 use crate::common_widgets::big_button::BigButton;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use okshell_i18n::t;
 use okshell_screenshot::{ScreenSelectAreaRequest, ScreenSelection, select_screen};
 use okshell_utils::hyprland::get_active_workspace_for_connector;
 use relm4::gtk::prelude::*;
@@ -63,7 +64,7 @@ impl Component for ScreenshareMenuWidgetModel {
 
             gtk::Label {
                 add_css_class: "label-xl-bold-variant",
-                set_label: "Choose what to share",
+                set_label: &t!("screenshare-choose-what-to-share"),
             },
 
             gtk::Box {
@@ -85,7 +86,7 @@ impl Component for ScreenshareMenuWidgetModel {
                     },
                     #[template_child]
                     label {
-                        set_label: "Monitor",
+                        set_label: &t!("common-monitor"),
                     },
                 },
 
@@ -101,7 +102,7 @@ impl Component for ScreenshareMenuWidgetModel {
                     },
                     #[template_child]
                     label {
-                        set_label: "Area",
+                        set_label: &t!("common-area"),
                     },
                 },
             },
@@ -124,7 +125,7 @@ impl Component for ScreenshareMenuWidgetModel {
                     },
                     #[template_child]
                     label {
-                        set_label: "Workspace",
+                        set_label: &t!("screenshare-workspace"),
                     },
                 },
 

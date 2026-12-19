@@ -1,5 +1,6 @@
 use futures::StreamExt;
 use okshell_common::WatcherToken;
+use okshell_i18n::t;
 use okshell_services::hyprland_service;
 use okshell_utils::hyprland::{get_active_workspace_for_connector, spawn_workspace_layout_watcher};
 use relm4::gtk::gdk::prelude::MonitorExt;
@@ -95,7 +96,7 @@ impl Component for HyprlandLayoutModel {
                 &menu,
                 &action_group,
                 "dwindle",
-                "Dwindle",
+                &t!("layout-dwindle"),
                 "layout-dwindle-symbolic",
             ),
             Self::add_layout(
@@ -103,7 +104,7 @@ impl Component for HyprlandLayoutModel {
                 &menu,
                 &action_group,
                 "master",
-                "Master",
+                &t!("layout-master"),
                 "layout-master-symbolic",
             ),
             Self::add_layout(
@@ -111,7 +112,7 @@ impl Component for HyprlandLayoutModel {
                 &menu,
                 &action_group,
                 "scrolling",
-                "Scrolling",
+                &t!("layout-scrolling"),
                 "layout-scrolling-symbolic",
             ),
             Self::add_layout(
@@ -119,7 +120,7 @@ impl Component for HyprlandLayoutModel {
                 &menu,
                 &action_group,
                 "monocle",
-                "Monocle",
+                &t!("layout-monocle"),
                 "layout-monocle-symbolic",
             ),
         ];
@@ -247,7 +248,7 @@ impl HyprlandLayoutModel {
         menu: &gio::Menu,
         action_group: &gio::SimpleActionGroup,
         id: &'static str,
-        name: &'static str,
+        name: &str,
         icon_name: &str,
     ) -> (String, gtk::Button) {
         let action = gio::SimpleAction::new(id, None);

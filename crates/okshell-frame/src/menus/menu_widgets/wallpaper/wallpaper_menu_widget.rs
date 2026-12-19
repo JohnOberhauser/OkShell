@@ -9,6 +9,7 @@ use okshell_config::schema::common::ThemeFilterStrength;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{ThemeStoreFields, Themes};
 use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};
@@ -101,7 +102,7 @@ impl Component for WallpaperMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-xl-bold",
-                            set_label: "Wallpaper",
+                            set_label: &t!("wallpaper-menu-title"),
                             set_xalign: 0.0,
                         },
 
@@ -118,7 +119,7 @@ impl Component for WallpaperMenuWidgetModel {
                     gtk::Button {
                         set_css_classes: &["ok-button-primary"],
                         set_valign: gtk::Align::Center,
-                        set_tooltip_text: Some("Change wallpaper directory"),
+                        set_tooltip_text: Some(&t!("wallpaper-menu-change-wallpaper-directory")),
                         connect_clicked[sender] => move |_| {
                             sender.input(WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked);
                         },
@@ -150,7 +151,7 @@ impl Component for WallpaperMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-medium-bold",
-                            set_label: "Fit",
+                            set_label: &t!("wallpaper-menu-fit"),
                         },
 
                         gtk::DropDown {
@@ -175,15 +176,13 @@ impl Component for WallpaperMenuWidgetModel {
                         #[watch]
                         set_sensitive: model.tint_available,
                         #[watch]
-                        set_tooltip_text: if model.tint_available {
-                            None
-                        } else {
-                            Some("Only available with a static theme")
-                        },
+                        set_tooltip_text: (!model.tint_available)
+                            .then(|| t!("wallpaper-menu-tint-unavailable"))
+                            .as_deref(),
 
                         gtk::Label {
                             add_css_class: "label-medium-bold",
-                            set_label: "Tint wallpaper",
+                            set_label: &t!("wallpaper-menu-tint-wallpaper"),
                         },
 
                         gtk::Switch {
@@ -207,7 +206,7 @@ impl Component for WallpaperMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-medium-bold",
-                            set_label: "Strength",
+                            set_label: &t!("wallpaper-menu-strength"),
                         },
 
                         gtk::SpinButton {
@@ -229,7 +228,7 @@ impl Component for WallpaperMenuWidgetModel {
                 #[name = "search_entry"]
                 gtk::Entry {
                     add_css_class: "ok-entry-with-border",
-                    set_placeholder_text: Some("Search"),
+                    set_placeholder_text: Some(&t!("common-search")),
                     set_hexpand: true,
                     connect_changed[sender] => move |entry| {
                         sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
@@ -379,7 +378,7 @@ impl Component for WallpaperMenuWidgetModel {
             }
             WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked => {
                 let dialog = gtk::FileDialog::builder()
-                    .title("Choose Wallpaper Directory")
+                    .title(t!("wallpaper-choose-folder-dialog-title"))
                     .modal(true)
                     .build();
 

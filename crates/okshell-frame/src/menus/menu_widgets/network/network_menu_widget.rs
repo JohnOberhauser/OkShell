@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::network::network_revealed_content::{
     NetworkRevealedContentInit, NetworkRevealedContentInput, NetworkRevealedContentModel,
 };
 use okshell_common::WatcherToken;
+use okshell_i18n::t;
 use okshell_services::network_service;
 use okshell_utils::network::{
     set_network_icon, set_network_label, spawn_network_watcher, spawn_wifi_watcher,
@@ -82,7 +83,7 @@ impl Component for NetworkMenuWidgetModel {
 
         let row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "No Connection".to_string(),
+                label: t!("network-no-connection"),
             })
             .detach();
 

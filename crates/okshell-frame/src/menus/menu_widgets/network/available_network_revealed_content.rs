@@ -1,3 +1,4 @@
+use okshell_i18n::t;
 use okshell_services::network_service;
 use okshell_utils::key_mode::wire_entry_focus;
 use relm4::gtk::Justification;
@@ -51,7 +52,7 @@ impl Component for AvailableNetworkRevealedContentModel {
             #[name = "password_entry"]
             gtk::Entry {
                 add_css_class: "ok-entry-with-border",
-                set_placeholder_text: Some("Password"),
+                set_placeholder_text: Some(&t!("network-password")),
                 #[watch]
                 set_visible: model.show_password_entry,
                 #[watch]
@@ -80,7 +81,7 @@ impl Component for AvailableNetworkRevealedContentModel {
 
             gtk::Label {
                 add_css_class: "label-medium-bold-error",
-                set_label: "Error Connecting",
+                set_label: &t!("network-error-connecting"),
                 #[watch]
                 set_visible: model.error,
             },
@@ -95,7 +96,7 @@ impl Component for AvailableNetworkRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
-                    set_label: "Connect",
+                    set_label: &t!("common-connect"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 }

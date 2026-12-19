@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::power_profile::power_profile_revealed_content::{
     PowerProfileRevealedContentInit, PowerProfileRevealedContentInput,
     PowerProfileRevealedContentModel,
 };
+use okshell_i18n::t;
 use okshell_services::power_profile_service;
 use okshell_utils::power_profile::{
     get_power_profile_icon, get_power_profile_label, spawn_active_profile_watcher,
@@ -67,7 +68,7 @@ impl Component for PowerProfileMenuWidgetModel {
 
         let row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "Power Profile".to_string(),
+                label: t!("power-profile-title"),
             })
             .detach();
 
@@ -132,9 +133,9 @@ impl Component for PowerProfileMenuWidgetModel {
                 self.revealer_row
                     .model()
                     .content
-                    .emit(RevealerRowLabelInput::SetLabel(format!(
-                        "Power Profile: {}",
-                        get_power_profile_label(&profile)
+                    .emit(RevealerRowLabelInput::SetLabel(t!(
+                        "power-profile-current",
+                        profile = get_power_profile_label(&profile)
                     )))
             }
         }

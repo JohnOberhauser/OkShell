@@ -4,6 +4,7 @@ use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
+use okshell_i18n::t;
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
 use reactive_graph::traits::GetUntracked;
@@ -181,7 +182,7 @@ impl Component for AppLauncherItemModel {
                             let _ = sender.output(AppLauncherItemOutput::Unhide(id));
                         });
                         action_group.add_action(&action);
-                        menu.append(Some("Unhide"), Some("main.unhide"));
+                        menu.append(Some(&t!("app-launcher-unhide")), Some("main.unhide"));
                     } else {
                         let action = gio::SimpleAction::new("hide", None);
                         let sender = sender.clone();
@@ -190,7 +191,7 @@ impl Component for AppLauncherItemModel {
                             let _ = sender.output(AppLauncherItemOutput::Hide(id));
                         });
                         action_group.add_action(&action);
-                        menu.append(Some("Hide"), Some("main.hide"));
+                        menu.append(Some(&t!("app-launcher-hide")), Some("main.hide"));
                     }
                 }
 

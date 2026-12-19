@@ -1,6 +1,7 @@
 use crate::common_widgets::confirmation_dialog::{
     ConfirmationDialogInit, ConfirmationDialogModel, ConfirmationDialogOutput,
 };
+use okshell_i18n::t;
 use okshell_utils::shutdown::shutdown;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, SimpleComponent, gtk};
@@ -68,9 +69,9 @@ impl SimpleComponent for ShutdownModel {
             ShutdownInput::Clicked => {
                 let dialog = ConfirmationDialogModel::builder()
                     .launch(ConfirmationDialogInit {
-                        message: "Are you sure you want to shutdown?".to_string(),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Shutdown".to_string(),
+                        message: t!("power-shutdown-confirm"),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("power-shutdown"),
                     })
                     .forward(sender.input_sender(), |msg| match msg {
                         ConfirmationDialogOutput::PositiveClicked => ShutdownInput::ConfirmClicked,

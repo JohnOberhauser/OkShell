@@ -8,6 +8,7 @@ use okshell_common::dynamic_box::dynamic_box::{
 use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
+use okshell_i18n::t;
 use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::spawn_bluetooth_devices_watcher;
 use relm4::gtk::prelude::*;
@@ -60,14 +61,14 @@ impl Component for BluetoothRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-large-bold-variant",
-                    set_label: "Paired Devices",
+                    set_label: &t!("bluetooth-paired-devices"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 },
 
                 gtk::Label {
                     add_css_class: "label-medium",
-                    set_label: "No Paired Devices",
+                    set_label: &t!("bluetooth-no-paired-devices"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                     #[watch]
@@ -84,14 +85,14 @@ impl Component for BluetoothRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-large-bold-variant",
-                    set_label: "Discovered Devices",
+                    set_label: &t!("bluetooth-discovered-devices"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 },
 
                 gtk::Label {
                     add_css_class: "label-medium",
-                    set_label: "No Devices Found",
+                    set_label: &t!("bluetooth-no-devices-found"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                     #[watch]

@@ -19,6 +19,7 @@ use okshell_common::dynamic_box::dynamic_box::{
 use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
+use okshell_i18n::t;
 use okshell_services::network_service;
 use okshell_utils::network::{
     get_wifi_icon_for_strength, set_network_icon, set_network_label,
@@ -90,7 +91,7 @@ impl Component for NetworkRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-large-bold-variant",
-                    set_label: "Active Network",
+                    set_label: &t!("network-active-network"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 },
@@ -114,13 +115,13 @@ impl Component for NetworkRevealedContentModel {
 
                     gtk::Label {
                         add_css_class: "label-large-bold-variant",
-                        set_label: "Wireguard Connections",
+                        set_label: &t!("network-wireguard-connections"),
                         set_justify: Justification::Center,
                     },
 
                     gtk::Button {
                         add_css_class: "ok-button-surface",
-                        set_tooltip_text: Some("Import from file"),
+                        set_tooltip_text: Some(&t!("network-import-from-file")),
                         connect_clicked[sender] => move |_| {
                             sender.input(NetworkRevealedContentInput::ImportClicked);
                         },
@@ -138,7 +139,7 @@ impl Component for NetworkRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium",
-                    set_label: "No Available WG Connections",
+                    set_label: &t!("network-no-wireguard-connections"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                     #[watch]
@@ -155,14 +156,14 @@ impl Component for NetworkRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-large-bold-variant",
-                    set_label: "Available Networks",
+                    set_label: &t!("network-available-networks"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 },
 
                 gtk::Label {
                     add_css_class: "label-medium",
-                    set_label: "No Available Networks",
+                    set_label: &t!("network-no-available-networks"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                     #[watch]
@@ -173,7 +174,7 @@ impl Component for NetworkRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium",
-                    set_label: "Scanning…",
+                    set_label: &t!("network-scanning"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                     #[watch]
@@ -201,7 +202,7 @@ impl Component for NetworkRevealedContentModel {
 
         let active_network_content = RevealerButtonIconLabelModel::builder()
             .launch(RevealerButtonIconLabelInit {
-                label: "Not Connected".to_string(),
+                label: t!("network-not-connected"),
                 icon_name: "network-wireless-disabled-symbolic".to_string(),
                 secondary_icon_name: "".to_string(),
             })
@@ -405,15 +406,15 @@ impl Component for NetworkRevealedContentModel {
             }
             NetworkRevealedContentInput::ImportClicked => {
                 let filter = gtk::FileFilter::new();
-                filter.set_name(Some("WireGuard Config (*.conf)"));
+                filter.set_name(Some(&t!("network-wireguard-file-filter")));
                 filter.add_pattern("*.conf");
 
                 let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
                 filters.append(&filter);
 
                 let dialog = gtk::FileDialog::builder()
-                    .title("Select WireGuard Config")
-                    .accept_label("Open")
+                    .title(t!("network-wireguard-import-dialog-title"))
+                    .accept_label(t!("network-wireguard-import-dialog-open"))
                     .filters(&filters)
                     .default_filter(&filter)
                     .modal(true)

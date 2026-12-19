@@ -1,4 +1,5 @@
 use crate::common_widgets::option_list::{OptionItem, OptionsList};
+use okshell_i18n::t;
 
 #[derive(Debug, Clone)]
 pub struct DelayOption {
@@ -8,11 +9,7 @@ pub struct DelayOption {
 
 impl OptionItem for DelayOption {
     fn label(&self) -> String {
-        if self.value == 1 {
-            format!("{} second", self.value)
-        } else {
-            format!("{} seconds", self.value)
-        }
+        t!("screenshot-menu-delay-option", seconds = self.value)
     }
 
     fn icon_name(&self) -> Option<String> {

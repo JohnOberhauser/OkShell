@@ -18,6 +18,7 @@ okshell-clipboard.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
 okshell-gamma.workspace = true
+okshell-i18n.workspace = true
 okshell-idle.workspace = true
 okshell-matugen.workspace = true
 okshell-screenshot.workspace = true

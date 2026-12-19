@@ -85,6 +85,8 @@ mod tests {
     #[test]
     fn english_messages_load() {
         assert_eq!(LANGUAGE_LOADER.get("common-cancel"), "Cancel");
+        // Leading whitespace survives only as a {" "} placeable.
+        assert_eq!(LANGUAGE_LOADER.get("weather-uv-index-suffix"), " UV index");
     }
 
     #[test]
@@ -97,11 +99,32 @@ mod tests {
     }
 
     #[test]
+    fn plurals_follow_the_count() {
+        let get = |seconds: u32| {
+            let args = HashMap::from([("seconds", seconds.into())]);
+            LANGUAGE_LOADER.get_args_concrete("screenshot-menu-delay-option", args)
+        };
+        assert_eq!(get(0), "0 seconds");
+        assert_eq!(get(1), "1 second");
+        assert_eq!(get(5), "5 seconds");
+    }
+
+    #[test]
     fn english_file_parses_cleanly() {
         let file = Localizations::get("en/okshell.ftl").expect("embedded English file");
         let source = String::from_utf8(file.data.into_owned()).expect("UTF-8");
-        if let Err((_, errors)) = fluent_syntax::parser::parse(source.as_str()) {
-            panic!("okshell.ftl has syntax errors: {errors:?}");
+        let resource = match fluent_syntax::parser::parse(source.as_str()) {
+            Ok(resource) => resource,
+            Err((_, errors)) => panic!("okshell.ftl has syntax errors: {errors:?}"),
+        };
+
+        // A repeated id would silently replace the earlier message.
+        let mut seen = std::collections::HashSet::new();
+        for entry in resource.body {
+            if let fluent_syntax::ast::Entry::Message(message) = entry {
+                let id = message.id.name;
+                assert!(seen.insert(id), "okshell.ftl defines `{id}` more than once");
+            }
         }
     }
 }

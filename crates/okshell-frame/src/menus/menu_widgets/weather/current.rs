@@ -2,6 +2,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
+use okshell_i18n::t;
 use okshell_utils::weather::{
     get_temperature_string, get_weather_icon_name, get_wind_speed, get_wind_speed_units_string,
 };
@@ -57,7 +58,7 @@ impl Component for CurrentModel {
 
             gtk::Label {
                 add_css_class: "label-large-bold",
-                set_label: "Current Conditions",
+                set_label: &t!("weather-current-conditions"),
             },
 
             gtk::Box {
@@ -117,7 +118,7 @@ impl Component for CurrentModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "% humidity",
+                            set_label: &t!("weather-humidity-suffix"),
                         },
                     },
 
@@ -138,7 +139,7 @@ impl Component for CurrentModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: " UV index",
+                            set_label: &t!("weather-uv-index-suffix"),
                         },
                     },
 
@@ -177,7 +178,7 @@ impl Component for CurrentModel {
 
                     gtk::Label {
                         add_css_class: "label-small",
-                        set_label: "Sunrise",
+                        set_label: &t!("weather-sunrise"),
                     },
 
                     gtk::Box {
@@ -204,7 +205,7 @@ impl Component for CurrentModel {
 
                     gtk::Label {
                         add_css_class: "label-small",
-                        set_label: "Sunset",
+                        set_label: &t!("weather-sunset"),
                     },
 
                     gtk::Box {
@@ -344,7 +345,7 @@ impl CurrentModel {
             .as_ref()
             .map(|w| get_temperature_string(&w.feels_like, &self.temperature_unit))
             .unwrap_or_else(|| PLACEHOLDER.to_string());
-        format!("Feels like: {value}")
+        t!("weather-feels-like", temperature = value)
     }
 
     fn humidity(&self) -> String {

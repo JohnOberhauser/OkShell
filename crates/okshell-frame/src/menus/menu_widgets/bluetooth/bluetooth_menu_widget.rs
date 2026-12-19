@@ -7,6 +7,7 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
 };
+use okshell_i18n::t;
 use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
     set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher,
@@ -64,7 +65,7 @@ impl Component for BluetoothMenuWidgetModel {
 
         let row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "Bluetooth Disabled".to_string(),
+                label: t!("bluetooth-disabled"),
             })
             .detach();
 

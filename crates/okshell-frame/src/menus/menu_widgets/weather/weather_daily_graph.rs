@@ -1,6 +1,7 @@
 use crate::menus::menu_widgets::weather::daily_graph::{
     DailyGraphInit, DailyGraphInput, DailyGraphModel,
 };
+use okshell_i18n::t;
 use okshell_services::weather_service;
 use okshell_utils::weather::spawn_weather_watcher;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
@@ -55,7 +56,7 @@ impl Component for WeatherDailyGraphModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold",
-                    set_label: "Weather loading…",
+                    set_label: &t!("weather-loading"),
                     set_hexpand: true,
                     set_xalign: 0.5,
                 }
@@ -91,7 +92,7 @@ impl Component for WeatherDailyGraphModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Retry",
+                            set_label: &t!("common-retry"),
                         },
                     },
                 },
@@ -134,7 +135,7 @@ impl Component for WeatherDailyGraphModel {
         let model = WeatherDailyGraphModel {
             daily_graph_controller,
             loading_state: LoadingState::Loading,
-            error_msg: "Error loading weather".to_string(),
+            error_msg: t!("weather-error"),
         };
 
         let widgets = view_output!();
@@ -185,7 +186,7 @@ impl Component for WeatherDailyGraphModel {
                     }
                     WeatherStatus::Error(error) => {
                         self.loading_state = LoadingState::Error;
-                        self.error_msg = error_message(&error).to_string();
+                        self.error_msg = error_message(&error);
                     }
                 }
             }
@@ -195,16 +196,12 @@ impl Component for WeatherDailyGraphModel {
     }
 }
 
-fn error_message(error: &WeatherErrorKind) -> &'static str {
+fn error_message(error: &WeatherErrorKind) -> String {
     match error {
-        WeatherErrorKind::Network => "Error loading weather. Check network.",
-        WeatherErrorKind::ApiKeyMissing { provider: _ } => {
-            "Error loading weather. Api key missing."
-        }
-        WeatherErrorKind::LocationNotFound { query: _ } => {
-            "Error loading weather. Location not found."
-        }
-        WeatherErrorKind::RateLimited => "Error loading weather. Too many requests.",
-        WeatherErrorKind::Other => "Error loading weather.",
+        WeatherErrorKind::Network => t!("weather-error-network"),
+        WeatherErrorKind::ApiKeyMissing { provider: _ } => t!("weather-error-api-key-missing"),
+        WeatherErrorKind::LocationNotFound { query: _ } => t!("weather-error-location-not-found"),
+        WeatherErrorKind::RateLimited => t!("weather-error-rate-limited"),
+        WeatherErrorKind::Other => t!("weather-error-other"),
     }
 }

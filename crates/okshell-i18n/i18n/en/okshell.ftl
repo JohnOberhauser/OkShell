@@ -26,6 +26,16 @@ common-not-set = Not set
 common-none = (none)
 # Where a settings page lives, shown under its title, e.g. "Top bar · Left".
 common-breadcrumb = { $parent } · { $child }
+common-search = Search
+common-clear-all = Clear all
+common-empty = Empty
+common-connect = Connect
+common-disconnect = Disconnect
+common-all = All
+common-monitor = Monitor
+common-window = Window
+common-area = Area
+common-retry = Retry
 
 ## General page
 
@@ -311,3 +321,175 @@ night-light-turn-on = Turn on
 night-light-turn-on-description = 24-hour time the night light turns on.
 night-light-turn-off = Turn off
 night-light-turn-off-description = 24-hour time the night light turns off. Can be earlier than the on time, for overnight.
+
+## Power actions (bar buttons and quick actions)
+
+power-logout-confirm = Are you sure you want to log out?
+power-logout = Logout
+power-reboot-confirm = Are you sure you want to reboot?
+power-reboot = Reboot
+power-shutdown-confirm = Are you sure you want to shutdown?
+power-shutdown = Shutdown
+
+## Bar: Hyprland dock
+
+dock-pin = Pin to dock
+dock-unpin = Unpin
+dock-launch = Launch
+dock-move-focused = Move focused
+dock-close-focused = Close Focused
+dock-quit = Quit
+# Hyprland window address, shown in a dock item's menu.
+dock-workspace-address = Workspace address: { $address }
+
+## Bar: Hyprland layout
+
+layout-dwindle = Dwindle
+layout-master = Master
+layout-scrolling = Scrolling
+layout-monocle = Monocle
+
+## App launcher menu
+
+app-launcher-hide = Hide
+app-launcher-unhide = Unhide
+
+## Bluetooth menu widget
+
+bluetooth-disabled = Bluetooth Disabled
+bluetooth-paired-devices = Paired Devices
+bluetooth-no-paired-devices = No Paired Devices
+bluetooth-discovered-devices = Discovered Devices
+bluetooth-no-devices-found = No Devices Found
+bluetooth-connecting = Connecting…
+bluetooth-disconnecting = Disconnecting…
+bluetooth-trust = Trust
+bluetooth-trusting = Trusting…
+bluetooth-untrust = Untrust
+bluetooth-untrusting = Untrusting…
+bluetooth-pair = Pair
+bluetooth-pairing = Pairing…
+bluetooth-forget = Forget
+bluetooth-forgetting = Forgetting…
+
+## Clipboard menu
+
+clipboard-history-title = Clipboard History
+
+## Network menu widget
+
+network-password = Password
+network-error-connecting = Error Connecting
+network-no-connection = No Connection
+network-active-network = Active Network
+network-wireguard-connections = Wireguard Connections
+network-import-from-file = Import from file
+network-no-wireguard-connections = No Available WG Connections
+network-available-networks = Available Networks
+network-no-available-networks = No Available Networks
+network-scanning = Scanning…
+network-not-connected = Not Connected
+network-wireguard-delete-confirm = Are you sure you want to delete { $name }?
+network-wireguard-file-filter = WireGuard Config (*.conf)
+network-wireguard-import-dialog-title = Select WireGuard Config
+network-wireguard-import-dialog-open = Open
+
+## Notifications menu
+
+notification-history-title = Notification History
+
+## Power profile menu widget
+
+power-profile-title = Power Profile
+power-profile-current = Power Profile: { $profile }
+
+## Screen record menu widget
+
+screen-record-title = Screen Record
+screen-record-recording-screen = Recording screen…
+screen-record-stop = Stop
+screen-record-no-audio = No Audio
+screen-record-saved = Recording saved
+
+## Screen share menu
+
+screenshare-choose-what-to-share = Choose what to share
+screenshare-workspace = Workspace
+
+## Screenshot menu widget
+
+screenshot-menu-title = Screenshot
+screenshot-menu-save-file-and-clipboard = Save to file and clipboard
+screenshot-menu-save-file = Save to file
+screenshot-menu-save-clipboard = Save to clipboard
+screenshot-menu-delay-option = { $seconds ->
+    [one] { $seconds } second
+   *[other] { $seconds } seconds
+}
+# Title of the delay row; the options below it use screenshot-menu-delay-option.
+screenshot-menu-delay = Delay: { $seconds ->
+    [one] { $seconds } second
+   *[other] { $seconds } seconds
+}
+screenshot-saved-and-copied = Screenshot saved & copied
+screenshot-saved = Screenshot saved
+screenshot-copied = Screenshot copied to clipboard
+
+## System info menu widgets
+
+sysinfo-cpu = CPU
+sysinfo-usage = Usage:
+sysinfo-avg = Avg:
+sysinfo-temp = Temp:
+sysinfo-max = Max:
+sysinfo-disks = Disks
+sysinfo-total = Total:
+sysinfo-used = Used:
+sysinfo-free = Free:
+sysinfo-memory = Memory
+
+## Theme picker menu widget
+
+theme-picker-color-scheme = Color Scheme
+theme-picker-scheme = Scheme
+theme-picker-preference = Preference
+theme-picker-mode = Mode
+theme-picker-contrast = Contrast
+theme-picker-light = Light
+theme-picker-dark = Dark
+
+## Wallpaper menu
+
+wallpaper-menu-title = Wallpaper
+wallpaper-menu-change-wallpaper-directory = Change wallpaper directory
+wallpaper-menu-fit = Fit
+wallpaper-menu-tint-wallpaper = Tint wallpaper
+wallpaper-menu-strength = Strength
+wallpaper-menu-tint-unavailable = Only available with a static theme
+
+## Weather menu widget
+
+weather-current-conditions = Current Conditions
+weather-sunrise = Sunrise
+weather-sunset = Sunset
+weather-daily-conditions = Daily Conditions
+weather-hourly-conditions = Hourly Conditions
+weather-loading = Weather loading…
+weather-error = Error loading weather
+weather-tab-current = Current
+weather-tab-hourly = Hourly
+weather-tab-daily = Daily
+weather-error-network = Error loading weather. Check network.
+weather-error-api-key-missing = Error loading weather. Api key missing.
+weather-error-location-not-found = Error loading weather. Location not found.
+weather-error-rate-limited = Error loading weather. Too many requests.
+weather-error-other = Error loading weather.
+# Follows the humidity number, which is shown in bold, e.g. "64% humidity".
+weather-humidity-suffix = % humidity
+# Follows the UV index number, which is shown in bold, e.g. "3 UV index".
+# The leading {" "} keeps the space before the text.
+weather-uv-index-suffix = {" "}UV index
+weather-feels-like = Feels like: { $temperature }
+weather-hourly-uv = { $uv } UV
+# Caption of the UV index axis on the hourly graph.
+weather-uv-axis = UV

@@ -12,6 +12,7 @@ use wayle_network::wireguard::WireGuardTunnel;
 use crate::common_widgets::confirmation_dialog::ConfirmationDialogInit;
 use crate::common_widgets::confirmation_dialog::ConfirmationDialogModel;
 use crate::common_widgets::confirmation_dialog::ConfirmationDialogOutput;
+use okshell_i18n::t;
 
 pub(crate) struct WireguardRevealedContentModel {
     uuid: String,
@@ -66,7 +67,7 @@ impl Component for WireguardRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
-                    set_label: "Connect",
+                    set_label: &t!("common-connect"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 }
@@ -83,7 +84,7 @@ impl Component for WireguardRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
-                    set_label: "Disconnect",
+                    set_label: &t!("common-disconnect"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 }
@@ -98,7 +99,7 @@ impl Component for WireguardRevealedContentModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
-                    set_label: "Delete",
+                    set_label: &t!("common-delete"),
                     set_hexpand: true,
                     set_justify: Justification::Center,
                 }
@@ -187,12 +188,12 @@ impl Component for WireguardRevealedContentModel {
 
                 let dialog = ConfirmationDialogModel::builder()
                     .launch(ConfirmationDialogInit {
-                        message: format!(
-                            "Are you sure you want to delete {}?",
-                            connection.profile.id.get()
+                        message: t!(
+                            "network-wireguard-delete-confirm",
+                            name = connection.profile.id.get().to_string()
                         ),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Delete".to_string(),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-delete"),
                     })
                     .forward(sender.input_sender(), |msg| match msg {
                         ConfirmationDialogOutput::PositiveClicked => {

@@ -1,3 +1,4 @@
+use okshell_i18n::t;
 use okshell_services::network_service;
 use relm4::gtk::Justification;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
@@ -31,7 +32,7 @@ impl SimpleComponent for DisconnectButtonModel {
 
             gtk::Label {
                 add_css_class: "label-medium-bold-primary",
-                set_label: "Disconnect",
+                set_label: &t!("common-disconnect"),
                 set_hexpand: true,
                 set_justify: Justification::Center,
             }

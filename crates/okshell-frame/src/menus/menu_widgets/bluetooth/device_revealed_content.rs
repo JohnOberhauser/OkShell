@@ -1,4 +1,5 @@
 use okshell_common::WatcherToken;
+use okshell_i18n::t;
 use okshell_utils::bluetooth::spawn_bluetooth_device_watcher;
 use relm4::gtk::Justification;
 use relm4::gtk::glib;
@@ -78,10 +79,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_connecting {
-                        "Connecting…"
+                    set_label: &if model.is_connecting {
+                        t!("bluetooth-connecting")
                     } else {
-                        "Connect"
+                        t!("common-connect")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -102,10 +103,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_disconnecting {
-                        "Disconnecting…"
+                    set_label: &if model.is_disconnecting {
+                        t!("bluetooth-disconnecting")
                     } else {
-                        "Disconnect"
+                        t!("common-disconnect")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -126,10 +127,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_trusting {
-                        "Trusting…"
+                    set_label: &if model.is_trusting {
+                        t!("bluetooth-trusting")
                     } else {
-                        "Trust"
+                        t!("bluetooth-trust")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -150,10 +151,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_untrusting {
-                        "Untrusting…"
+                    set_label: &if model.is_untrusting {
+                        t!("bluetooth-untrusting")
                     } else {
-                        "Untrust"
+                        t!("bluetooth-untrust")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -174,10 +175,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_pairing {
-                        "Pairing…"
+                    set_label: &if model.is_pairing {
+                        t!("bluetooth-pairing")
                     } else {
-                        "Pair"
+                        t!("bluetooth-pair")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -198,10 +199,10 @@ impl Component for DeviceRevealedContentModel {
                 gtk::Label {
                     add_css_class: "label-medium-bold-primary",
                     #[watch]
-                    set_label: if model.is_forgetting {
-                        "Forgetting…"
+                    set_label: &if model.is_forgetting {
+                        t!("bluetooth-forgetting")
                     } else {
-                        "Forget"
+                        t!("bluetooth-forget")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,

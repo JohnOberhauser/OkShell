@@ -1,6 +1,7 @@
 use crate::menus::menu_widgets::weather::current::{CurrentInit, CurrentInput, CurrentModel};
 use crate::menus::menu_widgets::weather::daily::{DailyInit, DailyInput, DailyModel};
 use crate::menus::menu_widgets::weather::hourly::{HourlyInit, HourlyInput, HourlyModel};
+use okshell_i18n::t;
 use okshell_services::weather_service;
 use okshell_utils::weather::spawn_weather_watcher;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
@@ -84,7 +85,7 @@ impl Component for WeatherModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold",
-                    set_label: "Weather loading…",
+                    set_label: &t!("weather-loading"),
                     set_hexpand: true,
                     set_xalign: 0.5,
                 }
@@ -120,7 +121,7 @@ impl Component for WeatherModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Retry",
+                            set_label: &t!("common-retry"),
                         },
                     },
                 },
@@ -220,7 +221,7 @@ impl Component for WeatherModel {
             previous_button_sensitive: false,
             next_button_sensitive: true,
             loading_state: LoadingState::Loading,
-            error_msg: "Error loading weather".to_string(),
+            error_msg: t!("weather-error"),
         };
 
         let widgets = view_output!();
@@ -228,16 +229,18 @@ impl Component for WeatherModel {
         widgets.stack.add_titled(
             model.current_weather_controller.widget(),
             Some(PAGE_CURRENT),
-            "Current",
+            &t!("weather-tab-current"),
         );
         widgets.stack.add_titled(
             model.hourly_controller.widget(),
             Some(PAGE_HOURLY),
-            "Hourly",
+            &t!("weather-tab-hourly"),
         );
-        widgets
-            .stack
-            .add_titled(model.daily_controller.widget(), Some(PAGE_DAILY), "Daily");
+        widgets.stack.add_titled(
+            model.daily_controller.widget(),
+            Some(PAGE_DAILY),
+            &t!("weather-tab-daily"),
+        );
 
         widgets.stack.set_visible_child_name(PAGE_CURRENT);
 
@@ -324,7 +327,7 @@ impl Component for WeatherModel {
                     }
                     WeatherStatus::Error(error) => {
                         self.loading_state = LoadingState::Error;
-                        self.error_msg = error_message(&error).to_string();
+                        self.error_msg = error_message(&error);
                     }
                 }
             }
@@ -342,16 +345,12 @@ impl WeatherModel {
     }
 }
 
-fn error_message(error: &WeatherErrorKind) -> &'static str {
+fn error_message(error: &WeatherErrorKind) -> String {
     match error {
-        WeatherErrorKind::Network => "Error loading weather. Check network.",
-        WeatherErrorKind::ApiKeyMissing { provider: _ } => {
-            "Error loading weather. Api key missing."
-        }
-        WeatherErrorKind::LocationNotFound { query: _ } => {
-            "Error loading weather. Location not found."
-        }
-        WeatherErrorKind::RateLimited => "Error loading weather. Too many requests.",
-        WeatherErrorKind::Other => "Error loading weather.",
+        WeatherErrorKind::Network => t!("weather-error-network"),
+        WeatherErrorKind::ApiKeyMissing { provider: _ } => t!("weather-error-api-key-missing"),
+        WeatherErrorKind::LocationNotFound { query: _ } => t!("weather-error-location-not-found"),
+        WeatherErrorKind::RateLimited => t!("weather-error-rate-limited"),
+        WeatherErrorKind::Other => t!("weather-error-other"),
     }
 }

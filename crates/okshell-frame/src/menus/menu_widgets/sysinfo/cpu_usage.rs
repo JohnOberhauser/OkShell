@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::spawn_cpu_watcher;
 use relm4::gtk::glib;
@@ -77,7 +78,7 @@ impl Component for CpuUsageModel {
                 #[wrap(Some)]
                 set_center_widget = &gtk::Label {
                     add_css_class: "label-large-bold",
-                    set_label: "CPU",
+                    set_label: &t!("sysinfo-cpu"),
                 },
             },
 
@@ -92,7 +93,7 @@ impl Component for CpuUsageModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Usage:",
+                        set_label: &t!("sysinfo-usage"),
                         set_margin_end: 12,
                     },
 
@@ -109,7 +110,7 @@ impl Component for CpuUsageModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Avg:",
+                        set_label: &t!("sysinfo-avg"),
                         set_margin_end: 12,
                     },
 
@@ -132,7 +133,7 @@ impl Component for CpuUsageModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Temp:",
+                        set_label: &t!("sysinfo-temp"),
                         set_margin_end: 12,
                     },
 
@@ -149,7 +150,7 @@ impl Component for CpuUsageModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Max:",
+                        set_label: &t!("sysinfo-max"),
                         set_margin_end: 12,
                     },
 

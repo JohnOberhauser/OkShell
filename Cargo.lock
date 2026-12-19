@@ -3409,6 +3409,7 @@ dependencies = [
  "okshell-common",
  "okshell-config",
  "okshell-gamma",
+ "okshell-i18n",
  "okshell-idle",
  "okshell-matugen",
  "okshell-screenshot",

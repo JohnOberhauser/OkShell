@@ -11,6 +11,7 @@ use wayle_sysinfo::types::DiskData;
 use super::level_anim::{LevelAnim, percent_of}; // adjust path
 
 const BYTES_PER_GB: f64 = 1024.0 * 1024.0 * 1024.0;
+use okshell_i18n::t;
 
 const IGNORED_FS: &[&str] = &[
     "tmpfs",
@@ -81,7 +82,7 @@ impl Component for DiskUsageModel {
                 #[wrap(Some)]
                 set_center_widget = &gtk::Label {
                     add_css_class: "label-large-bold",
-                    set_label: "Disks",
+                    set_label: &t!("sysinfo-disks"),
                 },
             },
 
@@ -219,7 +220,7 @@ impl FactoryComponent for DiskItemModel {
 
                 gtk::Label {
                     add_css_class: "label-medium-bold",
-                    set_label: "Total:",
+                    set_label: &t!("sysinfo-total"),
                     set_margin_end: 12,
                 },
 
@@ -241,7 +242,7 @@ impl FactoryComponent for DiskItemModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Used:",
+                        set_label: &t!("sysinfo-used"),
                         set_margin_end: 12,
                     },
 
@@ -258,7 +259,7 @@ impl FactoryComponent for DiskItemModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: "Free:",
+                        set_label: &t!("sysinfo-free"),
                         set_margin_end: 12,
                     },
 

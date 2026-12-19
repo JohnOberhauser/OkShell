@@ -6,6 +6,7 @@ use okshell_config::schema::theme::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenStoreFields, MatugenType,
     ThemeStoreFields, Themes,
 };
+use okshell_i18n::t;
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::FactoryVecDeque;
@@ -24,11 +25,11 @@ pub enum ThemeFilter {
 }
 
 impl ThemeFilter {
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            ThemeFilter::All => "All",
-            ThemeFilter::Light => "Light",
-            ThemeFilter::Dark => "Dark",
+            ThemeFilter::All => t!("common-all"),
+            ThemeFilter::Light => t!("theme-picker-light"),
+            ThemeFilter::Dark => t!("theme-picker-dark"),
         }
     }
 
@@ -126,7 +127,7 @@ impl Component for ThemePickerMenuWidgetModel {
                 #[name = "title_label"]
                 gtk::Label {
                     add_css_class: "label-xl-bold",
-                    set_label: "Color Scheme",
+                    set_label: &t!("theme-picker-color-scheme"),
                     set_hexpand: true,
                     set_xalign: 0.0,
                 },
@@ -144,7 +145,7 @@ impl Component for ThemePickerMenuWidgetModel {
                     #[name = "filter_all"]
                     gtk::ToggleButton {
                         add_css_class: "ok-button-surface",
-                        set_label: ThemeFilter::All.label(),
+                        set_label: &ThemeFilter::All.label(),
                         #[watch]
                         #[block_signal(filter_all_handler)]
                         set_active: model.active_theme_filter == ThemeFilter::All,
@@ -158,7 +159,7 @@ impl Component for ThemePickerMenuWidgetModel {
                     #[name = "filter_light"]
                     gtk::ToggleButton {
                         add_css_class: "ok-button-surface",
-                        set_label: ThemeFilter::Light.label(),
+                        set_label: &ThemeFilter::Light.label(),
                         #[watch]
                         #[block_signal(filter_light_handler)]
                         set_active: model.active_theme_filter == ThemeFilter::Light,
@@ -172,7 +173,7 @@ impl Component for ThemePickerMenuWidgetModel {
                     #[name = "filter_dark"]
                     gtk::ToggleButton {
                         add_css_class: "ok-button-surface",
-                        set_label: ThemeFilter::Dark.label(),
+                        set_label: &ThemeFilter::Dark.label(),
                         #[watch]
                         #[block_signal(filter_dark_handler)]
                         set_active: model.active_theme_filter == ThemeFilter::Dark,
@@ -240,7 +241,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Scheme",
+                            set_label: &t!("theme-picker-scheme"),
                             set_xalign: 0.0,
                         },
 
@@ -269,7 +270,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Preference",
+                            set_label: &t!("theme-picker-preference"),
                             set_xalign: 0.0,
                         },
 
@@ -298,7 +299,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Mode",
+                            set_label: &t!("theme-picker-mode"),
                             set_xalign: 0.0,
                         },
 
@@ -327,7 +328,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
                         gtk::Label {
                             add_css_class: "label-small",
-                            set_label: "Contrast",
+                            set_label: &t!("theme-picker-contrast"),
                             set_xalign: 0.0,
                         },
 

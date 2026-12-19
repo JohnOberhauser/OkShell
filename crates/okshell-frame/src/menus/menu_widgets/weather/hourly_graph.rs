@@ -12,6 +12,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
+use okshell_i18n::t;
 use okshell_utils::scroll_extensions::wire_vertical_to_horizontal;
 use okshell_utils::weather::{get_temperature_value, get_weather_icon_name};
 use reactive_graph::traits::{Get, GetUntracked};
@@ -105,7 +106,7 @@ impl Component for HourlyGraphModel {
 
             gtk::Label {
                 add_css_class: "label-large-bold",
-                set_label: "Hourly Conditions",
+                set_label: &t!("weather-hourly-conditions"),
             },
 
             gtk::Box {
@@ -356,7 +357,7 @@ fn draw_axis(
         cr,
         &g,
         uv_ticks,
-        "UV",
+        &t!("weather-uv-axis"),
         UV_AXIS_WIDTH - AXIS_COLUMN_GAP,
         theme.tertiary,
     );

@@ -15,6 +15,7 @@ use crate::menus::menu_widgets::screen_record::recording_service::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::watch;
+use okshell_i18n::t;
 use okshell_screenshot::record::{RecordHandle, RecordResult};
 use okshell_screenshot::{CaptureArea, ScreenRecordRequest};
 use okshell_services::audio_service;
@@ -74,7 +75,7 @@ impl Component for ScreenRecordMenuWidgetModel {
 
             gtk::Label {
                 add_css_class: "label-large-bold",
-                set_label: "Screen Record",
+                set_label: &t!("screen-record-title"),
                 set_margin_bottom: 8,
             },
 
@@ -104,7 +105,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "All",
+                            set_label: &t!("common-all"),
                         },
                     },
 
@@ -122,7 +123,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Monitor",
+                            set_label: &t!("common-monitor"),
                         },
                     },
                 },
@@ -145,7 +146,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Window",
+                            set_label: &t!("common-window"),
                         },
                     },
 
@@ -163,7 +164,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Area",
+                            set_label: &t!("common-area"),
                         },
                     },
                 },
@@ -187,7 +188,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                     gtk::Label {
                         add_css_class: "label-medium-bold",
                         set_margin_start: 12,
-                        set_label: "Recording screen…",
+                        set_label: &t!("screen-record-recording-screen"),
                     },
                 },
 
@@ -202,7 +203,7 @@ impl Component for ScreenRecordMenuWidgetModel {
 
                     gtk::Label {
                         add_css_class: "label-medium",
-                        set_label: "Stop",
+                        set_label: &t!("screen-record-stop"),
                     },
                 }
             },
@@ -218,7 +219,7 @@ impl Component for ScreenRecordMenuWidgetModel {
 
         let content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "No Audio".to_string(),
+                label: t!("screen-record-no-audio"),
             })
             .detach();
 
@@ -305,7 +306,7 @@ impl Component for ScreenRecordMenuWidgetModel {
             ScreenRecordMenuWidgetInput::RecordingStopped(result) => {
                 recording_state().patch(RecordingState { handle: None });
                 if let Some(path) = result.saved_path {
-                    show_file_saved_notification("Screenshot saved & copied".to_string(), path);
+                    show_file_saved_notification(t!("screen-record-saved"), path);
                 }
             }
         }

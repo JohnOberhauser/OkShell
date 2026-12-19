@@ -1,4 +1,5 @@
 use crate::common_widgets::option_list::{OptionItem, OptionsList};
+use okshell_i18n::t;
 use okshell_screenshot::OutputTarget;
 
 #[derive(Debug, Clone)]
@@ -9,11 +10,7 @@ pub struct SaveOptionRow {
 
 impl OptionItem for SaveOptionRow {
     fn label(&self) -> String {
-        match self.value {
-            OutputTarget::FileAndClipboard => "Save to file and clipboard".to_string(),
-            OutputTarget::File => "Save to file".to_string(),
-            OutputTarget::Clipboard => "Save to clipboard".to_string(),
-        }
+        save_target_label(&self.value)
     }
 
     fn icon_name(&self) -> Option<String> {
@@ -26,3 +23,11 @@ impl OptionItem for SaveOptionRow {
 }
 
 pub type SaveOptionsList = OptionsList<SaveOptionRow>;
+
+pub fn save_target_label(target: &OutputTarget) -> String {
+    match target {
+        OutputTarget::FileAndClipboard => t!("screenshot-menu-save-file-and-clipboard"),
+        OutputTarget::File => t!("screenshot-menu-save-file"),
+        OutputTarget::Clipboard => t!("screenshot-menu-save-clipboard"),
+    }
+}

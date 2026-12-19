@@ -16,6 +16,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
+use okshell_i18n::t;
 use okshell_utils::shell_apps;
 use reactive_graph::traits::*;
 use relm4::gtk::glib;
@@ -94,7 +95,7 @@ impl Component for AppLauncherModel {
                 #[name = "search_entry"]
                 gtk::Entry {
                     add_css_class: "ok-entry",
-                    set_placeholder_text: Some("Search"),
+                    set_placeholder_text: Some(&t!("common-search")),
                     set_hexpand: true,
                     connect_changed[sender] => move |entry| {
                         sender.input(AppLauncherInput::FilterChanged(entry.text().to_string()));

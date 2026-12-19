@@ -7,8 +7,11 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelInput, RevealerRowLabelModel,
 };
 use crate::menus::menu_widgets::screenshot::delay_option::{DelayOption, DelayOptionsList};
-use crate::menus::menu_widgets::screenshot::save_option::{SaveOptionRow, SaveOptionsList};
+use crate::menus::menu_widgets::screenshot::save_option::{
+    SaveOptionRow, SaveOptionsList, save_target_label,
+};
 use notify_rust::Notification;
+use okshell_i18n::t;
 use okshell_screenshot::{
     CaptureArea, OutputTarget, ScreenshotRequest, ScreenshotResult, take_screenshot,
 };
@@ -61,7 +64,7 @@ impl Component for ScreenshotMenuWidgetModel {
 
             gtk::Label {
                 add_css_class: "label-large-bold",
-                set_label: "Screenshot",
+                set_label: &t!("screenshot-menu-title"),
                 set_margin_bottom: 8,
             },
 
@@ -90,7 +93,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "All",
+                            set_label: &t!("common-all"),
                         },
                     },
 
@@ -106,7 +109,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Monitor",
+                            set_label: &t!("common-monitor"),
                         },
                     },
                 },
@@ -127,7 +130,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Window",
+                            set_label: &t!("common-window"),
                         },
                     },
 
@@ -143,7 +146,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         },
                         #[template_child]
                         label {
-                            set_label: "Area",
+                            set_label: &t!("common-area"),
                         },
                     },
                 },
@@ -158,7 +161,7 @@ impl Component for ScreenshotMenuWidgetModel {
     ) -> ComponentParts<Self> {
         let delay_row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "Delay: 0 seconds".to_string(),
+                label: t!("screenshot-menu-delay", seconds = 0),
             })
             .detach();
 
@@ -200,7 +203,7 @@ impl Component for ScreenshotMenuWidgetModel {
 
         let save_option_row_content = RevealerRowLabelModel::builder()
             .launch(RevealerRowLabelInit {
-                label: "Save to file and clipboard".to_string(),
+                label: save_target_label(&OutputTarget::FileAndClipboard),
             })
             .detach();
 
@@ -258,11 +261,10 @@ impl Component for ScreenshotMenuWidgetModel {
                 self.delay_row
                     .model()
                     .content
-                    .emit(RevealerRowLabelInput::SetLabel(if opt.value == 1 {
-                        format!("Delay: {} second", opt.value)
-                    } else {
-                        format!("Delay: {} seconds", opt.value)
-                    }));
+                    .emit(RevealerRowLabelInput::SetLabel(t!(
+                        "screenshot-menu-delay",
+                        seconds = opt.value
+                    )));
                 self.delay_row.emit(RevealerRowInput::SetRevealed(false));
             }
             ScreenshotMenuWidgetInput::SaveOptionSelected(opt) => {
@@ -270,11 +272,9 @@ impl Component for ScreenshotMenuWidgetModel {
                 self.save_row
                     .model()
                     .content
-                    .emit(RevealerRowLabelInput::SetLabel(match opt.value {
-                        OutputTarget::FileAndClipboard => "Save to file and clipboard".to_string(),
-                        OutputTarget::File => "Save to file".to_string(),
-                        OutputTarget::Clipboard => "Save to clipboard".to_string(),
-                    }));
+                    .emit(RevealerRowLabelInput::SetLabel(save_target_label(
+                        &opt.value,
+                    )));
                 self.save_row
                     .emit(RevealerRowInput::UpdateActionIconName(opt.icon_name));
                 self.save_row.emit(RevealerRowInput::SetRevealed(false));
@@ -344,14 +344,14 @@ fn complete_screenshot(result: ScreenshotResult) {
 
     match (result.saved_path, result.in_clipboard) {
         (Some(path), true) => {
-            show_file_saved_notification("Screenshot saved & copied".to_string(), path);
+            show_file_saved_notification(t!("screenshot-saved-and-copied"), path);
         }
         (Some(path), false) => {
-            show_file_saved_notification("Screenshot saved".to_string(), path);
+            show_file_saved_notification(t!("screenshot-saved"), path);
         }
         (None, true) => {
             Notification::new()
-                .summary("Screenshot copied to clipboard")
+                .summary(&t!("screenshot-copied"))
                 .appname("okshell")
                 .show()
                 .ok();

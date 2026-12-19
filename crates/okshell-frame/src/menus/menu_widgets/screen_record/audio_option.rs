@@ -1,4 +1,5 @@
 use crate::common_widgets::option_list::{OptionItem, OptionsList};
+use okshell_i18n::t;
 use std::sync::Arc;
 use wayle_audio::core::device::input::InputDevice;
 
@@ -21,7 +22,7 @@ pub fn get_audio_option_label(option: &AudioOption) -> String {
     if let Some(source) = &option.value {
         source.description.get()
     } else {
-        "No Audio".to_string()
+        t!("screen-record-no-audio")
     }
 }
 
