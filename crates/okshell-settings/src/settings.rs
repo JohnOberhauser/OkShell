@@ -33,11 +33,6 @@ const SECTIONS: [Section; 7] = [
         icon: "wallpaper-symbolic",
     },
     Section {
-        name: "night_light",
-        label: "Night Light",
-        icon: "nightlight-symbolic",
-    },
-    Section {
         name: "bar",
         label: "Bar",
         icon: "sidebar-symbolic",
@@ -51,6 +46,11 @@ const SECTIONS: [Section; 7] = [
         name: "notifications",
         label: "Notifications",
         icon: "notification-symbolic",
+    },
+    Section {
+        name: "night_light",
+        label: "Night Light",
+        icon: "nightlight-symbolic",
     },
 ];
 
