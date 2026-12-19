@@ -31,47 +31,23 @@ impl IconIndex {
 
     fn build(theme_name: &str) -> Self {
         let mut icons = HashMap::new();
+        let bases = icon_base_dirs();
 
-        let data_dirs = glib::system_data_dirs();
-
-        // Build search paths in priority order:
-        // 1. User-local theme directory
-        // 2. System theme directories
-        // 3. hicolor fallback
-        // 4. pixmaps fallback
+        // Search order follows the freedesktop icon theme spec: the theme in every
+        // base dir, then each inherited theme the same way, with hicolor last. So a
+        // theme installed system-wide still beats an app's own icon in ~/.local's hicolor.
         let mut search_dirs: Vec<PathBuf> = Vec::new();
-
-        // User-local theme dir (highest priority)
-        if let Some(home) = glib::home_dir().to_str().map(|s| s.to_string()) {
-            let user_theme = PathBuf::from(format!("{}/.local/share/icons/{}", home, theme_name));
-            if user_theme.is_dir() {
-                search_dirs.push(user_theme);
-            }
-
-            let user_hicolor = PathBuf::from(format!("{}/.local/share/icons/hicolor", home));
-            if user_hicolor.is_dir() {
-                search_dirs.push(user_hicolor);
-            }
-        }
-
-        // System theme directories
-        for d in &data_dirs {
-            let theme_dir = d.join("icons").join(theme_name);
-            if theme_dir.is_dir() {
-                search_dirs.push(theme_dir);
-            }
-        }
-
-        // hicolor fallback (system)
-        for d in &data_dirs {
-            let hicolor = d.join("icons").join("hicolor");
-            if hicolor.is_dir() {
-                search_dirs.push(hicolor);
+        for theme in theme_chain(theme_name, &bases) {
+            for base in &bases {
+                let dir = base.join(&theme);
+                if dir.is_dir() {
+                    search_dirs.push(dir);
+                }
             }
         }
 
         // pixmaps fallback
-        for d in &data_dirs {
+        for d in glib::system_data_dirs() {
             let pixmaps = d.join("pixmaps");
             if pixmaps.is_dir() {
                 search_dirs.push(pixmaps);
@@ -121,5 +97,120 @@ impl IconIndex {
     pub fn invalidate() {
         let mut guard = ICON_INDEX.write().unwrap();
         *guard = None;
+    }
+}
+
+/// Directories that hold icon themes, highest priority first, per the spec:
+/// `~/.icons`, `$XDG_DATA_HOME/icons`, then each `$XDG_DATA_DIRS/icons`.
+fn icon_base_dirs() -> Vec<PathBuf> {
+    let mut bases = vec![
+        glib::home_dir().join(".icons"),
+        glib::user_data_dir().join("icons"),
+    ];
+    bases.extend(glib::system_data_dirs().iter().map(|d| d.join("icons")));
+    bases
+}
+
+/// `theme_name`, then the themes it inherits from (depth-first, in `Inherits=`
+/// order), each listed once, and always ending with `hicolor`.
+fn theme_chain(theme_name: &str, bases: &[PathBuf]) -> Vec<String> {
+    fn visit(theme: &str, bases: &[PathBuf], chain: &mut Vec<String>, depth: usize) {
+        // The depth limit and the "already listed" check guard against inheritance loops.
+        if depth > 16 || theme.is_empty() || chain.iter().any(|t| t == theme) {
+            return;
+        }
+        chain.push(theme.to_string());
+        for parent in inherited_themes(theme, bases) {
+            visit(&parent, bases, chain, depth + 1);
+        }
+    }
+
+    let mut chain = Vec::new();
+    visit(theme_name, bases, &mut chain, 0);
+    chain.retain(|t| t != "hicolor");
+    chain.push("hicolor".to_string());
+    chain
+}
+
+/// The `Inherits=` list from the theme's `index.theme` (the first one found).
+fn inherited_themes(theme: &str, bases: &[PathBuf]) -> Vec<String> {
+    let Some(contents) = bases
+        .iter()
+        .find_map(|base| std::fs::read_to_string(base.join(theme).join("index.theme")).ok())
+    else {
+        return Vec::new();
+    };
+
+    let mut in_icon_theme_section = false;
+    for line in contents.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_icon_theme_section = line == "[Icon Theme]";
+        } else if in_icon_theme_section
+            && let Some(value) = line.strip_prefix("Inherits")
+            && let Some(value) = value.trim_start().strip_prefix('=')
+        {
+            return value
+                .split(',')
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(str::to_string)
+                .collect();
+        }
+    }
+    Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A throwaway icon base dir with the given `(theme, inherits)` index files.
+    fn base_with_themes(name: &str, themes: &[(&str, &str)]) -> PathBuf {
+        let base =
+            std::env::temp_dir().join(format!("okshell-icon-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        for (theme, inherits) in themes {
+            let dir = base.join(theme);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("index.theme"),
+                format!(
+                    "[Icon Theme]\nName={theme}\nInherits={inherits}\n\n[apps]\nInherits=ignored\n"
+                ),
+            )
+            .unwrap();
+        }
+        base
+    }
+
+    #[test]
+    fn follows_inherits_depth_first_with_hicolor_last() {
+        let base = base_with_themes(
+            "chain",
+            &[
+                ("candy", "breeze-dark,Adwaita,hicolor"),
+                ("breeze-dark", "breeze"),
+                ("breeze", "hicolor"),
+            ],
+        );
+        assert_eq!(
+            theme_chain("candy", std::slice::from_ref(&base)),
+            ["candy", "breeze-dark", "breeze", "Adwaita", "hicolor"]
+        );
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn survives_inheritance_loops_and_missing_themes() {
+        let base = base_with_themes("loop", &[("a", "b"), ("b", "a")]);
+        assert_eq!(
+            theme_chain("a", std::slice::from_ref(&base)),
+            ["a", "b", "hicolor"]
+        );
+        assert_eq!(
+            theme_chain("missing", std::slice::from_ref(&base)),
+            ["missing", "hicolor"]
+        );
+        let _ = std::fs::remove_dir_all(base);
     }
 }
