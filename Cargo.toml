@@ -65,7 +65,7 @@ libc = "1.0.0-alpha.3"
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
 memmap2 = "0.9.12"
 nix = { version = "0.32.0", features = ["signal", "user"] }
-notify = "9.0.0"
+notify = "9.0.1"
 notify-rust = "4.19.0"
 okshell-auth = { path = "crates/okshell-auth" }
 okshell-cache = { path = "crates/okshell-cache" }
@@ -116,9 +116,9 @@ time = { version = "0.3.55", features = ["local-offset", "formatting"] }
 tokio = { version = "1.54.2", features = ["full"] }
 tokio-stream = "0.1.19"
 tokio-util = "0.7.20"
-tracing = "0.1.44"
-tracing-appender = "0.2.5"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing = "0.1.45"
+tracing-appender = "0.2.6"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = [
     "staging",
@@ -139,5 +139,5 @@ wayle-power-profiles = "0.1.4"
 wayle-sysinfo = { git = "https://github.com/JohnOberhauser/wayle-services.git", branch = "disks" }
 wayle-systray = { version = "0.1.5", features = ["adapter-gtk"] }
 wayle-weather = "0.1.2"
-zbus = "6.6.0"
+zbus = "6.7.0"
 zvariant = "5.15.1"
