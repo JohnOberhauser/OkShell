@@ -3,9 +3,18 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_common::box_with_resize::BoxWithResize;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::animation::MenuAnimation;
-use okshell_config::schema::config::*;
-use okshell_config::schema::position::Position;
+use okshell_config::schema::bars::{
+    BarsStoreFields, FrameStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+};
+use okshell_config::schema::common::Position;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::{
+    MenuAnimation, MenuStoreFields, MenusStoreFields, ScreenshareMenuStoreFields,
+    VerticalMenuExpansion,
+};
+use okshell_config::schema::theme::{
+    SizingStoreFields, ThemeAttributesStoreFields, ThemeStoreFields,
+};
 use reactive_graph::traits::*;
 use relm4::gtk::{self, Widget, gdk, glib, prelude::*};
 use relm4::prelude::*;

@@ -4,7 +4,7 @@
 use crate::menu_settings::menu_widget_config;
 use crate::menu_settings::menu_widget_row::{MenuWidgetRowModel, MenuWidgetRowOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
-use okshell_config::schema::menu_widgets::MenuWidget;
+use okshell_config::schema::menus::MenuWidget;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};

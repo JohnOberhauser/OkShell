@@ -1,9 +1,10 @@
 use crate::bars::bar::BarType;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+use okshell_config::schema::bars::{
+    BarsStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
+use okshell_config::schema::config::ConfigStoreFields;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::Orientation;
 use relm4::gtk::gdk::Monitor;

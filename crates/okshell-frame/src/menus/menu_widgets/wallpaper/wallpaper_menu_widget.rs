@@ -5,10 +5,10 @@ use okshell_common::wallpaper_grid::{
     WallpaperGridInit, WallpaperGridInput, WallpaperGridModel, WallpaperGridOutput,
 };
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields, WallpaperStoreFields};
-use okshell_config::schema::content_fit::ContentFit;
-use okshell_config::schema::themes::Themes;
-use okshell_config::schema::wallpaper::ThemeFilterStrength;
+use okshell_config::schema::common::ThemeFilterStrength;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};

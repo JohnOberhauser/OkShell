@@ -1,6 +1,22 @@
-use reactive_stores::{KeyMap, PatchField, Store, StorePath};
+use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::schema::common::impl_patch_field;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
+#[serde(default)]
+pub struct QuickSettingsConfig {
+    pub icon: QuickSettingsIcon,
+}
+
+impl Default for QuickSettingsConfig {
+    fn default() -> Self {
+        Self {
+            icon: QuickSettingsIcon::Arch,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Store, JsonSchema)]
 #[serde()]
@@ -12,20 +28,7 @@ pub enum QuickSettingsIcon {
     Hyprland,
 }
 
-impl PatchField for QuickSettingsIcon {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(QuickSettingsIcon);
 
 impl QuickSettingsIcon {
     pub fn display_name(&self) -> &'static str {

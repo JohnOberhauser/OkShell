@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use image::{ImageBuffer, Rgb, RgbaImage};
 use lutgen::identity::correct_image;
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::theme::Themes;
 use okshell_matugen::static_theme_mapping::static_theme;
 use relm4::gtk;
 use relm4::gtk::gdk_pixbuf::Pixbuf;

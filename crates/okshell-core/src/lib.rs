@@ -4,10 +4,10 @@ mod relm_app;
 
 use crate::relm_app::{Shell, ShellInit};
 use any_spawner::Executor;
-use okshell_config::schema::config::{
-    ConfigStoreFields, GeneralStoreFields, IconsStoreFields, NotificationsStoreFields,
-    ThemeStoreFields,
-};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
+use okshell_config::schema::notifications::NotificationsStoreFields;
+use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use okshell_idle::inhibitor::IdleInhibitor;
 use okshell_services::weather_service;
 use reactive_graph::effect::Effect;

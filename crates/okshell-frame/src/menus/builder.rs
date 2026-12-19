@@ -57,7 +57,7 @@ use crate::menus::menu_widgets::weather::weather_hourly_graph::{
     WeatherHourlyGraphInit, WeatherHourlyGraphModel,
 };
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
-use okshell_config::schema::menu_widgets::MenuWidget;
+use okshell_config::schema::menus::MenuWidget;
 use relm4::{Component, ComponentSender, gtk};
 
 pub fn build_widget(

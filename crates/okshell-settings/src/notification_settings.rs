@@ -4,8 +4,8 @@ use okshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
 };
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, NotificationsStoreFields};
-use okshell_config::schema::position::NotificationPosition;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::notifications::{NotificationPosition, NotificationsStoreFields};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};

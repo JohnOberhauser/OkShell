@@ -1,6 +1,7 @@
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
 use okshell_utils::weather::{
     get_temperature_string, get_weather_icon_name, get_wind_speed, get_wind_speed_units_string,
 };

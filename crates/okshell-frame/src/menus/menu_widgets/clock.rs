@@ -1,5 +1,6 @@
 use okshell_common::scoped_effects::EffectScope;
-use okshell_config::schema::config::*;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::prelude::OrientableExt;
 use relm4::{

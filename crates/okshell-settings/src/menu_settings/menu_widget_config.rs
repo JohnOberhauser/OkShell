@@ -7,7 +7,7 @@ use crate::menu_settings::container::{
 use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickActionListOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
-use okshell_config::schema::menu_widgets::{MenuWidget, QuickActionsConfig, SpacerConfig};
+use okshell_config::schema::menus::{MenuWidget, QuickActionsConfig, SpacerConfig};
 use relm4::{Component, Sender};
 
 pub(crate) fn has_config(widget: &MenuWidget) -> bool {

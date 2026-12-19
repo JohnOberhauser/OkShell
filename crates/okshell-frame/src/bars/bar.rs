@@ -39,11 +39,10 @@ use crate::bars::bar_widgets::wallpaper::{WallpaperInit, WallpaperModel, Wallpap
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::bar_widgets::BarWidget;
-use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, FrameStoreFields, HorizontalBarStoreFields,
-    VerticalBarStoreFields,
+use okshell_config::schema::bars::{
+    BarWidget, BarsStoreFields, FrameStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
+use okshell_config::schema::config::ConfigStoreFields;
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::*;
 use relm4::gtk::gdk;

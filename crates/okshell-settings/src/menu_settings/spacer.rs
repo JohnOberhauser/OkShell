@@ -1,4 +1,4 @@
-use okshell_config::schema::menu_widgets::SpacerConfig;
+use okshell_config::schema::menus::SpacerConfig;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 

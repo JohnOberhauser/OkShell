@@ -5,8 +5,8 @@ use okshell_cache::wallpaper::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, WallpaperStoreFields};
-use okshell_config::schema::content_fit::ContentFit;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::gdk;
 use relm4::gtk::glib;

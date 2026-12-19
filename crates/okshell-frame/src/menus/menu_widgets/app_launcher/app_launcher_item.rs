@@ -2,8 +2,8 @@ use crate::menus::menu_widgets::app_launcher::app_launcher_item::AppLauncherItem
 use gio_unix::DesktopAppInfo;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeStoreFields};
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
 use reactive_graph::traits::GetUntracked;

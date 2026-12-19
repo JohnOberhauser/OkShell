@@ -2,7 +2,8 @@ use crate::ipc::init_ipc_shell_service;
 use crate::monitors;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{BarsStoreFields, ConfigStoreFields, FrameStoreFields};
+use okshell_config::schema::bars::{BarsStoreFields, FrameStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
 use okshell_frame::frame::{Frame, FrameInit, FrameInput};
 use okshell_lockscreen::lock_screen_manager::{LockScreenManagerInit, LockScreenManagerModel};
 use okshell_notification_popups::popup_notifications::{

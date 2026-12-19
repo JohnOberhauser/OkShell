@@ -1,4 +1,4 @@
-use okshell_config::schema::bar_widgets::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::HyprlandWorkspacesConfig;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::collections::HashSet;

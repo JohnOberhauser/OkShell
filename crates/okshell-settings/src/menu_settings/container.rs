@@ -4,8 +4,8 @@ use crate::menu_settings::menu_widget_list::{
     MenuWidgetListInit, MenuWidgetListModel, MenuWidgetListOutput,
 };
 use crate::settings_navigator::SettingsNavigator;
-use okshell_config::schema::menu_widgets::{ContainerConfig, MenuWidget};
-use okshell_config::schema::position::Orientation;
+use okshell_config::schema::common::Orientation;
+use okshell_config::schema::menus::{ContainerConfig, MenuWidget};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 

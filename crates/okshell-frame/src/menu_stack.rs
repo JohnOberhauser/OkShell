@@ -8,7 +8,7 @@
 //! The API mirrors the bits of `gtk::Stack` that `Frame` uses (`add_named`, `child_by_name`,
 //! `visible_child_name`, `set_visible_child_name`, `remove_all`).
 
-use okshell_config::schema::animation::{Ease, EaseType, MenuAnimation, MenuAnimationStyle};
+use okshell_config::schema::menus::{Ease, EaseType, MenuAnimation, MenuAnimationStyle};
 use relm4::gtk::{self, glib, graphene, gsk, prelude::*, subclass::prelude::*};
 use std::cell::RefCell;
 

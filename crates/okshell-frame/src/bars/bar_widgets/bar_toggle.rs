@@ -1,5 +1,5 @@
 use okshell_common::shell_commands::{ShellCommand, send_shell_command};
-use okshell_config::schema::bar_toggle::{BarToggleAction, BarToggleConfig};
+use okshell_config::schema::bars::{BarToggleAction, BarToggleConfig};
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 

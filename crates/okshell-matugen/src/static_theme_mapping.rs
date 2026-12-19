@@ -12,7 +12,7 @@ use crate::static_themes::{
     solitude, space_duck, sunset_cloud, synthwave_84, tokyo_night, tokyo_night_light,
     tokyo_night_storm, varda,
 };
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::theme::Themes;
 
 pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenTheme> {
     let okshell = okshell.unwrap_or_default();

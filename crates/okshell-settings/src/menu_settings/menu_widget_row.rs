@@ -1,7 +1,7 @@
 //! One row in a menu widget list. Settings open on their own page.
 
 use crate::menu_settings::menu_widget_config;
-use okshell_config::schema::menu_widgets::MenuWidget;
+use okshell_config::schema::menus::MenuWidget;
 use relm4::factory::{DynamicIndex, FactoryComponent};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{FactorySender, gtk};

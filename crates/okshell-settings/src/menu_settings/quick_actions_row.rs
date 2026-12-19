@@ -1,4 +1,4 @@
-use okshell_config::schema::menu_widgets::QuickActionWidget;
+use okshell_config::schema::menus::QuickActionWidget;
 use relm4::factory::{DynamicIndex, FactoryComponent};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{FactorySender, gtk};

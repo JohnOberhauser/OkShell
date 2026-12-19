@@ -1,5 +1,4 @@
-use okshell_config::schema::bar_widgets::QuickSettingsConfig;
-use okshell_config::schema::quick_settings_icon::QuickSettingsIcon;
+use okshell_config::schema::bars::{QuickSettingsConfig, QuickSettingsIcon};
 use relm4::gtk::Orientation;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};

@@ -1,7 +1,7 @@
 use crate::bar_settings::bar_widget_factory::{ActiveWidgetModel, ActiveWidgetOutput};
 use crate::bar_settings::widget_config;
 use crate::settings_navigator::{PageId, SettingsNavigator};
-use okshell_config::schema::bar_widgets::BarWidget;
+use okshell_config::schema::bars::BarWidget;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};

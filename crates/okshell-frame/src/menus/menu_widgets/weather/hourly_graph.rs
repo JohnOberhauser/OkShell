@@ -10,7 +10,8 @@ use crate::menus::menu_widgets::weather::graph_common::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
 use okshell_utils::scroll_extensions::wire_vertical_to_horizontal;
 use okshell_utils::weather::{get_temperature_value, get_weather_icon_name};
 use reactive_graph::traits::{Get, GetUntracked};

@@ -7,8 +7,8 @@ use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetControl
 use okshell_common::notification::{NotificationInit, NotificationModel};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, NotificationsStoreFields};
-use okshell_config::schema::position::NotificationPosition;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::notifications::{NotificationPosition, NotificationsStoreFields};
 use okshell_services::notification_service;
 use okshell_utils::notifications::spawn_notification_popups_watcher;
 use reactive_graph::prelude::{Get, GetUntracked};

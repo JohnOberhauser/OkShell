@@ -2,8 +2,10 @@
 
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::animation::{Ease, EaseType, MenuAnimation, MenuAnimationStyle};
-use okshell_config::schema::config::{ConfigStoreFields, MenusStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::{
+    Ease, EaseType, MenuAnimation, MenuAnimationStyle, MenusStoreFields,
+};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};

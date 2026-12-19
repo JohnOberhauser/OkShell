@@ -10,7 +10,7 @@ use crate::bar_settings::hyprland_workspaces_config::{
 use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
-use okshell_config::schema::bar_widgets::BarWidget;
+use okshell_config::schema::bars::BarWidget;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller, Sender, gtk};
 use std::any::Any;

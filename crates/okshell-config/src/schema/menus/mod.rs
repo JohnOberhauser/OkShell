@@ -1,0 +1,123 @@
+mod animation;
+mod menu;
+mod widgets;
+
+pub use animation::*;
+pub use menu::*;
+pub use widgets::*;
+
+use reactive_stores::{Patch, Store};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::schema::common::Position;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
+#[serde(default)]
+pub struct Menus {
+    pub clock_menu: Menu,
+    pub clipboard_menu: Menu,
+    pub quick_settings_menu: Menu,
+    pub notification_menu: Menu,
+    pub screenshot_menu: Menu,
+    pub app_launcher_menu: Menu,
+    pub wallpaper_menu: Menu,
+    pub screenshare_menu: ScreenshareMenu,
+    pub left_menu_expansion_type: VerticalMenuExpansion,
+    pub right_menu_expansion_type: VerticalMenuExpansion,
+    pub animation: MenuAnimation,
+}
+
+impl Default for Menus {
+    fn default() -> Self {
+        Self {
+            clock_menu: Menu {
+                position: Position::Left,
+                widgets: vec![
+                    MenuWidget::Calendar,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::Weather,
+                    MenuWidget::WeatherHourlyGraph,
+                    MenuWidget::WeatherDailyGraph,
+                ],
+                minimum_width: 410,
+            },
+            clipboard_menu: Menu {
+                position: Position::Left,
+                widgets: vec![MenuWidget::Clipboard],
+                minimum_width: 410,
+            },
+            quick_settings_menu: Menu {
+                position: Position::Left,
+                widgets: vec![
+                    MenuWidget::Clock,
+                    MenuWidget::Network,
+                    MenuWidget::Bluetooth,
+                    MenuWidget::AudioOutput,
+                    MenuWidget::AudioInput,
+                    MenuWidget::PowerProfiles,
+                    MenuWidget::MediaPlayer,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::QuickActions(QuickActionsConfig {
+                        widgets: vec![
+                            QuickActionWidget::AirplaneMode,
+                            QuickActionWidget::Nightlight,
+                            QuickActionWidget::HyprPicker,
+                            QuickActionWidget::Settings,
+                        ],
+                    }),
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::QuickActions(QuickActionsConfig {
+                        widgets: vec![
+                            QuickActionWidget::Logout,
+                            QuickActionWidget::Lock,
+                            QuickActionWidget::Reboot,
+                            QuickActionWidget::Shutdown,
+                        ],
+                    }),
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::CpuUsage,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::MemoryUsage,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::DiskUsage,
+                ],
+                minimum_width: 410,
+            },
+            notification_menu: Menu {
+                position: Position::Left,
+                widgets: vec![MenuWidget::Notifications],
+                minimum_width: 410,
+            },
+            screenshot_menu: Menu {
+                position: Position::Left,
+                widgets: vec![
+                    MenuWidget::Screenshots,
+                    MenuWidget::Divider,
+                    MenuWidget::ScreenRecording,
+                ],
+                minimum_width: 410,
+            },
+            app_launcher_menu: Menu {
+                position: Position::Left,
+                widgets: vec![MenuWidget::AppLauncher],
+                minimum_width: 410,
+            },
+            wallpaper_menu: Menu {
+                position: Position::Bottom,
+                widgets: vec![
+                    MenuWidget::ThemePicker,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::Wallpaper,
+                ],
+                minimum_width: 1200,
+            },
+            screenshare_menu: ScreenshareMenu {
+                position: Position::Left,
+            },
+            left_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
+            right_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
+            animation: MenuAnimation::default(),
+        }
+    }
+}

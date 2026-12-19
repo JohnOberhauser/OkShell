@@ -8,10 +8,10 @@ use crate::settings_navigator::SettingsNavigator;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::shell_commands::{ShellCommand, send_shell_command};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::bar_widgets::BarWidget;
-use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+use okshell_config::schema::bars::{
+    BarWidget, BarsStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
+use okshell_config::schema::config::ConfigStoreFields;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::*;

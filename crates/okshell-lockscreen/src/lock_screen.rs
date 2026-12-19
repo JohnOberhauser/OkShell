@@ -5,7 +5,8 @@ use okshell_cache::wallpaper::{
     WallpaperStateStoreFields, current_wallpaper_image, wallpaper_store,
 };
 use okshell_common::scoped_effects::EffectScope;
-use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
 use okshell_session::session_lock::session_lock;
 use pam::Client;
 use reactive_graph::prelude::{Get, GetUntracked};

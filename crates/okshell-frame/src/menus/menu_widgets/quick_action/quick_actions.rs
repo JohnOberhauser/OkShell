@@ -21,7 +21,7 @@ use crate::menus::menu_widgets::quick_action::actions::settings::{
 };
 use crate::menus::menu_widgets::quick_action::actions::shutdown::{ShutdownInit, ShutdownModel};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
-use okshell_config::schema::menu_widgets::{QuickActionWidget, QuickActionsConfig};
+use okshell_config::schema::menus::{QuickActionWidget, QuickActionsConfig};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use image::RgbImage;
 use lutgen::GenerateLut;
 use lutgen::interpolation::GaussianRemapper;
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::theme::Themes;
 use okshell_matugen::static_theme_mapping::static_palette;
 
 const HALD_LEVEL: u8 = 8;

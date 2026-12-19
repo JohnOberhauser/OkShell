@@ -1,7 +1,9 @@
-use reactive_stores::{KeyMap, PatchField, Store, StorePath};
+use reactive_stores::Store;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use wayle_weather::TemperatureUnit;
+
+use crate::schema::common::impl_patch_field;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Store, JsonSchema)]
 #[serde()]
@@ -11,20 +13,7 @@ pub enum TemperatureUnitConfig {
     Imperial,
 }
 
-impl PatchField for TemperatureUnitConfig {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(TemperatureUnitConfig);
 
 impl From<TemperatureUnitConfig> for TemperatureUnit {
     fn from(u: TemperatureUnitConfig) -> Self {

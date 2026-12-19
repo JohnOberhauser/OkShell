@@ -1,6 +1,6 @@
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields};
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{ThemeStoreFields, Themes};
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::gdk;

@@ -1,6 +1,7 @@
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields, WallpaperStoreFields};
-use okshell_config::schema::themes::Themes;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_config::schema::wallpaper::WallpaperStoreFields;
 use okshell_image::lut::apply_theme_filter;
 use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked, Update};

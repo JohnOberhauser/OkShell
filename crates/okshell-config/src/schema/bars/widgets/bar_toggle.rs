@@ -1,6 +1,8 @@
-use reactive_stores::{KeyMap, Patch, PatchField, Store, StorePath};
+use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::schema::common::impl_patch_field;
 
 #[derive(
     Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema,
@@ -24,20 +26,7 @@ pub enum BarToggleAction {
     Right,
 }
 
-impl PatchField for BarToggleAction {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(BarToggleAction);
 
 impl BarToggleAction {
     pub fn display_name(&self) -> &'static str {

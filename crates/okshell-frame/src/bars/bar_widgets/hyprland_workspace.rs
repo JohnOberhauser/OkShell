@@ -1,4 +1,4 @@
-use okshell_config::schema::bar_widgets::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::HyprlandWorkspacesConfig;
 use okshell_services::hyprland_service;
 use okshell_utils::hyprland::is_an_active_workspace;
 use relm4::gtk::pango;

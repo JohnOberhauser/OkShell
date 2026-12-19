@@ -1,8 +1,8 @@
 use crate::menus::builder::build_widget;
 use crate::menus::menu::MenuModel;
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
-use okshell_config::schema::menu_widgets::ContainerConfig;
-use okshell_config::schema::position::Orientation;
+use okshell_config::schema::common::Orientation;
+use okshell_config::schema::menus::ContainerConfig;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent, gtk};
 

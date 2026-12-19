@@ -1,13 +1,10 @@
-pub mod animation;
-pub mod bar_toggle;
-pub mod bar_widgets;
+//! The config schema, one module per top-level section of [`config::Config`].
+
+pub mod bars;
+pub mod common;
 pub mod config;
-pub mod content_fit;
-pub mod location_query;
-pub mod menu_widgets;
-pub mod position;
-pub mod quick_settings_icon;
-pub mod temperature;
-pub mod themes;
+pub mod general;
+pub mod menus;
+pub mod notifications;
+pub mod theme;
 pub mod wallpaper;
-mod widget_enum;

@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use futures::StreamExt;
-use okshell_config::schema::bar_widgets::{CavaConfig, CavaStyle};
+use okshell_config::schema::bars::{CavaConfig, CavaStyle};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{cairo, gdk};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};

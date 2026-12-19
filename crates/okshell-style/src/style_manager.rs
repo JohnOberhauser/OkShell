@@ -5,11 +5,11 @@ use crate::user_css::style::StyleStoreFields;
 use crate::user_css::user_style_manager::style_manager;
 use okshell_cache::wallpaper::{WallpaperStateStoreFields, source_path, wallpaper_store};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{
-    ConfigStoreFields, FontStoreFields, Matugen, SizingStoreFields, ThemeAttributes,
-    ThemeAttributesStoreFields, ThemeStoreFields,
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{
+    FontStoreFields, Matugen, SizingStoreFields, ThemeAttributes, ThemeAttributesStoreFields,
+    ThemeStoreFields, Themes,
 };
-use okshell_config::schema::themes::Themes;
 use okshell_matugen::json_struct::{Font, MatugenTheme, MatugenThemeCustomOnly, OkShell, Sizing};
 use okshell_matugen::matugen::{apply_matugen_from_image_queued, apply_matugen_from_theme_queued};
 use okshell_matugen::static_theme_mapping::static_theme;

@@ -1,9 +1,10 @@
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, MatugenStoreFields, ThemeStoreFields};
-use okshell_config::schema::themes::{
-    MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes,
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{
+    MatugenContrast, MatugenMode, MatugenPreference, MatugenStoreFields, MatugenType,
+    ThemeStoreFields, Themes,
 };
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::{Get, GetUntracked};

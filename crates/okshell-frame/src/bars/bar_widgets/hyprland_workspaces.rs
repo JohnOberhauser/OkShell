@@ -9,7 +9,7 @@ use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
 use okshell_common::dynamic_box::simple_widget_controller::SimpleWidgetController;
-use okshell_config::schema::bar_widgets::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::HyprlandWorkspacesConfig;
 use okshell_services::hyprland_service;
 use okshell_utils::hover_scroll::attach_hover_scroll;
 use okshell_utils::hyprland::{get_active_workspaces, go_down_workspace, go_up_workspace};

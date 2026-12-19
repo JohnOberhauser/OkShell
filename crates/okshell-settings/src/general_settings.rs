@@ -7,9 +7,11 @@ use okshell_config::config_manager::config_manager;
 use okshell_config::errors::{
     ProfileCreateError, ProfileDeleteError, ProfileDuplicateError, ProfileRenameError,
 };
-use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
-use okshell_config::schema::location_query::{LocationQueryConfig, LocationQueryType, OrdF64};
-use okshell_config::schema::temperature::TemperatureUnitConfig;
+use okshell_config::schema::common::OrdF64;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::{
+    GeneralStoreFields, LocationQueryConfig, LocationQueryType, TemperatureUnitConfig,
+};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, PopoverExt, WidgetExt};

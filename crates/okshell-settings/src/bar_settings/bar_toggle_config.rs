@@ -1,4 +1,4 @@
-use okshell_config::schema::bar_toggle::{BarToggleAction, BarToggleConfig};
+use okshell_config::schema::bars::{BarToggleAction, BarToggleConfig};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 

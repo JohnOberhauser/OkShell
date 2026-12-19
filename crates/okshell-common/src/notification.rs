@@ -1,5 +1,6 @@
 use crate::scoped_effects::EffectScope;
-use okshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::general::GeneralStoreFields;
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::pango;
 use relm4::gtk::prelude::*;

@@ -1,0 +1,35 @@
+mod attributes;
+mod icons;
+mod matugen;
+mod themes;
+
+pub use attributes::*;
+pub use icons::*;
+pub use matugen::*;
+pub use themes::*;
+
+use reactive_stores::{Patch, Store};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
+#[serde(default)]
+pub struct Theme {
+    pub icons: Icons,
+    pub theme: Themes,
+    pub matugen: Matugen,
+    pub css_file: String,
+    pub attributes: ThemeAttributes,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            icons: Icons::default(),
+            theme: Themes::Default,
+            matugen: Matugen::default(),
+            css_file: String::new(),
+            attributes: ThemeAttributes::default(),
+        }
+    }
+}

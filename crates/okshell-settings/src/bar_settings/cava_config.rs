@@ -1,5 +1,5 @@
-use okshell_config::schema::bar_widgets::{CavaConfig, CavaStyle};
-use okshell_config::schema::location_query::OrdF64;
+use okshell_config::schema::bars::{CavaConfig, CavaStyle};
+use okshell_config::schema::common::OrdF64;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 

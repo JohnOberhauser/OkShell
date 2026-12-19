@@ -14,7 +14,8 @@ use okshell_common::dynamic_box::generic_widget_controller::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use okshell_utils::shell_apps;
 use reactive_graph::traits::*;
 use relm4::gtk::glib;

@@ -1,6 +1,6 @@
 use crate::css_mapping::to_css;
 use crate::json_struct::{MatugenTheme, MatugenThemeCustomOnly};
-use okshell_config::schema::config::Matugen;
+use okshell_config::schema::theme::Matugen;
 use relm4::gtk::glib;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;

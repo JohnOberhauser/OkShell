@@ -1,6 +1,8 @@
-use reactive_stores::{KeyMap, PatchField, Store, StorePath};
+use reactive_stores::Store;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::schema::common::impl_patch_field;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 pub enum ContentFit {
@@ -10,20 +12,7 @@ pub enum ContentFit {
     ScaleDown,
 }
 
-impl PatchField for ContentFit {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(ContentFit);
 
 impl ContentFit {
     pub fn to_index(&self) -> u32 {

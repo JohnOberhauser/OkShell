@@ -2,14 +2,13 @@ use crate::settings_clamp::SettingsClamp;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{
-    ConfigStoreFields, FontStoreFields, IconsStoreFields, MatugenStoreFields, SizingStoreFields,
-    ThemeAttributesStoreFields, ThemeStoreFields,
+use okshell_config::schema::common::{ContrastFilterStrength, ThemeFilterStrength};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{
+    FontStoreFields, IconsStoreFields, MatugenContrast, MatugenMode, MatugenPreference,
+    MatugenStoreFields, MatugenType, SizingStoreFields, ThemeAttributesStoreFields,
+    ThemeStoreFields, Themes, WindowOpacity,
 };
-use okshell_config::schema::themes::{
-    MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes, WindowOpacity,
-};
-use okshell_config::schema::wallpaper::{ContrastFilterStrength, ThemeFilterStrength};
 use okshell_style::user_css::style_utils::list_available_styles;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;

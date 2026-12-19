@@ -1,6 +1,8 @@
-use reactive_stores::{KeyMap, Patch, PatchField, Store, StorePath};
+use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::schema::common::impl_patch_field;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
@@ -67,20 +69,7 @@ pub enum MenuAnimationStyle {
     Zoom,
 }
 
-impl PatchField for MenuAnimationStyle {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(MenuAnimationStyle);
 
 impl MenuAnimationStyle {
     pub fn slides(self) -> bool {
@@ -144,20 +133,7 @@ pub enum Ease {
     InOut,
 }
 
-impl PatchField for Ease {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(Ease);
 
 impl Ease {
     pub fn to_index(&self) -> u32 {
@@ -205,20 +181,7 @@ pub enum EaseType {
     Spring,
 }
 
-impl PatchField for EaseType {
-    fn patch_field(
-        &mut self,
-        new: Self,
-        path: &StorePath,
-        notify: &mut dyn FnMut(&StorePath),
-        _keys: Option<&KeyMap>,
-    ) {
-        if *self != new {
-            *self = new;
-            notify(path);
-        }
-    }
-}
+impl_patch_field!(EaseType);
 
 impl EaseType {
     /// Maps linear progress `t` in [0, 1] to eased progress.

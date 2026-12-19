@@ -7,11 +7,11 @@ use crate::menu_settings::menu_widget_list::{
 use crate::settings_navigator::SettingsNavigator;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
-use okshell_config::schema::config::{
-    ConfigStoreFields, Menu, MenuStoreFields, Menus, MenusStoreFields, ScreenshareMenuStoreFields,
+use okshell_config::schema::common::Position;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::{
+    Menu, MenuStoreFields, MenuWidget, Menus, MenusStoreFields, ScreenshareMenuStoreFields,
 };
-use okshell_config::schema::menu_widgets::MenuWidget;
-use okshell_config::schema::position::Position;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};

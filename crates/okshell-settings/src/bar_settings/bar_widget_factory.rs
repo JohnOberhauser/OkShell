@@ -1,5 +1,5 @@
 use crate::bar_settings::widget_config;
-use okshell_config::schema::bar_widgets::BarWidget;
+use okshell_config::schema::bars::BarWidget;
 use relm4::factory::{DynamicIndex, FactoryComponent};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{FactorySender, gtk};

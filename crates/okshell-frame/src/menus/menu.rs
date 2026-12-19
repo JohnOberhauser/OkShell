@@ -26,10 +26,9 @@ use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
 use okshell_common::scoped_effects::EffectScope;
-use okshell_config::schema::config::{
-    BarsStoreFields, ConfigStoreFields, FrameStoreFields, MenuStoreFields, MenusStoreFields,
-};
-use okshell_config::schema::menu_widgets::MenuWidget;
+use okshell_config::schema::bars::{BarsStoreFields, FrameStoreFields};
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::{MenuStoreFields, MenuWidget, MenusStoreFields};
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::Get;
 use relm4::{
