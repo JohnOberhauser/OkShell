@@ -1,30 +1,9 @@
 use crate::menus::builder::build_widget;
-use crate::menus::menu_widgets::app_launcher::app_launcher::{AppLauncherInput, AppLauncherModel};
-use crate::menus::menu_widgets::audio_in::audio_in_menu_widget::{
-    AudioInMenuWidgetInput, AudioInMenuWidgetModel,
-};
-use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
-    AudioOutMenuWidgetInput, AudioOutMenuWidgetModel,
-};
-use crate::menus::menu_widgets::bluetooth::bluetooth_menu_widget::{
-    BluetoothMenuWidgetInput, BluetoothMenuWidgetModel,
-};
-use crate::menus::menu_widgets::network::network_menu_widget::{
-    NetworkMenuWidgetInput, NetworkMenuWidgetModel,
-};
-use crate::menus::menu_widgets::power_profile::power_profile_menu_widget::{
-    PowerProfileMenuWidgetInput, PowerProfileMenuWidgetModel,
-};
 use crate::menus::menu_widgets::screenshare::screenshare_menu_widget::{
     ScreenshareMenuWidgetInit, ScreenshareMenuWidgetInput, ScreenshareMenuWidgetModel,
     ScreenshareMenuWidgetOutput,
 };
-use crate::menus::menu_widgets::screenshot::screenshot_menu_widget::{
-    ScreenshotMenuWidgetInput, ScreenshotMenuWidgetModel,
-};
-use crate::menus::menu_widgets::wallpaper::wallpaper_menu_widget::{
-    WallpaperMenuWidgetInput, WallpaperMenuWidgetModel,
-};
+use crate::menus::reveal::notify_reveal;
 use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
@@ -326,81 +305,8 @@ impl Component for MenuModel {
     ) {
         match message {
             MenuInput::RevealChanged(visible) => {
-                // Let widgets that care know they are being revealed
-                for controller in &self.widget_controllers {
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<AppLauncherModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(AppLauncherInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<NetworkMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(NetworkMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<BluetoothMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(BluetoothMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<AudioOutMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(AudioOutMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<AudioInMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(AudioInMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<PowerProfileMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(PowerProfileMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<ScreenshotMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(ScreenshotMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<ScreenshareMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(ScreenshareMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                    if let Some(controller) =
-                        controller.downcast_ref::<Controller<WallpaperMenuWidgetModel>>()
-                    {
-                        controller
-                            .sender()
-                            .send(WallpaperMenuWidgetInput::ParentRevealChanged(visible))
-                            .ok();
-                    }
-                }
+                // Let widgets that care (including ones inside containers) know.
+                notify_reveal(&self.widget_controllers, visible);
             }
             MenuInput::SetWidget(menu_widgets) => {
                 clear_box(&widgets.widget_container);

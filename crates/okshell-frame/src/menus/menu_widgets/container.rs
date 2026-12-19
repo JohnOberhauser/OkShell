@@ -1,5 +1,6 @@
 use crate::menus::builder::build_widget;
 use crate::menus::menu::MenuModel;
+use crate::menus::reveal::notify_reveal;
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_config::schema::common::Orientation;
 use okshell_config::schema::menus::ContainerConfig;
@@ -14,7 +15,10 @@ pub(crate) struct ContainerModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum ContainerInput {}
+pub(crate) enum ContainerInput {
+    /// The menu holding this container was revealed or hidden; passed on to the children.
+    ParentRevealChanged(bool),
+}
 
 #[derive(Debug)]
 pub(crate) enum ContainerOutput {}
@@ -80,5 +84,13 @@ impl SimpleComponent for ContainerModel {
         }
 
         ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+        match message {
+            ContainerInput::ParentRevealChanged(visible) => {
+                notify_reveal(&self.widget_controllers, visible);
+            }
+        }
     }
 }
