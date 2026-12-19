@@ -69,7 +69,7 @@ impl Component for ScreenRecordMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "screen-recording-menu-widget",
+            set_css_classes: &["screen-recording-menu-widget", "border-surface", "padding-md"],
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
 
@@ -82,90 +82,82 @@ impl Component for ScreenRecordMenuWidgetModel {
             model.audio_row.widget().clone() {},
 
             gtk::Box {
+                add_css_class: "big-button-row",
                 set_margin_top: 8,
-                set_orientation: gtk::Orientation::Vertical,
-                set_halign: gtk::Align::Center,
-                set_spacing: 16,
+                set_orientation: gtk::Orientation::Horizontal,
+                set_homogeneous: true,
+                set_hexpand: true,
+                set_spacing: 8,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 32,
-
-                    #[template]
-                    BigButton {
-                        #[watch]
-                        set_sensitive: model.recording_handle.is_none(),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenRecordMenuWidgetInput::AllClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-all-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: &t!("common-all"),
-                        },
+                #[template]
+                BigButton {
+                    #[watch]
+                    set_sensitive: model.recording_handle.is_none(),
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenRecordMenuWidgetInput::AllClicked);
                     },
 
-                    #[template]
-                    BigButton {
-                        #[watch]
-                        set_sensitive: model.recording_handle.is_none(),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenRecordMenuWidgetInput::MonitorClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-monitor-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: &t!("common-monitor"),
-                        },
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-all-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: &t!("common-all"),
                     },
                 },
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 32,
-
-                    #[template]
-                    BigButton {
-                        #[watch]
-                        set_sensitive: model.recording_handle.is_none(),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenRecordMenuWidgetInput::WindowClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-window-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: &t!("common-window"),
-                        },
+                #[template]
+                BigButton {
+                    #[watch]
+                    set_sensitive: model.recording_handle.is_none(),
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenRecordMenuWidgetInput::MonitorClicked);
                     },
 
-                    #[template]
-                    BigButton {
-                        #[watch]
-                        set_sensitive: model.recording_handle.is_none(),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenRecordMenuWidgetInput::AreaClicked);
-                        },
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-monitor-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: &t!("common-monitor"),
+                    },
+                },
 
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-area-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: &t!("common-area"),
-                        },
+                #[template]
+                BigButton {
+                    #[watch]
+                    set_sensitive: model.recording_handle.is_none(),
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenRecordMenuWidgetInput::WindowClicked);
+                    },
+
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-window-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: &t!("common-window"),
+                    },
+                },
+
+                #[template]
+                BigButton {
+                    #[watch]
+                    set_sensitive: model.recording_handle.is_none(),
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenRecordMenuWidgetInput::AreaClicked);
+                    },
+
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-area-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: &t!("common-area"),
                     },
                 },
             },

@@ -68,10 +68,12 @@ impl Component for ScreenshareMenuWidgetModel {
             },
 
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 32,
+                add_css_class: "big-button-row",
                 set_focusable: true,
-                set_align: gtk::Align::Center,
+                set_orientation: gtk::Orientation::Horizontal,
+                set_homogeneous: true,
+                set_hexpand: true,
+                set_spacing: 8,
 
                 #[template]
                 #[name = "monitor_button"]
@@ -105,13 +107,6 @@ impl Component for ScreenshareMenuWidgetModel {
                         set_label: &t!("common-area"),
                     },
                 },
-            },
-
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 32,
-                set_focusable: true,
-                set_align: gtk::Align::Center,
 
                 #[template]
                 BigButton {
@@ -128,7 +123,6 @@ impl Component for ScreenshareMenuWidgetModel {
                         set_label: &t!("screenshare-workspace"),
                     },
                 },
-
             },
 
             #[name = "programs_box"]

@@ -10,6 +10,6 @@ pub struct SpacerConfig {
 
 impl Default for SpacerConfig {
     fn default() -> Self {
-        Self { size: 16 }
+        Self { size: 20 }
     }
 }

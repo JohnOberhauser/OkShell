@@ -10,7 +10,11 @@ pub struct SaveOptionRow {
 
 impl OptionItem for SaveOptionRow {
     fn label(&self) -> String {
-        save_target_label(&self.value)
+        match self.value {
+            OutputTarget::FileAndClipboard => t!("screenshot-menu-save-option-file-and-clipboard"),
+            OutputTarget::File => t!("screenshot-menu-save-option-file"),
+            OutputTarget::Clipboard => t!("screenshot-menu-save-option-clipboard"),
+        }
     }
 
     fn icon_name(&self) -> Option<String> {
@@ -24,6 +28,7 @@ impl OptionItem for SaveOptionRow {
 
 pub type SaveOptionsList = OptionsList<SaveOptionRow>;
 
+/// Title of the save row; the options below it use the `screenshot-menu-save-option-*` strings.
 pub fn save_target_label(target: &OutputTarget) -> String {
     match target {
         OutputTarget::FileAndClipboard => t!("screenshot-menu-save-file-and-clipboard"),

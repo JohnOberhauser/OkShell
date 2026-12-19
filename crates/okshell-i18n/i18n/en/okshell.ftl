@@ -419,9 +419,13 @@ screenshare-workspace = Workspace
 ## Screenshot menu widget
 
 screenshot-menu-title = Screenshot
-screenshot-menu-save-file-and-clipboard = Save to file and clipboard
-screenshot-menu-save-file = Save to file
-screenshot-menu-save-clipboard = Save to clipboard
+# Title of the save row; the options below it use screenshot-menu-save-option-*.
+screenshot-menu-save-file-and-clipboard = Save: File & clipboard
+screenshot-menu-save-file = Save: File
+screenshot-menu-save-clipboard = Save: Clipboard
+screenshot-menu-save-option-file-and-clipboard = File & clipboard
+screenshot-menu-save-option-file = File
+screenshot-menu-save-option-clipboard = Clipboard
 screenshot-menu-delay-option = { $seconds ->
     [one] { $seconds } second
    *[other] { $seconds } seconds

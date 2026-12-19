@@ -93,7 +93,7 @@ impl Default for Menus {
                 position: Position::Left,
                 widgets: vec![
                     MenuWidget::Screenshots,
-                    MenuWidget::Divider,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::ScreenRecording,
                 ],
                 minimum_width: 410,
