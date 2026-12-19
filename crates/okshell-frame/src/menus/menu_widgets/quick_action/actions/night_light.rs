@@ -1,5 +1,4 @@
-use okshell_gamma::{GammaState, gamma_service};
-use relm4::gtk::glib;
+use okshell_gamma::gamma_service;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -11,7 +10,6 @@ pub(crate) struct NightLightModel {
 #[derive(Debug)]
 pub(crate) enum NightLightInput {
     Clicked,
-    GammaStateChanged(GammaState),
 }
 
 #[derive(Debug)]
@@ -20,7 +18,9 @@ pub(crate) enum NightLightOutput {}
 pub(crate) struct NightLightInit {}
 
 #[derive(Debug)]
-pub(crate) enum NightLightCommandOutput {}
+pub(crate) enum NightLightCommandOutput {
+    EnabledChanged(bool),
+}
 
 #[relm4::component(pub)]
 impl Component for NightLightModel {
@@ -63,20 +63,27 @@ impl Component for NightLightModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let state = gamma_service().state();
-
-        let sender_clone = sender.clone();
         let mut rx = gamma_service().subscribe();
-        glib::spawn_future_local(async move {
-            while rx.changed().await.is_ok() {
-                let state = rx.borrow_and_update().clone();
-                sender_clone.input(NightLightInput::GammaStateChanged(state));
-            }
+        let enabled = rx.borrow_and_update().enabled;
+
+        // Stops when the widget is dropped, e.g. when the menu is rebuilt.
+        sender.command(|out, shutdown| {
+            shutdown
+                .register(async move {
+                    while rx.changed().await.is_ok() {
+                        let enabled = rx.borrow_and_update().enabled;
+                        if out
+                            .send(NightLightCommandOutput::EnabledChanged(enabled))
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                })
+                .drop_on_shutdown()
         });
 
-        let model = NightLightModel {
-            enabled: state.enabled,
-        };
+        let model = NightLightModel { enabled };
 
         let widgets = view_output!();
 
@@ -95,20 +102,22 @@ impl Component for NightLightModel {
                 let gamma_service = gamma_service();
                 gamma_service.set_enabled(!self.enabled);
             }
-            NightLightInput::GammaStateChanged(state) => {
-                self.enabled = state.enabled;
-            }
         }
 
         self.update_view(widgets, sender);
     }
 
-    fn update_cmd(
+    fn update_cmd_with_view(
         &mut self,
+        widgets: &mut Self::Widgets,
         message: Self::CommandOutput,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
-        match message {}
+        match message {
+            NightLightCommandOutput::EnabledChanged(enabled) => self.enabled = enabled,
+        }
+
+        self.update_view(widgets, sender);
     }
 }

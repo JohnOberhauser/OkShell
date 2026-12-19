@@ -35,6 +35,7 @@ widget_enum! {
         Logout => "Logout",
         MemoryUsage => "Memory Usage",
         Network => "Network",
+        NightLight => "Night Light",
         Notifications => "Notifications",
         PowerProfile => "Power Profile",
         QuickSettings(QuickSettingsConfig) => "Quick Settings",

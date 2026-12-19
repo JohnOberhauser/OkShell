@@ -20,6 +20,7 @@ use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel};
 use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel};
+use crate::bars::bar_widgets::night_light::{NightLightInit, NightLightModel};
 use crate::bars::bar_widgets::notifications::{
     NotificationsInit, NotificationsModel, NotificationsOutput,
 };
@@ -763,6 +764,11 @@ impl BarModel {
                     }),
             ),
             BarWidget::Network => Box::new(NetworkModel::builder().launch(NetworkInit {}).detach()),
+            BarWidget::NightLight => Box::new(
+                NightLightModel::builder()
+                    .launch(NightLightInit { orientation })
+                    .detach(),
+            ),
             BarWidget::Notifications => Box::new(
                 NotificationsModel::builder()
                     .launch(NotificationsInit { orientation })
