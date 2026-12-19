@@ -9,7 +9,7 @@ use wayland_protocols_wlr::gamma_control::v1::client::{
     zwlr_gamma_control_manager_v1, zwlr_gamma_control_v1,
 };
 
-use crate::{GammaState, TEMP_NEUTRAL, ramp::build_ramp};
+use crate::{GammaState, ramp::build_ramp};
 
 struct Output {
     wl: wl_output::WlOutput,
@@ -170,11 +170,7 @@ impl GammaManager {
 
     /// Apply `state` to every output.
     pub fn apply(&mut self, state: &GammaState) -> Result<()> {
-        let temp = if state.enabled {
-            state.night_temp
-        } else {
-            TEMP_NEUTRAL
-        };
+        let temp = state.target_temp();
 
         // Keep all fds alive in this Vec until after the roundtrip.
         // set_gamma() only queues the request; the compositor reads the fd

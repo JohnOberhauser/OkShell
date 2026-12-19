@@ -3232,6 +3232,8 @@ version = "0.20.0"
 dependencies = [
  "anyhow",
  "libc 1.0.0-alpha.4",
+ "okshell-config",
+ "reactive_graph",
  "tokio",
  "wayland-client",
  "wayland-protocols-wlr",

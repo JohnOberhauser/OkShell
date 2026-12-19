@@ -1,6 +1,7 @@
 use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
 use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
 use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
+use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::theme_settings::theme_settings::{ThemeSettingsInit, ThemeSettingsModel};
 use crate::wallpaper_settings::{WallpaperSettingsInit, WallpaperSettingsModel};
@@ -15,7 +16,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 6] = [
+const SECTIONS: [Section; 7] = [
     Section {
         name: "general",
         label: "General",
@@ -30,6 +31,11 @@ const SECTIONS: [Section; 6] = [
         name: "wallpaper",
         label: "Wallpaper",
         icon: "wallpaper-symbolic",
+    },
+    Section {
+        name: "night_light",
+        label: "Night Light",
+        icon: "nightlight-symbolic",
     },
     Section {
         name: "bar",
@@ -51,6 +57,7 @@ const SECTIONS: [Section; 6] = [
 pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
     wallpaper_settings_controller: Controller<WallpaperSettingsModel>,
+    night_light_settings_controller: Controller<NightLightSettingsModel>,
     theme_settings_controller: Controller<ThemeSettingsModel>,
     bar_settings_controller: Controller<BarSettingsModel>,
     menu_settings_controller: Controller<MenuSettingsModel>,
@@ -143,6 +150,9 @@ impl Component for SettingsWindowModel {
             wallpaper_settings_controller: WallpaperSettingsModel::builder()
                 .launch(WallpaperSettingsInit {})
                 .detach(),
+            night_light_settings_controller: NightLightSettingsModel::builder()
+                .launch(NightLightSettingsInit {})
+                .detach(),
             theme_settings_controller: ThemeSettingsModel::builder()
                 .launch(ThemeSettingsInit {})
                 .detach(),
@@ -218,6 +228,11 @@ impl SettingsWindowModel {
             "general" => self.general_settings_controller.widget().clone().upcast(),
             "theme" => self.theme_settings_controller.widget().clone().upcast(),
             "wallpaper" => self.wallpaper_settings_controller.widget().clone().upcast(),
+            "night_light" => self
+                .night_light_settings_controller
+                .widget()
+                .clone()
+                .upcast(),
             "bar" => self.bar_settings_controller.widget().clone().upcast(),
             "menus" => self.menu_settings_controller.widget().clone().upcast(),
             "notifications" => self

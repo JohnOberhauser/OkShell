@@ -5,6 +5,7 @@ pub mod common;
 pub mod config;
 pub mod general;
 pub mod menus;
+pub mod night_light;
 pub mod notifications;
 pub mod theme;
 pub mod wallpaper;

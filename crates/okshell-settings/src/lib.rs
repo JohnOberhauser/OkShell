@@ -6,6 +6,7 @@ use std::cell::RefCell;
 mod bar_settings;
 mod general_settings;
 mod menu_settings;
+mod night_light_settings;
 mod notification_settings;
 pub mod settings;
 mod settings_clamp;

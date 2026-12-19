@@ -10,6 +10,8 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 libc.workspace = true
+okshell-config.workspace = true
+reactive_graph.workspace = true
 tokio.workspace = true
 wayland-client.workspace = true
 wayland-protocols-wlr.workspace = true

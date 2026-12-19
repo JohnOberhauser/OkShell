@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use tokio::sync::watch;
 
-use crate::{GammaState, TEMP_NEUTRAL, wayland::GammaManager};
+use crate::{GammaState, clamp_temp, wayland::GammaManager};
 
 const TRANSITION_MS: u64 = 500;
 /// Interval between ramp updates — ~60fps.
@@ -21,8 +21,7 @@ struct Inner {
 }
 
 impl GammaService {
-    pub fn start() -> Result<Self> {
-        let initial = GammaState::default();
+    pub fn start(initial: GammaState) -> Result<Self> {
         let (tx, rx) = watch::channel(initial);
 
         std::thread::Builder::new()
@@ -46,24 +45,40 @@ impl GammaService {
         self.inner.tx.borrow().enabled
     }
 
+    pub fn default_temp(&self) -> u32 {
+        self.inner.tx.borrow().default_temp
+    }
+
     pub fn night_temp(&self) -> u32 {
         self.inner.tx.borrow().night_temp
     }
 
     pub fn set_enabled(&self, enabled: bool) {
-        self.inner.tx.send_modify(|s| s.enabled = enabled);
+        self.inner
+            .tx
+            .send_if_modified(|s| replace(&mut s.enabled, enabled));
+    }
+
+    pub fn set_default_temp(&self, temp_k: u32) {
+        let clamped = clamp_temp(temp_k);
+        self.inner
+            .tx
+            .send_if_modified(|s| replace(&mut s.default_temp, clamped));
     }
 
     pub fn set_night_temp(&self, temp_k: u32) {
-        let clamped = temp_k.clamp(crate::TEMP_MIN, crate::TEMP_MAX);
-        self.inner.tx.send_modify(|s| s.night_temp = clamped);
+        let clamped = clamp_temp(temp_k);
+        self.inner
+            .tx
+            .send_if_modified(|s| replace(&mut s.night_temp, clamped));
     }
 
     // ── Observation ───────────────────────────────────────────────────────────
 
     /// Subscribe to state changes.
     ///
-    /// The returned receiver yields whenever `enabled` or `night_temp` changes.
+    /// The returned receiver yields whenever `enabled`, `default_temp` or
+    /// `night_temp` changes.
     /// Use `receiver.changed().await` in async contexts.
     ///
     /// # GTK / Relm4 usage
@@ -90,7 +105,7 @@ fn run_wayland_thread(mut rx: watch::Receiver<GammaState>) -> Result<()> {
 
     // The temperature currently applied to the compositor.
     let initial = rx.borrow_and_update().clone();
-    let start_temp = target_temp(&initial);
+    let start_temp = initial.target_temp();
     mgr.apply_temp(start_temp)?;
     let mut current_temp = start_temp;
 
@@ -106,7 +121,7 @@ fn run_wayland_thread(mut rx: watch::Receiver<GammaState>) -> Result<()> {
         // outer loop can restart from the updated current_temp.
         loop {
             let state = rx.borrow_and_update().clone();
-            let target = target_temp(&state);
+            let target = state.target_temp();
 
             if current_temp == target {
                 // Already there, nothing to do.
@@ -142,12 +157,13 @@ fn run_wayland_thread(mut rx: watch::Receiver<GammaState>) -> Result<()> {
     Ok(())
 }
 
-fn target_temp(state: &GammaState) -> u32 {
-    if state.enabled {
-        state.night_temp
-    } else {
-        TEMP_NEUTRAL
+/// Sets `*field` to `value`, returning whether it changed.
+fn replace<T: PartialEq>(field: &mut T, value: T) -> bool {
+    if *field == value {
+        return false;
     }
+    *field = value;
+    true
 }
 
 /// Linear interpolation between two Kelvin values.
