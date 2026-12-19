@@ -7,6 +7,7 @@
 
 common-settings = Settings
 common-change = Change
+common-reset = Reset
 common-add = Add
 common-filter-strength-description = Higher values apply the theme colors more strongly.
 common-in-pixels = In pixels.
@@ -53,6 +54,11 @@ general-coordinates = Coordinates
 general-city = City
 general-units = Units
 general-units-description = Units for temperatures and other weather values.
+general-captures-section = Screenshots & recordings
+general-screenshot-folder = Screenshot folder
+general-recording-folder = Recording folder
+general-choose-screenshot-folder = Choose screenshot folder
+general-choose-recording-folder = Choose recording folder
 general-profile-active = Active
 general-profile-activate = Activate
 general-profile-more-actions = More actions

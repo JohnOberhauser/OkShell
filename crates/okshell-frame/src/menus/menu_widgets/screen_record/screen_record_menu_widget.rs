@@ -22,6 +22,8 @@ use crate::menus::menu_widgets::screenshot::delay_option::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::watch;
+use okshell_config::config_manager::config_manager;
+use okshell_config::schema::config::ConfigStoreFields;
 use okshell_i18n::t;
 use okshell_screenshot::record::{RecordHandle, RecordResult};
 use okshell_screenshot::{CaptureArea, RecordFormat, ScreenRecordRequest};
@@ -551,6 +553,12 @@ impl ScreenRecordMenuWidgetModel {
                 area,
                 audio,
                 format: self.format,
+                // Read at start time so a changed setting applies immediately.
+                save_dir: config_manager()
+                    .config()
+                    .general()
+                    .get_untracked()
+                    .screen_recording_dir(),
             },
             delay,
             move |handle_result| match handle_result {

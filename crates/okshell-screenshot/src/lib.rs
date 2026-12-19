@@ -11,7 +11,7 @@ pub use selectors::area_selector::select_region;
 
 use crate::common::*;
 use crate::record::{RecordHandle, RecordResult, WfRecorderArgs, start_recording};
-use crate::utils::{default_screenshot_path, query_outputs};
+use crate::utils::{query_outputs, screenshot_path};
 use gtk4::glib;
 use image::ImageEncoder;
 use selectors::area_selector::RegionSelection;
@@ -68,6 +68,8 @@ pub struct ScreenshotRequest {
     pub target: OutputTarget,
     /// Draw the mouse pointer into the screenshot.
     pub include_cursor: bool,
+    /// Folder to save into when `target` includes a file. Created if missing.
+    pub save_dir: PathBuf,
 }
 
 /// File type for screen recordings.
@@ -86,6 +88,8 @@ pub struct ScreenRecordRequest {
     /// none; more than one are mixed into a single track.
     pub audio: Vec<String>,
     pub format: RecordFormat,
+    /// Folder to save into. Created if missing.
+    pub save_dir: PathBuf,
 }
 
 #[derive(Debug, Clone)]
@@ -159,6 +163,7 @@ where
                     on_started(Ok(start_recording(
                         request.audio,
                         request.format,
+                        request.save_dir.clone(),
                         args,
                         settle,
                         on_done,
@@ -178,6 +183,7 @@ where
                 on_started(Ok(start_recording(
                     request.audio,
                     request.format,
+                    request.save_dir.clone(),
                     args,
                     settle,
                     on_done,
@@ -198,6 +204,7 @@ where
                         on_started(Ok(start_recording(
                             request.audio,
                             request.format,
+                            request.save_dir.clone(),
                             args,
                             settle,
                             on_done,
@@ -223,6 +230,7 @@ where
                     on_started(Ok(start_recording(
                         request.audio,
                         request.format,
+                        request.save_dir.clone(),
                         args,
                         settle,
                         on_done,
@@ -244,6 +252,7 @@ where
                             on_started(Ok(start_recording(
                                 request.audio,
                                 request.format,
+                                request.save_dir.clone(),
                                 args,
                                 settle,
                                 on_done,
@@ -257,6 +266,7 @@ where
                 on_started(Ok(start_recording(
                     request.audio,
                     request.format,
+                    request.save_dir,
                     WfRecorderArgs::All,
                     delay,
                     on_done,
@@ -271,13 +281,17 @@ where
     F: FnOnce(Result<ScreenshotResult>) + Send + 'static,
 {
     let cursor = request.include_cursor;
+    let save = SaveTo {
+        target: request.target,
+        dir: request.save_dir,
+    };
     match request.area {
         CaptureArea::SelectRegion => {
             let outputs = match query_outputs() {
                 Ok(o) => o,
                 Err(e) => return on_done(Err(e)),
             };
-            let target = request.target.clone();
+            let target = save.clone();
             select_region(&outputs, move |region_result| match region_result {
                 Ok(region) => {
                     remember_region(&region);
@@ -302,7 +316,7 @@ where
                         .with_cursor(cursor)
                         .capture_region(&region)
                 },
-                request.target,
+                save,
                 delay,
                 on_done,
             ),
@@ -313,7 +327,7 @@ where
                 Ok(o) => o,
                 Err(e) => return on_done(Err(e)),
             };
-            let target = request.target.clone();
+            let target = save.clone();
             monitor_selector::select_monitor(
                 &outputs,
                 move |monitor_result| match monitor_result {
@@ -336,7 +350,7 @@ where
                 Ok(o) => o,
                 Err(e) => return on_done(Err(e)),
             };
-            let target = request.target.clone();
+            let target = save.clone();
             window_selector::select_window(&outputs, move |window_result| match window_result {
                 Ok(win) => capture_and_finish_async(
                     move || {
@@ -354,7 +368,7 @@ where
         CaptureArea::All => {
             capture_and_finish_async(
                 move || CaptureBackend::new()?.with_cursor(cursor).capture_all(),
-                request.target,
+                save,
                 delay,
                 on_done,
             );
@@ -362,7 +376,14 @@ where
     }
 }
 
-fn capture_and_finish_async<C, F>(capture: C, target: OutputTarget, delay: Duration, on_done: F)
+/// What to do with a captured image: where it goes, and the folder for files.
+#[derive(Debug, Clone)]
+struct SaveTo {
+    target: OutputTarget,
+    dir: PathBuf,
+}
+
+fn capture_and_finish_async<C, F>(capture: C, target: SaveTo, delay: Duration, on_done: F)
 where
     C: FnOnce() -> Result<image::RgbaImage> + Send + 'static,
     F: FnOnce(Result<ScreenshotResult>) + Send + 'static,
@@ -378,10 +399,10 @@ where
     });
 }
 
-fn finish_capture(image: image::RgbaImage, target: &OutputTarget) -> Result<ScreenshotResult> {
-    match target {
+fn finish_capture(image: image::RgbaImage, save: &SaveTo) -> Result<ScreenshotResult> {
+    match save.target {
         OutputTarget::FileAndClipboard => {
-            let path = default_screenshot_path();
+            let path = screenshot_path(&save.dir);
             save_to_file(&image, &path)?;
             copy_to_clipboard(&image)?;
             Ok(ScreenshotResult {
@@ -390,7 +411,7 @@ fn finish_capture(image: image::RgbaImage, target: &OutputTarget) -> Result<Scre
             })
         }
         OutputTarget::File => {
-            let path = default_screenshot_path();
+            let path = screenshot_path(&save.dir);
             save_to_file(&image, &path)?;
             Ok(ScreenshotResult {
                 saved_path: Some(path),

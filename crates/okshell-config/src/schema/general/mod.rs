@@ -1,7 +1,9 @@
 mod location_query;
+mod save_dirs;
 mod temperature_unit;
 
 pub use location_query::*;
+pub use save_dirs::{default_screen_recording_dir, default_screenshot_dir};
 pub use temperature_unit::*;
 
 use reactive_stores::{Patch, Store};
@@ -16,6 +18,10 @@ pub struct General {
     pub clock_format_24_h: bool,
     pub weather_location_query: LocationQueryConfig,
     pub temperature_unit: TemperatureUnitConfig,
+    /// Folder for screenshots; unset means `~/Pictures/Screenshots`. `~` is expanded.
+    pub screenshot_directory: Option<String>,
+    /// Folder for screen recordings; unset means `~/Videos/ScreenRecordings`. `~` is expanded.
+    pub screen_recording_directory: Option<String>,
 }
 
 impl Default for General {
@@ -27,6 +33,8 @@ impl Default for General {
                 lon: OrdF64(0.0),
             },
             temperature_unit: TemperatureUnitConfig::Metric,
+            screenshot_directory: None,
+            screen_recording_directory: None,
         }
     }
 }

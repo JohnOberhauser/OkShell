@@ -3565,7 +3565,6 @@ name = "okshell-screenshot"
 version = "0.20.0"
 dependencies = [
  "anyhow",
- "dirs",
  "gtk4",
  "gtk4-layer-shell",
  "image",

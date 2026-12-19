@@ -1,6 +1,6 @@
 use crate::RecordFormat;
 use crate::audio_mix::AudioMix;
-use crate::utils::default_recording_path;
+use crate::utils::recording_path;
 use anyhow::Result;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
@@ -49,6 +49,7 @@ impl RecordHandle {
 pub(crate) fn start_recording(
     audio: Vec<String>,
     format: RecordFormat,
+    save_dir: PathBuf,
     args: WfRecorderArgs,
     delay: Duration,
     on_done: impl FnOnce(Result<RecordResult>) + Send + 'static,
@@ -73,7 +74,7 @@ pub(crate) fn start_recording(
             );
         }
 
-        let final_path = default_recording_path();
+        let final_path = recording_path(&save_dir);
         // ensure dir exists
         if let Some(parent) = final_path.parent() {
             let _ = std::fs::create_dir_all(parent);

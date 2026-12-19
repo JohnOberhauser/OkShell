@@ -325,6 +325,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         area: CaptureArea::All,
                         target: self.save_option.clone(),
                         include_cursor: self.include_cursor,
+                        save_dir: screenshot_save_dir(),
                     },
                     Duration::from_secs(self.delay as u64).max(Duration::from_millis(500)),
                     |result| match result {
@@ -340,6 +341,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         area: CaptureArea::SelectMonitor,
                         target: self.save_option.clone(),
                         include_cursor: self.include_cursor,
+                        save_dir: screenshot_save_dir(),
                     },
                     Duration::from_secs(self.delay as u64),
                     move |result| match result {
@@ -355,6 +357,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         area: CaptureArea::SelectWindow,
                         target: self.save_option.clone(),
                         include_cursor: self.include_cursor,
+                        save_dir: screenshot_save_dir(),
                     },
                     Duration::from_secs(self.delay as u64),
                     move |result| match result {
@@ -378,6 +381,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         area: CaptureArea::LastRegion,
                         target: self.save_option.clone(),
                         include_cursor: self.include_cursor,
+                        save_dir: screenshot_save_dir(),
                     },
                     // No selection overlay here, so give the menu time to close first.
                     Duration::from_secs(self.delay as u64).max(Duration::from_millis(500)),
@@ -394,6 +398,7 @@ impl Component for ScreenshotMenuWidgetModel {
                         area: CaptureArea::SelectRegion,
                         target: self.save_option.clone(),
                         include_cursor: self.include_cursor,
+                        save_dir: screenshot_save_dir(),
                     },
                     Duration::from_secs(self.delay as u64),
                     |result| match result {
@@ -408,6 +413,17 @@ impl Component for ScreenshotMenuWidgetModel {
         // #[watch] bindings (e.g. the repeat-area row's visibility) here.
         self.update_view(widgets, sender);
     }
+}
+
+/// The screenshot folder from settings, read at capture time so changes apply immediately.
+fn screenshot_save_dir() -> std::path::PathBuf {
+    use okshell_config::schema::config::ConfigStoreFields;
+    use reactive_graph::traits::GetUntracked;
+    okshell_config::config_manager::config_manager()
+        .config()
+        .general()
+        .get_untracked()
+        .screenshot_dir()
 }
 
 fn complete_screenshot(result: ScreenshotResult) {

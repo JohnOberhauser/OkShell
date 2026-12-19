@@ -10,12 +10,14 @@ use okshell_config::errors::{
 use okshell_config::schema::common::OrdF64;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::{
-    GeneralStoreFields, LocationQueryConfig, LocationQueryType, TemperatureUnitConfig,
+    General, GeneralStoreFields, LocationQueryConfig, LocationQueryType, TemperatureUnitConfig,
 };
 use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::glib;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, PopoverExt, WidgetExt};
+use relm4::gtk::prelude::{
+    BoxExt, ButtonExt, CastNone, FileExt, OrientableExt, PopoverExt, WidgetExt,
+};
+use relm4::gtk::{gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
 
 pub(crate) struct GeneralSettingsModel {
@@ -35,6 +37,7 @@ pub(crate) struct GeneralSettingsModel {
     city_dialog: Option<Controller<TextEntryDialogModel>>,
     weather_unit_types: gtk::StringList,
     active_weather_unit_type: TemperatureUnitConfig,
+    save_dirs: SaveDirs,
     _effects: EffectScope,
 }
 
@@ -63,12 +66,52 @@ pub(crate) enum GeneralSettingsInput {
     CityChosen(String, String),
     WeatherUnitTypeSelected(TemperatureUnitConfig),
     WeatherUnitTypeEffect(TemperatureUnitConfig),
+    SaveDirsEffect(SaveDirs),
+    ChangeSaveDirClicked(SaveDirKind),
+    ResetSaveDirClicked(SaveDirKind),
 }
 
 #[derive(Debug)]
 pub(crate) enum GeneralSettingsOutput {}
 
 pub(crate) struct GeneralSettingsInit {}
+
+/// Which save-folder setting a row edits.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SaveDirKind {
+    Screenshots,
+    Recordings,
+}
+
+/// What the save-folder rows show.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SaveDirs {
+    screenshot_label: String,
+    screenshot_custom: bool,
+    recording_label: String,
+    recording_custom: bool,
+}
+
+impl SaveDirs {
+    fn from_general(general: &General) -> Self {
+        let is_set = |dir: &Option<String>| dir.as_deref().is_some_and(|d| !d.trim().is_empty());
+        SaveDirs {
+            screenshot_label: display_path(&general.screenshot_dir()),
+            screenshot_custom: is_set(&general.screenshot_directory),
+            recording_label: display_path(&general.screen_recording_dir()),
+            recording_custom: is_set(&general.screen_recording_directory),
+        }
+    }
+}
+
+/// Show the home folder as `~`, e.g. `~/Pictures/Screenshots`.
+fn display_path(path: &std::path::Path) -> String {
+    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(|p| p.to_path_buf())) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}
 
 #[derive(Debug)]
 pub(crate) enum GeneralSettingsCommandOutput {}
@@ -399,6 +442,115 @@ impl Component for GeneralSettingsModel {
                             },
                         },
                     },
+
+                    // ── Screenshots & recordings ────────────────────────
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: &t!("general-captures-section"),
+                            set_halign: gtk::Align::Start,
+                        },
+
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-screenshot-folder"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        #[watch]
+                                        set_label: &model.save_dirs.screenshot_label,
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_ellipsize: gtk::pango::EllipsizeMode::Middle,
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                    set_label: &t!("common-reset"),
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    set_visible: model.save_dirs.screenshot_custom,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ResetSaveDirClicked(SaveDirKind::Screenshots));
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                    set_label: &t!("common-change"),
+                                    set_valign: gtk::Align::Center,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ChangeSaveDirClicked(SaveDirKind::Screenshots));
+                                    },
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-recording-folder"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        #[watch]
+                                        set_label: &model.save_dirs.recording_label,
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_ellipsize: gtk::pango::EllipsizeMode::Middle,
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                    set_label: &t!("common-reset"),
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    set_visible: model.save_dirs.recording_custom,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ResetSaveDirClicked(SaveDirKind::Recordings));
+                                    },
+                                },
+
+                                gtk::Button {
+                                    set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                    set_label: &t!("common-change"),
+                                    set_valign: gtk::Align::Center,
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(GeneralSettingsInput::ChangeSaveDirClicked(SaveDirKind::Recordings));
+                                    },
+                                },
+                            },
+                        },
+                    },
                 },
             },
         }
@@ -446,6 +598,14 @@ impl Component for GeneralSettingsModel {
             sender_clone.input(GeneralSettingsInput::WeatherUnitTypeEffect(value));
         });
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let general = config_manager().config().general().get();
+            sender_clone.input(GeneralSettingsInput::SaveDirsEffect(
+                SaveDirs::from_general(&general),
+            ));
+        });
+
         let location_query_types = LocationQueryType::all()
             .iter()
             .map(|p| p.label())
@@ -482,6 +642,7 @@ impl Component for GeneralSettingsModel {
                 .general()
                 .temperature_unit()
                 .get_untracked(),
+            save_dirs: SaveDirs::from_general(&config_manager().config().general().get_untracked()),
             _effects: effects,
         };
 
@@ -742,6 +903,35 @@ impl Component for GeneralSettingsModel {
             }
             GeneralSettingsInput::WeatherUnitTypeEffect(unit) => {
                 self.active_weather_unit_type = unit;
+            }
+            GeneralSettingsInput::SaveDirsEffect(save_dirs) => {
+                self.save_dirs = save_dirs;
+            }
+            GeneralSettingsInput::ChangeSaveDirClicked(kind) => {
+                let title = match kind {
+                    SaveDirKind::Screenshots => t!("general-choose-screenshot-folder"),
+                    SaveDirKind::Recordings => t!("general-choose-recording-folder"),
+                };
+                let dialog = gtk::FileDialog::builder().title(title).modal(true).build();
+                dialog.select_folder(gtk::Window::NONE, gio::Cancellable::NONE, move |result| {
+                    if let Ok(file) = result
+                        && let Some(path) = file.path()
+                    {
+                        let dir = Some(path.to_string_lossy().to_string());
+                        config_manager().update_config(|config| match kind {
+                            SaveDirKind::Screenshots => config.general.screenshot_directory = dir,
+                            SaveDirKind::Recordings => {
+                                config.general.screen_recording_directory = dir
+                            }
+                        });
+                    }
+                });
+            }
+            GeneralSettingsInput::ResetSaveDirClicked(kind) => {
+                config_manager().update_config(|config| match kind {
+                    SaveDirKind::Screenshots => config.general.screenshot_directory = None,
+                    SaveDirKind::Recordings => config.general.screen_recording_directory = None,
+                });
             }
         }
 

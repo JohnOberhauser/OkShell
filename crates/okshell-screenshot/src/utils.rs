@@ -2,7 +2,7 @@ use crate::OutputInfo;
 use gtk4::prelude::{Cast, ListModelExt, MonitorExt};
 use okshell_services::hyprland_service;
 use relm4::gtk::gdk;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Try to find the GDK monitor matching a Hyprland output by connector name.
 pub(crate) fn find_gdk_monitor(
@@ -20,40 +20,25 @@ pub(crate) fn find_gdk_monitor(
     None
 }
 
-pub(crate) fn default_screenshot_path() -> PathBuf {
-    let dir = dirs::picture_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("Screenshots");
-
-    let now = time::OffsetDateTime::now_utc();
-    let timestamp = now
-        .format(
-            &time::format_description::parse_borrowed::<2>(
-                "[year]_[month]_[day]_[hour]_[minute]_[second]",
-            )
-            .unwrap(),
-        )
-        .unwrap_or_else(|_| "screenshot".into());
-
-    dir.join(format!("{timestamp}_screenshot.png"))
+/// `<dir>/<timestamp>_screenshot.png`.
+pub(crate) fn screenshot_path(dir: &Path) -> PathBuf {
+    dir.join(format!("{}_screenshot.png", timestamp("screenshot")))
 }
 
-pub(crate) fn default_recording_path() -> PathBuf {
-    let dir = dirs::video_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("ScreenRecordings");
+/// `<dir>/<timestamp>_record.mp4`.
+pub(crate) fn recording_path(dir: &Path) -> PathBuf {
+    dir.join(format!("{}_record.mp4", timestamp("record")))
+}
 
-    let now = time::OffsetDateTime::now_utc();
-    let timestamp = now
+fn timestamp(fallback: &str) -> String {
+    time::OffsetDateTime::now_utc()
         .format(
             &time::format_description::parse_borrowed::<2>(
                 "[year]_[month]_[day]_[hour]_[minute]_[second]",
             )
             .unwrap(),
         )
-        .unwrap_or_else(|_| "record".into());
-
-    dir.join(format!("{timestamp}_record.mp4"))
+        .unwrap_or_else(|_| fallback.into())
 }
 
 /// Query Hyprland for all connected outputs via hyprctl.

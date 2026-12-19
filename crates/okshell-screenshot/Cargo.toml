@@ -9,7 +9,6 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-dirs.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 image.workspace = true
