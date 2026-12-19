@@ -181,7 +181,7 @@ impl QuickActionListModel {
 
             action_group.add_action(&gio_action);
             menu.append(
-                Some(action.display_name()),
+                Some(&action.display_name()),
                 Some(&format!("quickaction.{action_name}")),
             );
         }

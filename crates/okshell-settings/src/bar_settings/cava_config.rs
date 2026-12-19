@@ -76,7 +76,10 @@ impl Component for CavaConfigModel {
                             },
                         },
 
-                        gtk::DropDown::from_strings(&CavaStyle::ALL.map(CavaStyle::display_name)) {
+                        gtk::DropDown::new(
+                            Some(CavaStyle::ALL.map(CavaStyle::display_name).into_iter().collect::<gtk::StringList>()),
+                            gtk::Expression::NONE,
+                        ) {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_selected: CavaStyle::ALL

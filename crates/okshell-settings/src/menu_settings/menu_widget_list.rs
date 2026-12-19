@@ -225,7 +225,7 @@ impl MenuWidgetListModel {
 
             action_group.add_action(&action);
             menu.append(
-                Some(widget.display_name()),
+                Some(&widget.display_name()),
                 Some(&format!("menuwidget.{action_name}")),
             );
         }

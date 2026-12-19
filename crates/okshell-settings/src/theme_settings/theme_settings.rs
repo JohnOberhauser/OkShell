@@ -1082,26 +1082,20 @@ impl Component for ThemeSettingsModel {
         let style_refs: Vec<&str> = style_sheets.iter().map(|s| s.as_str()).collect();
         let available_css = gtk::StringList::new(&style_refs);
 
-        let matugen_preferences = gtk::StringList::new(
-            &MatugenPreference::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_preferences = MatugenPreference::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
-        let matugen_types = gtk::StringList::new(
-            &MatugenType::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_types = MatugenType::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
-        let matugen_modes = gtk::StringList::new(
-            &MatugenMode::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_modes = MatugenMode::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
         let mut effects = EffectScope::new();
 

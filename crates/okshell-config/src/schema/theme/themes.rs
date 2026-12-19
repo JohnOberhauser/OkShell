@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 pub enum Themes {
@@ -74,7 +75,18 @@ pub enum Themes {
 impl_patch_field!(Themes);
 
 impl Themes {
-    pub fn label(&self) -> &'static str {
+    /// The name shown in the UI. Theme names are proper names and stay in
+    /// English, except for the two built-in schemes.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Default => t!("theme-name-default"),
+            Self::Wallpaper => t!("theme-name-wallpaper"),
+            other => other.proper_name().to_string(),
+        }
+    }
+
+    /// English names. `label()` translates the built-in schemes.
+    fn proper_name(&self) -> &'static str {
         match self {
             Self::Default => "Default",
             Self::Wallpaper => "Wallpaper",

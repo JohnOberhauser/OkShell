@@ -57,7 +57,10 @@ impl Component for BarToggleConfigModel {
                     },
                 },
 
-                gtk::DropDown::from_strings(&BarToggleAction::display_names()) {
+                gtk::DropDown::new(
+                    Some(BarToggleAction::display_names().into_iter().collect::<gtk::StringList>()),
+                    gtk::Expression::NONE,
+                ) {
                     set_width_request: 200,
                     set_valign: gtk::Align::Center,
                     set_selected: model.config.action.to_index(),

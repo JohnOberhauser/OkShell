@@ -1,3 +1,4 @@
+use okshell_i18n::t;
 use std::process::Stdio;
 use tokio::process::Command;
 use tokio::time::sleep;
@@ -69,9 +70,9 @@ async fn wl_copy(text: &str) -> anyhow::Result<()> {
 
 async fn notify(color: &str) {
     if let Err(e) = Command::new("notify-send")
-        .arg(format!("Copied color {color} to clipboard"))
+        .arg(t!("color-picker-copied", color = color))
         .arg("--app-name")
-        .arg("Color Picker")
+        .arg(t!("color-picker-app-name"))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()

@@ -11,6 +11,7 @@ license.workspace = true
 dirs.workspace = true
 figment.workspace = true
 notify.workspace = true
+okshell-i18n.workspace = true
 reactive_graph.workspace = true
 reactive_stores.workspace = true
 schemars.workspace = true

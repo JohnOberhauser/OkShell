@@ -28,7 +28,8 @@ pub(crate) fn open_config_page<M: 'static>(
     sender: &Sender<M>,
     on_change: impl Fn(MenuWidget) -> M + 'static,
 ) -> Option<PageId> {
-    let title = widget.display_name();
+    let display_name = widget.display_name();
+    let title = display_name.as_str();
     let subtitle = Some(context);
 
     let id = match widget {

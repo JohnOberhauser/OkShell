@@ -15,38 +15,40 @@ use crate::schema::common::{impl_patch_field, widget_enum};
 widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum MenuWidget {
-        AppLauncher => "App Launcher",
-        AudioInput => "Audio Input",
-        AudioOutput => "Audio Output",
-        Bluetooth => "Bluetooth",
-        Calendar => "Calendar",
-        Clipboard => "Clipboard",
-        Clock => "Clock",
-        Container(ContainerConfig) => "Container",
-        CpuUsage => "CPU Usage",
-        DiskUsage => "Disk Usage",
-        Divider => "Divider",
-        MediaPlayer => "Media Player",
-        MemoryUsage => "Memory Usage",
-        Network => "Network",
-        Notifications => "Notifications",
-        PowerProfiles => "Power Profiles",
-        QuickActions(QuickActionsConfig) => "Quick Actions",
-        Screenshots => "Screenshots",
-        ScreenRecording => "Screen Recording",
-        Spacer(SpacerConfig) => "Spacer",
-        ThemePicker => "Theme Picker",
-        Wallpaper => "Wallpaper",
-        Weather => "Weather",
-        WeatherDailyGraph => "Weather Daily Graph",
-        WeatherHourlyGraph => "Weather Hourly Graph",
+        AppLauncher => "menu-widget-app-launcher",
+        AudioInput => "menu-widget-audio-input",
+        AudioOutput => "menu-widget-audio-output",
+        Bluetooth => "menu-widget-bluetooth",
+        Calendar => "menu-widget-calendar",
+        Clipboard => "menu-widget-clipboard",
+        Clock => "menu-widget-clock",
+        Container(ContainerConfig) => "menu-widget-container",
+        CpuUsage => "menu-widget-cpu-usage",
+        DiskUsage => "menu-widget-disk-usage",
+        Divider => "menu-widget-divider",
+        MediaPlayer => "menu-widget-media-player",
+        MemoryUsage => "menu-widget-memory-usage",
+        Network => "menu-widget-network",
+        Notifications => "menu-widget-notifications",
+        PowerProfiles => "menu-widget-power-profiles",
+        QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",
+        Screenshots => "menu-widget-screenshots",
+        ScreenRecording => "menu-widget-screen-recording",
+        Spacer(SpacerConfig) => "menu-widget-spacer",
+        ThemePicker => "menu-widget-theme-picker",
+        Wallpaper => "menu-widget-wallpaper",
+        Weather => "menu-widget-weather",
+        WeatherDailyGraph => "menu-widget-weather-daily-graph",
+        WeatherHourlyGraph => "menu-widget-weather-hourly-graph",
     }
 }
 
 impl_patch_field!(MenuWidget);
 
 impl MenuWidget {
+    /// A GIO action name for this widget. Built from the variant name rather
+    /// than the display name, which is translated and may not be ASCII.
     pub fn action_name(&self) -> String {
-        self.display_name().to_lowercase().replace(' ', "-")
+        self.variant_name().to_lowercase()
     }
 }

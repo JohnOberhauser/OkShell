@@ -14,6 +14,7 @@ gio-unix.workspace = true
 gtk4-layer-shell.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
+okshell-i18n.workspace = true
 okshell-idle.workspace = true
 okshell-image.workspace = true
 okshell-services.workspace = true

@@ -41,7 +41,7 @@ impl FactoryComponent for MenuWidgetRowModel {
                 set_hexpand: true,
                 set_halign: gtk::Align::Start,
                 set_valign: gtk::Align::Center,
-                set_label: self.widget.display_name(),
+                set_label: &self.widget.display_name(),
             },
 
             // Optional, so it sits before the fixed up/down/remove buttons:

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use wayle_weather::TemperatureUnit;
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Store, JsonSchema)]
 #[serde()]
@@ -29,10 +30,10 @@ impl TemperatureUnitConfig {
         &[Self::Metric, Self::Imperial]
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::Metric => "Metric",
-            Self::Imperial => "Imperial",
+            Self::Metric => t!("temperature-unit-metric"),
+            Self::Imperial => t!("temperature-unit-imperial"),
         }
     }
 }

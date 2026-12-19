@@ -36,7 +36,7 @@ impl FactoryComponent for QuickActionRowModel {
                 set_hexpand: true,
                 set_halign: gtk::Align::Start,
                 set_valign: gtk::Align::Center,
-                set_label: self.action.display_name(),
+                set_label: &self.action.display_name(),
             },
 
             gtk::Button {

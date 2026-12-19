@@ -1,5 +1,6 @@
 use notify_rust::Notification;
 use okshell_common::watch;
+use okshell_i18n::t;
 use okshell_services::notification_service;
 use relm4::{Component, ComponentSender};
 use std::path::PathBuf;
@@ -9,10 +10,13 @@ pub fn show_file_saved_notification(summary: String, path: PathBuf) {
         let file_path = path.display().to_string();
         let handle = Notification::new()
             .summary(summary.as_str())
-            .body(&format!("Saved to {file_path}"))
+            .body(&t!(
+                "file-saved-notification-body",
+                path = file_path.as_str()
+            ))
             .appname("okshell")
-            .action("view", "View")
-            .action("open_dir", "Show in Files")
+            .action("view", &t!("file-saved-notification-view"))
+            .action("open_dir", &t!("file-saved-notification-show-in-files"))
             .show();
 
         if let Ok(handle) = handle {

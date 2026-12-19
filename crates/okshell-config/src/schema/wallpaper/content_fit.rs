@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 pub enum ContentFit {
@@ -33,16 +34,16 @@ impl ContentFit {
         }
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            ContentFit::Contain => "Contain",
-            ContentFit::Cover => "Cover",
-            ContentFit::Fill => "Fill",
-            ContentFit::ScaleDown => "Scale Down",
+            ContentFit::Contain => t!("content-fit-contain"),
+            ContentFit::Cover => t!("content-fit-cover"),
+            ContentFit::Fill => t!("content-fit-fill"),
+            ContentFit::ScaleDown => t!("content-fit-scale-down"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|p| p.display_name()).collect()
     }
 

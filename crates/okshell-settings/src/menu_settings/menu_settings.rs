@@ -342,7 +342,7 @@ impl Component for MenuSettingsModel {
                             gtk::DropDown {
                                 set_width_request: 200,
                                 set_valign: gtk::Align::Center,
-                                set_model: Some(&gtk::StringList::new(&VerticalMenuExpansion::display_names())),
+                                set_model: Some(&VerticalMenuExpansion::display_names().into_iter().collect::<gtk::StringList>()),
                                 #[watch]
                                 #[block_signal(left_expansion_handler)]
                                 set_selected: model.left_expansion.to_index(),
@@ -380,7 +380,7 @@ impl Component for MenuSettingsModel {
                             gtk::DropDown {
                                 set_width_request: 200,
                                 set_valign: gtk::Align::Center,
-                                set_model: Some(&gtk::StringList::new(&VerticalMenuExpansion::display_names())),
+                                set_model: Some(&VerticalMenuExpansion::display_names().into_iter().collect::<gtk::StringList>()),
                                 #[watch]
                                 #[block_signal(right_expansion_handler)]
                                 set_selected: model.right_expansion.to_index(),

@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 pub enum NotificationPosition {
@@ -30,15 +31,15 @@ impl NotificationPosition {
         }
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            NotificationPosition::Left => "Left",
-            NotificationPosition::Right => "Right",
-            NotificationPosition::Center => "Center",
+            NotificationPosition::Left => t!("notification-position-left"),
+            NotificationPosition::Right => t!("notification-position-right"),
+            NotificationPosition::Center => t!("notification-position-center"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|p| p.display_name()).collect()
     }
 

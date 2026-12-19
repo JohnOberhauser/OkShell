@@ -493,3 +493,191 @@ weather-feels-like = Feels like: { $temperature }
 weather-hourly-uv = { $uv } UV
 # Caption of the UV index axis on the hourly graph.
 weather-uv-axis = UV
+
+## Names of config values (okshell-config), used in settings and menus
+
+# Bar widget names
+bar-widget-audio-input = Audio Input
+bar-widget-audio-output = Audio Output
+bar-widget-bar-toggle = Bar Toggle
+bar-widget-battery = Battery
+bar-widget-bluetooth = Bluetooth
+bar-widget-cava = Cava
+bar-widget-clipboard = Clipboard
+bar-widget-clock = Clock
+bar-widget-cpu-usage = CPU Usage
+bar-widget-disk-usage = Disk Usage
+bar-widget-hyprland-dock = Hyprland Dock
+bar-widget-hyprland-layout-switcher = Hyprland Layout Switcher
+bar-widget-hyprland-workspaces = Hyprland Workspaces
+bar-widget-hypr-picker = HyprPicker
+bar-widget-lock = Lock
+bar-widget-logout = Logout
+bar-widget-memory-usage = Memory Usage
+bar-widget-network = Network
+bar-widget-night-light = Night Light
+bar-widget-notifications = Notifications
+bar-widget-power-profile = Power Profile
+bar-widget-quick-settings = Quick Settings
+bar-widget-reboot = Reboot
+bar-widget-recording-indicator = Recording Indicator
+bar-widget-screenshot = Screenshot
+bar-widget-shutdown = Shutdown
+bar-widget-tray = Tray
+bar-widget-vpn-indicator = VPN Indicator
+bar-widget-wallpaper = Wallpaper
+
+# Menu widget names
+menu-widget-app-launcher = App Launcher
+menu-widget-audio-input = Audio Input
+menu-widget-audio-output = Audio Output
+menu-widget-bluetooth = Bluetooth
+menu-widget-calendar = Calendar
+menu-widget-clipboard = Clipboard
+menu-widget-clock = Clock
+menu-widget-container = Container
+menu-widget-cpu-usage = CPU Usage
+menu-widget-disk-usage = Disk Usage
+menu-widget-divider = Divider
+menu-widget-media-player = Media Player
+menu-widget-memory-usage = Memory Usage
+menu-widget-network = Network
+menu-widget-notifications = Notifications
+menu-widget-power-profiles = Power Profiles
+menu-widget-quick-actions = Quick Actions
+menu-widget-screenshots = Screenshots
+menu-widget-screen-recording = Screen Recording
+menu-widget-spacer = Spacer
+menu-widget-theme-picker = Theme Picker
+menu-widget-wallpaper = Wallpaper
+menu-widget-weather = Weather
+menu-widget-weather-daily-graph = Weather Daily Graph
+menu-widget-weather-hourly-graph = Weather Hourly Graph
+
+# Quick action names
+quick-action-airplane-mode = Airplane Mode
+quick-action-do-not-disturb = Do Not Disturb
+quick-action-hypr-picker = Color Picker
+quick-action-idle-inhibitor = Idle Inhibitor
+quick-action-lock = Lock
+quick-action-logout = Logout
+quick-action-nightlight = Night Light
+quick-action-reboot = Reboot
+quick-action-settings = Settings
+quick-action-shutdown = Shutdown
+
+# Cava styles
+cava-style-bars = Bars
+cava-style-waveform = Waveform
+
+# Weather location sources
+location-source-coordinates = Coordinates
+location-source-city = City
+
+# Notification positions
+notification-position-left = Left
+notification-position-right = Right
+notification-position-center = Center
+
+# Temperature units
+temperature-unit-metric = Metric
+temperature-unit-imperial = Imperial
+
+# Bar toggle actions
+bar-toggle-option-toggle-all = Toggle all bars
+bar-toggle-option-reveal-all = Reveal all bars
+bar-toggle-option-hide-all = Hide all bars
+bar-toggle-option-top = Toggle top bar
+bar-toggle-option-bottom = Toggle bottom bar
+bar-toggle-option-left = Toggle left bar
+bar-toggle-option-right = Toggle right bar
+
+# Menu positions
+position-left = Left
+position-right = Right
+position-top = Top
+position-top-left = Top Left
+position-top-right = Top Right
+position-bottom = Bottom
+position-bottom-left = Bottom Left
+position-bottom-right = Bottom Right
+
+# Wallpaper content fit
+content-fit-contain = Contain
+content-fit-cover = Cover
+content-fit-fill = Fill
+content-fit-scale-down = Scale Down
+
+# Menu expansion
+menu-expansion-always-expanded = Always Expanded
+menu-expansion-expand-both-ways = Expand Both Ways
+menu-expansion-expand-up = Expand Up
+menu-expansion-expand-down = Expand Down
+
+# Menu animation
+animation-style-slide = Slide
+animation-style-slide-fade = Slide + Fade
+animation-style-wipe = Wipe
+animation-style-fade = Fade
+animation-style-zoom = Zoom
+animation-ease-in = Ease In
+animation-ease-out = Ease Out
+animation-ease-in-out = Ease In & Out
+animation-ease-type-linear = Linear
+animation-ease-type-quad = Quad
+animation-ease-type-cubic = Cubic
+animation-ease-type-quint = Quint
+animation-ease-type-expo = Expo
+animation-ease-type-back = Back
+animation-ease-type-elastic = Elastic
+animation-ease-type-bounce = Bounce
+animation-ease-type-spring = Spring
+
+# Wallpaper color generation (matugen)
+matugen-preference-darkness = Darkness
+matugen-preference-lightness = Lightness
+matugen-preference-saturation = Saturation
+matugen-preference-less-saturation = Less Saturation
+matugen-preference-value = Value
+matugen-type-content = Content
+matugen-type-expressive = Expressive
+matugen-type-fidelity = Fidelity
+matugen-type-fruit-salad = Fruit Salad
+matugen-type-monochrome = Monochrome
+matugen-type-neutral = Neutral
+matugen-type-rainbow = Rainbow
+matugen-type-tonal-spot = Tonal Spot
+matugen-type-vibrant = Vibrant
+matugen-mode-light = Light
+matugen-mode-dark = Dark
+
+# Theme names
+theme-name-default = Default
+theme-name-wallpaper = Wallpaper
+
+## Other shell components
+
+# Notification sent after a screenshot or recording is saved.
+file-saved-notification-body = Saved to { $path }
+file-saved-notification-view = View
+file-saved-notification-show-in-files = Show in Files
+color-picker-app-name = Color Picker
+color-picker-copied = Copied color { $color } to clipboard
+bluetooth-title = Bluetooth
+bluetooth-hardware-missing = Bluetooth Hardware Missing
+network-connecting = Connecting…
+network-wifi-connected = Wifi Connected
+network-wired = Wired
+# A network name with an active WireGuard tunnel.
+network-with-wireguard = { $network } (+WG)
+power-profile-balanced = Balanced
+power-profile-performance = Performance
+power-profile-power-saver = Power Saver
+power-profile-unknown = Unknown
+lockscreen-scan-fingerprint = Scan fingerprint
+lockscreen-use-password = Use password instead
+lockscreen-authentication-failed = Authentication Failed
+polkit-authentication-failed = Authentication failed. Try again.
+wallpaper-grid-empty = No wallpapers available
+# Button for a notification's default action.
+notification-action-open = Open

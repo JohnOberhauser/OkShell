@@ -91,7 +91,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&MenuAnimationStyle::display_names())),
+                            set_model: Some(&MenuAnimationStyle::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(style_handler)]
                             set_selected: model.animation.style.to_index(),
@@ -219,7 +219,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&Ease::display_names())),
+                            set_model: Some(&Ease::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(open_ease_handler)]
                             set_selected: model.animation.open_ease.to_index(),
@@ -257,7 +257,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                            set_model: Some(&EaseType::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(open_ease_type_handler)]
                             set_selected: model.animation.open_ease_type.to_index(),
@@ -349,7 +349,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&Ease::display_names())),
+                            set_model: Some(&Ease::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(close_ease_handler)]
                             set_selected: model.animation.close_ease.to_index(),
@@ -387,7 +387,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                            set_model: Some(&EaseType::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(close_ease_type_handler)]
                             set_selected: model.animation.close_ease_type.to_index(),
@@ -479,7 +479,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&Ease::display_names())),
+                            set_model: Some(&Ease::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(resize_ease_handler)]
                             set_selected: model.animation.resize_ease.to_index(),
@@ -517,7 +517,7 @@ impl Component for AnimationSettingsModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&EaseType::display_names())),
+                            set_model: Some(&EaseType::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(resize_ease_type_handler)]
                             set_selected: model.animation.resize_ease_type.to_index(),

@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 pub enum Position {
@@ -45,20 +46,20 @@ impl Position {
         }
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            Position::Left => "Left",
-            Position::Right => "Right",
-            Position::Top => "Top",
-            Position::TopLeft => "Top Left",
-            Position::TopRight => "Top Right",
-            Position::Bottom => "Bottom",
-            Position::BottomLeft => "Bottom Left",
-            Position::BottomRight => "Bottom Right",
+            Position::Left => t!("position-left"),
+            Position::Right => t!("position-right"),
+            Position::Top => t!("position-top"),
+            Position::TopLeft => t!("position-top-left"),
+            Position::TopRight => t!("position-top-right"),
+            Position::Bottom => t!("position-bottom"),
+            Position::BottomLeft => t!("position-bottom-left"),
+            Position::BottomRight => t!("position-bottom-right"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|p| p.display_name()).collect()
     }
 

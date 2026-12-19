@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use wayle_weather::LocationQuery;
 
 use crate::schema::common::{OrdF64, impl_patch_field};
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 #[serde(tag = "type")]
@@ -40,10 +41,10 @@ impl LocationQueryType {
         &[Self::Coordinates, Self::City]
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::Coordinates => "Coordinates",
-            Self::City => "City",
+            Self::Coordinates => t!("location-source-coordinates"),
+            Self::City => t!("location-source-city"),
         }
     }
 }

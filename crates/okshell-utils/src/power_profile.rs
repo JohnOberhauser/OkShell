@@ -1,4 +1,5 @@
 use okshell_common::{watch, watch_cancellable};
+use okshell_i18n::t;
 use okshell_services::power_profile_service;
 use relm4::{Component, ComponentSender};
 use tokio_util::sync::CancellationToken;
@@ -18,12 +19,12 @@ pub fn get_power_profile_icon(profile: &PowerProfile) -> &'static str {
     }
 }
 
-pub fn get_power_profile_label(profile: &PowerProfile) -> &'static str {
+pub fn get_power_profile_label(profile: &PowerProfile) -> String {
     match profile {
-        PowerProfile::Balanced => "Balanced",
-        PowerProfile::Performance => "Performance",
-        PowerProfile::PowerSaver => "Power Saver",
-        PowerProfile::Unknown => "Unknown",
+        PowerProfile::Balanced => t!("power-profile-balanced"),
+        PowerProfile::Performance => t!("power-profile-performance"),
+        PowerProfile::PowerSaver => t!("power-profile-power-saver"),
+        PowerProfile::Unknown => t!("power-profile-unknown"),
     }
 }
 

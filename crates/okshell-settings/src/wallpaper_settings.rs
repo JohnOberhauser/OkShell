@@ -157,7 +157,7 @@ impl Component for WallpaperSettingsModel {
                                 gtk::DropDown {
                                     set_width_request: 200,
                                     set_valign: gtk::Align::Center,
-                                    set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
+                                    set_model: Some(&ContentFit::display_names().into_iter().collect::<gtk::StringList>()),
                                     #[watch]
                                     #[block_signal(content_fit_handler)]
                                     set_selected: model.content_fit.to_index(),

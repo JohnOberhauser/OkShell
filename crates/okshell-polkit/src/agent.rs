@@ -6,6 +6,7 @@ use zbus::{Connection, fdo, interface};
 
 use crate::helper::{HelperEvent, PolkitAgentHelper};
 use crate::prompt::PolkitPromptInput;
+use okshell_i18n::t;
 
 const AGENT_OBJECT_PATH: &str = "/com/okshell/PolkitAgent";
 
@@ -117,9 +118,9 @@ impl PolkitAgentObject {
 
             // Failed — show error, clear entry, let loop retry with a fresh helper
             if attempt < max_attempts {
-                self.prompt_sender.input(PolkitPromptInput::ErrorMessage(
-                    "Authentication failed. Try again.".into(),
-                ));
+                self.prompt_sender.input(PolkitPromptInput::ErrorMessage(t!(
+                    "polkit-authentication-failed"
+                )));
                 self.prompt_sender.input(PolkitPromptInput::ClearEntry);
             }
         }

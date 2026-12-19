@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use crate::schema::common::{clamped_f64, impl_patch_field};
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
@@ -60,13 +61,13 @@ impl MatugenPreference {
         ]
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::Darkness => "Darkness",
-            Self::Lightness => "Lightness",
-            Self::Saturation => "Saturation",
-            Self::LessSaturation => "Less Saturation",
-            Self::Value => "Value",
+            Self::Darkness => t!("matugen-preference-darkness"),
+            Self::Lightness => t!("matugen-preference-lightness"),
+            Self::Saturation => t!("matugen-preference-saturation"),
+            Self::LessSaturation => t!("matugen-preference-less-saturation"),
+            Self::Value => t!("matugen-preference-value"),
         }
     }
 }
@@ -118,17 +119,17 @@ impl MatugenType {
         ]
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::Content => "Content",
-            Self::Expressive => "Expressive",
-            Self::Fidelity => "Fidelity",
-            Self::FruitSalad => "Fruit Salad",
-            Self::Monochrome => "Monochrome",
-            Self::Neutral => "Neutral",
-            Self::Rainbow => "Rainbow",
-            Self::TonalSpot => "Tonal Spot",
-            Self::Vibrant => "Vibrant",
+            Self::Content => t!("matugen-type-content"),
+            Self::Expressive => t!("matugen-type-expressive"),
+            Self::Fidelity => t!("matugen-type-fidelity"),
+            Self::FruitSalad => t!("matugen-type-fruit-salad"),
+            Self::Monochrome => t!("matugen-type-monochrome"),
+            Self::Neutral => t!("matugen-type-neutral"),
+            Self::Rainbow => t!("matugen-type-rainbow"),
+            Self::TonalSpot => t!("matugen-type-tonal-spot"),
+            Self::Vibrant => t!("matugen-type-vibrant"),
         }
     }
 }
@@ -156,10 +157,10 @@ impl MatugenMode {
         &[Self::Light, Self::Dark]
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::Light => "Light",
-            Self::Dark => "Dark",
+            Self::Light => t!("matugen-mode-light"),
+            Self::Dark => t!("matugen-mode-dark"),
         }
     }
 }

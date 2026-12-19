@@ -170,7 +170,7 @@ impl Component for WidgetSectionModel {
                 );
                 if let Some(page) = page {
                     let id = self.navigator.push(
-                        widget.display_name(),
+                        &widget.display_name(),
                         Some(self.context.as_str()),
                         &page.widget,
                         Some(page.keepalive),
@@ -235,7 +235,7 @@ impl WidgetSectionModel {
 
             action_group.add_action(&action);
             menu.append(
-                Some(widget.display_name()),
+                Some(&widget.display_name()),
                 Some(&format!("widget.{action_name}")),
             );
         }

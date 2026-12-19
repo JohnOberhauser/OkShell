@@ -41,7 +41,7 @@ impl Component for BarToggleModel {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
                 set_hexpand: false,
                 set_vexpand: false,
-                set_tooltip_text: Some(model.config.action.display_name()),
+                set_tooltip_text: Some(&model.config.action.display_name()),
                 connect_clicked[sender] => move |_| {
                     sender.input(BarToggleInput::Clicked);
                 },

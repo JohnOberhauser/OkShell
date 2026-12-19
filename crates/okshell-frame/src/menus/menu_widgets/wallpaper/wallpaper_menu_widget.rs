@@ -157,7 +157,7 @@ impl Component for WallpaperMenuWidgetModel {
                         gtk::DropDown {
                             set_width_request: 150,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
+                            set_model: Some(&ContentFit::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(handler)]
                             set_selected: model.content_fit.to_index(),

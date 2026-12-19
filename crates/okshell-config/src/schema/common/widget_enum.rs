@@ -1,5 +1,8 @@
 /// Declares a widget enum once, generating the enum itself, `display_name()`,
-/// `all_defaults()`, and a lenient `Deserialize`.
+/// `variant_name()`, `all_defaults()`, and a lenient `Deserialize`.
+///
+/// The string after each variant is the id of its translated name in
+/// okshell-i18n, and must exist in the English `okshell.ftl`.
 ///
 /// Every variant accepts all of these forms, whether or not it carries config:
 ///   - `- Clock`                      bare name -> default config
@@ -14,8 +17,8 @@
 /// widget_enum! {
 ///     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
 ///     pub enum BarWidget {
-///         Clock => "Clock",
-///         Cava(CavaConfig) => "Cava",
+///         Clock => "bar-widget-clock",
+///         Cava(CavaConfig) => "bar-widget-cava",
 ///     }
 /// }
 /// ```
@@ -46,7 +49,7 @@ macro_rules! widget_enum {
     (
         $(#[$meta:meta])*
         $vis:vis enum $name:ident {
-            $( $variant:ident $( ($cfg:ty) )? => $display:literal ),* $(,)?
+            $( $variant:ident $( ($cfg:ty) )? => $display:tt ),* $(,)?
         }
     ) => {
         $(#[$meta])*
@@ -57,9 +60,18 @@ macro_rules! widget_enum {
         impl $name {
             pub const VARIANTS: &'static [&'static str] = &[ $( stringify!($variant) ),* ];
 
-            pub fn display_name(&self) -> &'static str {
+            /// The translated name shown in the UI.
+            pub fn display_name(&self) -> ::std::string::String {
                 match self {
-                    $( $name::$variant { .. } => $display, )*
+                    $( $name::$variant { .. } => ::okshell_i18n::t!($display), )*
+                }
+            }
+
+            /// The variant's identifier, as written in the config. Unlike
+            /// `display_name()`, this never changes with the language.
+            pub fn variant_name(&self) -> &'static str {
+                match self {
+                    $( $name::$variant { .. } => stringify!($variant), )*
                 }
             }
 

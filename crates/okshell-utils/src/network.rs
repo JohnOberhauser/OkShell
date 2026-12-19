@@ -1,4 +1,5 @@
 use okshell_common::{watch, watch_cancellable};
+use okshell_i18n::t;
 use okshell_services::network_service;
 use relm4::{Component, ComponentSender, gtk};
 use std::sync::Arc;
@@ -110,24 +111,27 @@ pub fn set_network_label(label: &gtk::Label) {
     match primary {
         ConnectionType::Wired => {
             let Some(wired_label) = get_wired_label(&network) else {
-                label.set_label("Not Connected");
+                label.set_label(&t!("network-not-connected"));
                 return;
             };
 
             if wg_active {
-                label.set_label(&format!("{wired_label} (+WG)"));
+                label.set_label(&t!(
+                    "network-with-wireguard",
+                    network = wired_label.as_str()
+                ));
             } else {
-                label.set_label(wired_label);
+                label.set_label(&wired_label);
             }
         }
         ConnectionType::Wifi => {
             let Some(wifi_label) = get_wifi_label(&network) else {
-                label.set_label("Not Connected");
+                label.set_label(&t!("network-not-connected"));
                 return;
             };
 
             if wg_active {
-                label.set_label(&format!("{wifi_label} (+WG)"));
+                label.set_label(&t!("network-with-wireguard", network = wifi_label.as_str()));
             } else {
                 label.set_label(wifi_label.as_str());
             }
@@ -135,18 +139,21 @@ pub fn set_network_label(label: &gtk::Label) {
         _ => {
             if let Some(wifi_label) = get_wifi_label(&network) {
                 if wg_active {
-                    label.set_label(&format!("{wifi_label} (+WG)"));
+                    label.set_label(&t!("network-with-wireguard", network = wifi_label.as_str()));
                 } else {
                     label.set_label(wifi_label.as_str());
                 }
             } else if let Some(wired_label) = get_wired_label(&network) {
                 if wg_active {
-                    label.set_label(&format!("{wired_label} (+WG)"));
+                    label.set_label(&t!(
+                        "network-with-wireguard",
+                        network = wired_label.as_str()
+                    ));
                 } else {
-                    label.set_label(wired_label);
+                    label.set_label(&wired_label);
                 }
             } else {
-                label.set_label("Not Connected");
+                label.set_label(&t!("network-not-connected"));
             }
         }
     }
@@ -155,7 +162,7 @@ pub fn set_network_label(label: &gtk::Label) {
 fn get_wifi_label(network: &Arc<NetworkService>) -> Option<String> {
     if let Some(wifi) = network.wifi.get() {
         if !wifi.enabled.get() {
-            return Some("Not Connected".to_string());
+            return Some(t!("network-not-connected"));
         }
 
         if let Some(ssdi) = wifi.ssid.get() {
@@ -167,15 +174,15 @@ fn get_wifi_label(network: &Arc<NetworkService>) -> Option<String> {
                 if let Some(ssdi) = wifi.ssid.get() {
                     Some(ssdi)
                 } else {
-                    Some("Connecting…".to_string())
+                    Some(t!("network-connecting"))
                 }
             }
-            NetworkStatus::Disconnected => Some("Not Connected".to_string()),
+            NetworkStatus::Disconnected => Some(t!("network-not-connected")),
             NetworkStatus::Connected => {
                 if let Some(ssdi) = wifi.ssid.get() {
                     Some(ssdi)
                 } else {
-                    Some("Wifi Connected".to_string())
+                    Some(t!("network-wifi-connected"))
                 }
             }
         }
@@ -184,12 +191,12 @@ fn get_wifi_label(network: &Arc<NetworkService>) -> Option<String> {
     }
 }
 
-fn get_wired_label(network: &Arc<NetworkService>) -> Option<&'static str> {
+fn get_wired_label(network: &Arc<NetworkService>) -> Option<String> {
     if let Some(wired) = network.wired.get() {
         match wired.connectivity.get() {
-            NetworkStatus::Connecting => Some("Connecting…"),
-            NetworkStatus::Disconnected => Some("Not Connected"),
-            NetworkStatus::Connected => Some("Wired"),
+            NetworkStatus::Connecting => Some(t!("network-connecting")),
+            NetworkStatus::Disconnected => Some(t!("network-not-connected")),
+            NetworkStatus::Connected => Some(t!("network-wired")),
         }
     } else {
         None

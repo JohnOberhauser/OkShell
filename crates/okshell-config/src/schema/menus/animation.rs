@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
@@ -94,17 +95,17 @@ impl MenuAnimationStyle {
         Self::all().get(idx as usize).copied().unwrap_or_default()
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            MenuAnimationStyle::Slide => "Slide",
-            MenuAnimationStyle::SlideFade => "Slide + Fade",
-            MenuAnimationStyle::Wipe => "Wipe",
-            MenuAnimationStyle::Fade => "Fade",
-            MenuAnimationStyle::Zoom => "Zoom",
+            MenuAnimationStyle::Slide => t!("animation-style-slide"),
+            MenuAnimationStyle::SlideFade => t!("animation-style-slide-fade"),
+            MenuAnimationStyle::Wipe => t!("animation-style-wipe"),
+            MenuAnimationStyle::Fade => t!("animation-style-fade"),
+            MenuAnimationStyle::Zoom => t!("animation-style-zoom"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|s| s.display_name()).collect()
     }
 
@@ -144,15 +145,15 @@ impl Ease {
         Self::all().get(idx as usize).copied().unwrap_or_default()
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            Ease::In => "Ease In",
-            Ease::Out => "Ease Out",
-            Ease::InOut => "Ease In & Out",
+            Ease::In => t!("animation-ease-in"),
+            Ease::Out => t!("animation-ease-out"),
+            Ease::InOut => t!("animation-ease-in-out"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|e| e.display_name()).collect()
     }
 
@@ -249,21 +250,21 @@ impl EaseType {
         Self::all().get(idx as usize).copied().unwrap_or_default()
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            EaseType::Linear => "Linear",
-            EaseType::Quad => "Quad",
-            EaseType::Cubic => "Cubic",
-            EaseType::Quint => "Quint",
-            EaseType::Expo => "Expo",
-            EaseType::Back => "Back",
-            EaseType::Elastic => "Elastic",
-            EaseType::Bounce => "Bounce",
-            EaseType::Spring => "Spring",
+            EaseType::Linear => t!("animation-ease-type-linear"),
+            EaseType::Quad => t!("animation-ease-type-quad"),
+            EaseType::Cubic => t!("animation-ease-type-cubic"),
+            EaseType::Quint => t!("animation-ease-type-quint"),
+            EaseType::Expo => t!("animation-ease-type-expo"),
+            EaseType::Back => t!("animation-ease-type-back"),
+            EaseType::Elastic => t!("animation-ease-type-elastic"),
+            EaseType::Bounce => t!("animation-ease-type-bounce"),
+            EaseType::Spring => t!("animation-ease-type-spring"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|e| e.display_name()).collect()
     }
 

@@ -42,7 +42,7 @@ impl FactoryComponent for ActiveWidgetModel {
                 set_halign: gtk::Align::Start,
                 set_valign: gtk::Align::Center,
                 #[watch]
-                set_label: self.widget.display_name(),
+                set_label: &self.widget.display_name(),
             },
 
             // Optional, so it sits before the fixed up/down/remove buttons:

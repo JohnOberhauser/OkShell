@@ -2,6 +2,7 @@
 //! `WallpaperGridOutput::Clicked(path)`; the parent decides what to do with it.
 //! Used by the wallpaper menu and the wallpaper settings page.
 
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -85,7 +86,7 @@ impl Component for WallpaperGridModel {
                 set_vexpand: true,
                 set_valign: gtk::Align::Center,
                 set_css_classes: &["wallpaper-empty-message", "label-medium-bold"],
-                set_label: "No wallpapers available",
+                set_label: &t!("wallpaper-grid-empty"),
             },
         }
     }

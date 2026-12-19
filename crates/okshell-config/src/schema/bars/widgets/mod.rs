@@ -17,42 +17,44 @@ use crate::schema::common::{impl_patch_field, widget_enum};
 widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum BarWidget {
-        AudioInput => "Audio Input",
-        AudioOutput => "Audio Output",
-        BarToggle(BarToggleConfig) => "Bar Toggle",
-        Battery => "Battery",
-        Bluetooth => "Bluetooth",
-        Cava(CavaConfig) => "Cava",
-        Clipboard => "Clipboard",
-        Clock => "Clock",
-        CpuUsage => "CPU Usage",
-        DiskUsage => "Disk Usage",
-        HyprlandDock => "Hyprland Dock",
-        HyprlandLayoutSwitcher => "Hyprland Layout Switcher",
-        HyprlandWorkspaces(HyprlandWorkspacesConfig) => "Hyprland Workspaces",
-        HyprPicker => "HyprPicker",
-        Lock => "Lock",
-        Logout => "Logout",
-        MemoryUsage => "Memory Usage",
-        Network => "Network",
-        NightLight => "Night Light",
-        Notifications => "Notifications",
-        PowerProfile => "Power Profile",
-        QuickSettings(QuickSettingsConfig) => "Quick Settings",
-        Reboot => "Reboot",
-        RecordingIndicator => "Recording Indicator",
-        Screenshot => "Screenshot",
-        Shutdown => "Shutdown",
-        Tray => "Tray",
-        VpnIndicator => "VPN Indicator",
-        Wallpaper => "Wallpaper",
+        AudioInput => "bar-widget-audio-input",
+        AudioOutput => "bar-widget-audio-output",
+        BarToggle(BarToggleConfig) => "bar-widget-bar-toggle",
+        Battery => "bar-widget-battery",
+        Bluetooth => "bar-widget-bluetooth",
+        Cava(CavaConfig) => "bar-widget-cava",
+        Clipboard => "bar-widget-clipboard",
+        Clock => "bar-widget-clock",
+        CpuUsage => "bar-widget-cpu-usage",
+        DiskUsage => "bar-widget-disk-usage",
+        HyprlandDock => "bar-widget-hyprland-dock",
+        HyprlandLayoutSwitcher => "bar-widget-hyprland-layout-switcher",
+        HyprlandWorkspaces(HyprlandWorkspacesConfig) => "bar-widget-hyprland-workspaces",
+        HyprPicker => "bar-widget-hypr-picker",
+        Lock => "bar-widget-lock",
+        Logout => "bar-widget-logout",
+        MemoryUsage => "bar-widget-memory-usage",
+        Network => "bar-widget-network",
+        NightLight => "bar-widget-night-light",
+        Notifications => "bar-widget-notifications",
+        PowerProfile => "bar-widget-power-profile",
+        QuickSettings(QuickSettingsConfig) => "bar-widget-quick-settings",
+        Reboot => "bar-widget-reboot",
+        RecordingIndicator => "bar-widget-recording-indicator",
+        Screenshot => "bar-widget-screenshot",
+        Shutdown => "bar-widget-shutdown",
+        Tray => "bar-widget-tray",
+        VpnIndicator => "bar-widget-vpn-indicator",
+        Wallpaper => "bar-widget-wallpaper",
     }
 }
 
 impl_patch_field!(BarWidget);
 
 impl BarWidget {
+    /// A GIO action name for this widget. Built from the variant name rather
+    /// than the display name, which is translated and may not be ASCII.
     pub fn action_name(&self) -> String {
-        self.display_name().to_lowercase().replace(' ', "-")
+        self.variant_name().to_lowercase()
     }
 }

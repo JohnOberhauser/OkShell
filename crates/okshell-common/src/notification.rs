@@ -1,6 +1,7 @@
 use crate::scoped_effects::EffectScope;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
+use okshell_i18n::t;
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::pango;
 use relm4::gtk::prelude::*;
@@ -182,12 +183,12 @@ impl Component for NotificationModel {
             }
 
             let label = if action.id == "default" || action.label.trim().is_empty() {
-                "Open"
+                t!("notification-action-open")
             } else {
-                action.label.as_str()
+                action.label.clone()
             };
 
-            let btn = gtk::Button::with_label(label);
+            let btn = gtk::Button::with_label(&label);
             btn.add_css_class("ok-button-primary");
 
             let notification = model.notification.clone();

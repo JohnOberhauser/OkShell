@@ -7,6 +7,7 @@ use okshell_cache::wallpaper::{
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
+use okshell_i18n::t;
 use okshell_session::session_lock::session_lock;
 use pam::Client;
 use reactive_graph::prelude::{Get, GetUntracked};
@@ -180,7 +181,7 @@ impl Component for LockScreenModel {
                                     "label-xxl-bold",
                                     "lockscreen-label"
                                 ],
-                                set_label: "Scan fingerprint",
+                                set_label: &t!("lockscreen-scan-fingerprint"),
                             },
 
                             gtk::Image {
@@ -213,7 +214,7 @@ impl Component for LockScreenModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-small", "lockscreen-label"],
-                                    set_label: "Use password instead",
+                                    set_label: &t!("lockscreen-use-password"),
                                 },
                             },
                         },
@@ -407,7 +408,7 @@ impl Component for LockScreenModel {
             LockScreenInput::PasswordFailed => {
                 info!("Password authentication failed");
                 widgets.password_entry.set_text("");
-                self.place_holder_text = "Authentication Failed".to_string();
+                self.place_holder_text = t!("lockscreen-authentication-failed");
                 self.stack_state = StackState::Password;
                 let entry = widgets.password_entry.clone();
                 glib::idle_add_local_once(move || {

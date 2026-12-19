@@ -1,4 +1,5 @@
 use okshell_common::{watch, watch_cancellable};
+use okshell_i18n::t;
 use okshell_services::bluetooth_service;
 use relm4::gtk::gdk;
 use relm4::{Component, ComponentSender, gtk};
@@ -26,11 +27,11 @@ pub fn set_bluetooth_label(label: &gtk::Label) {
     let enabled = bluetooth.enabled.get();
 
     if !available {
-        label.set_label("Bluetooth Hardware Missing");
+        label.set_label(&t!("bluetooth-hardware-missing"));
     } else if enabled {
-        label.set_label("Bluetooth");
+        label.set_label(&t!("bluetooth-title"));
     } else {
-        label.set_label("Bluetooth Disabled");
+        label.set_label(&t!("bluetooth-disabled"));
     }
 }
 

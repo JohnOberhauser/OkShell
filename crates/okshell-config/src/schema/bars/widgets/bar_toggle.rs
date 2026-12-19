@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::impl_patch_field;
+use okshell_i18n::t;
 
 #[derive(
     Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema,
@@ -29,19 +30,19 @@ pub enum BarToggleAction {
 impl_patch_field!(BarToggleAction);
 
 impl BarToggleAction {
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            BarToggleAction::ToggleAll => "Toggle all bars",
-            BarToggleAction::RevealAll => "Reveal all bars",
-            BarToggleAction::HideAll => "Hide all bars",
-            BarToggleAction::Top => "Toggle top bar",
-            BarToggleAction::Bottom => "Toggle bottom bar",
-            BarToggleAction::Left => "Toggle left bar",
-            BarToggleAction::Right => "Toggle right bar",
+            BarToggleAction::ToggleAll => t!("bar-toggle-option-toggle-all"),
+            BarToggleAction::RevealAll => t!("bar-toggle-option-reveal-all"),
+            BarToggleAction::HideAll => t!("bar-toggle-option-hide-all"),
+            BarToggleAction::Top => t!("bar-toggle-option-top"),
+            BarToggleAction::Bottom => t!("bar-toggle-option-bottom"),
+            BarToggleAction::Left => t!("bar-toggle-option-left"),
+            BarToggleAction::Right => t!("bar-toggle-option-right"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|a| a.display_name()).collect()
     }
 

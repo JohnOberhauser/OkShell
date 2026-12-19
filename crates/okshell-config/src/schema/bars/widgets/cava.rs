@@ -2,6 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::common::OrdF64;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(default)]
@@ -52,10 +53,10 @@ pub enum CavaStyle {
 impl CavaStyle {
     pub const ALL: [CavaStyle; 2] = [CavaStyle::Bars, CavaStyle::Waveform];
 
-    pub fn display_name(self) -> &'static str {
+    pub fn display_name(self) -> String {
         match self {
-            CavaStyle::Bars => "Bars",
-            CavaStyle::Waveform => "Waveform",
+            CavaStyle::Bars => t!("cava-style-bars"),
+            CavaStyle::Waveform => t!("cava-style-waveform"),
         }
     }
 }

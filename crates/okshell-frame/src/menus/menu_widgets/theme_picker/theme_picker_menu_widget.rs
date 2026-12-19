@@ -400,26 +400,20 @@ impl Component for ThemePickerMenuWidgetModel {
             ));
         });
 
-        let matugen_preferences = gtk::StringList::new(
-            &MatugenPreference::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_preferences = MatugenPreference::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
-        let matugen_types = gtk::StringList::new(
-            &MatugenType::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_types = MatugenType::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
-        let matugen_modes = gtk::StringList::new(
-            &MatugenMode::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let matugen_modes = MatugenMode::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
         // Store field accessors take `self` by value, so start from a fresh
         // handle for each read.

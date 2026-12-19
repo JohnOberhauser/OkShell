@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::common::{Position, impl_patch_field};
 use crate::schema::menus::MenuWidget;
+use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
@@ -66,16 +67,16 @@ impl VerticalMenuExpansion {
         }
     }
 
-    pub fn display_name(&self) -> &'static str {
+    pub fn display_name(&self) -> String {
         match self {
-            VerticalMenuExpansion::AlwaysExpanded => "Always Expanded",
-            VerticalMenuExpansion::ExpandBothWays => "Expand Both Ways",
-            VerticalMenuExpansion::ExpandUp => "Expand Up",
-            VerticalMenuExpansion::ExpandDown => "Expand Down",
+            VerticalMenuExpansion::AlwaysExpanded => t!("menu-expansion-always-expanded"),
+            VerticalMenuExpansion::ExpandBothWays => t!("menu-expansion-expand-both-ways"),
+            VerticalMenuExpansion::ExpandUp => t!("menu-expansion-expand-up"),
+            VerticalMenuExpansion::ExpandDown => t!("menu-expansion-expand-down"),
         }
     }
 
-    pub fn display_names() -> Vec<&'static str> {
+    pub fn display_names() -> Vec<String> {
         Self::all().iter().map(|p| p.display_name()).collect()
     }
 

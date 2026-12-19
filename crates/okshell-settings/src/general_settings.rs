@@ -446,19 +446,15 @@ impl Component for GeneralSettingsModel {
             sender_clone.input(GeneralSettingsInput::WeatherUnitTypeEffect(value));
         });
 
-        let location_query_types = gtk::StringList::new(
-            &LocationQueryType::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let location_query_types = LocationQueryType::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
-        let weather_unit_types = gtk::StringList::new(
-            &TemperatureUnitConfig::all()
-                .iter()
-                .map(|p| p.label())
-                .collect::<Vec<_>>(),
-        );
+        let weather_unit_types = TemperatureUnitConfig::all()
+            .iter()
+            .map(|p| p.label())
+            .collect::<gtk::StringList>();
 
         let model = GeneralSettingsModel {
             active_profile: None,

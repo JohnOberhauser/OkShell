@@ -72,7 +72,7 @@ impl Component for ProfileRevealerButtonModel {
 
         let button_content = RevealerButtonIconLabelModel::builder()
             .launch(RevealerButtonIconLabelInit {
-                label: get_power_profile_label(&params.profile.profile).to_string(),
+                label: get_power_profile_label(&params.profile.profile),
                 icon_name: "".to_string(),
                 secondary_icon_name: "".to_string(),
             })

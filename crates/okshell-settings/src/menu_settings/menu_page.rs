@@ -243,7 +243,7 @@ impl Component for MenuPageModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&Position::display_names())),
+                            set_model: Some(&Position::display_names().into_iter().collect::<gtk::StringList>()),
                             #[watch]
                             #[block_signal(position_handler)]
                             set_selected: model.position.to_index(),
