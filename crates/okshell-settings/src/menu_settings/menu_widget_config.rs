@@ -8,6 +8,7 @@ use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickAction
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menus::{MenuWidget, QuickActionsConfig, SpacerConfig};
+use okshell_i18n::t;
 use relm4::{Component, Sender};
 
 pub(crate) fn has_config(widget: &MenuWidget) -> bool {
@@ -49,7 +50,7 @@ pub(crate) fn open_config_page<M: 'static>(
                 .launch(ContainerConfigInit {
                     config: config.clone(),
                     navigator: navigator.clone(),
-                    context: format!("{context} · {title}"),
+                    context: t!("common-breadcrumb", parent = context, child = title),
                 })
                 .forward(sender, move |output| match output {
                     ContainerConfigOutput::Changed(c) => on_change(MenuWidget::Container(c)),

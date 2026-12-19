@@ -5,13 +5,14 @@ use crate::menu_settings::menu_widget_config;
 use crate::menu_settings::menu_widget_row::{MenuWidgetRowModel, MenuWidgetRowOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menus::MenuWidget;
+use okshell_i18n::t;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 pub struct MenuWidgetListInit {
-    pub title: &'static str,
+    pub title: String,
     /// Where this list lives, e.g. "Quick Settings menu" or
     /// "Quick Settings menu · Container". Shown under config pages opened from here.
     pub context: String,
@@ -21,7 +22,7 @@ pub struct MenuWidgetListInit {
 
 #[derive(Debug)]
 pub struct MenuWidgetListModel {
-    title: &'static str,
+    title: String,
     context: String,
     navigator: SettingsNavigator,
     widgets: FactoryVecDeque<MenuWidgetRowModel>,
@@ -59,7 +60,7 @@ impl Component for MenuWidgetListModel {
 
             gtk::Label {
                 set_css_classes: &["label-large-bold", "settings-section-title"],
-                set_label: model.title,
+                set_label: &model.title,
                 set_halign: gtk::Align::Start,
             },
 
@@ -80,7 +81,7 @@ impl Component for MenuWidgetListModel {
                     #[name = "add_button"]
                     gtk::MenuButton {
                         add_css_class: "settings-add-button",
-                        set_label: "Add widget",
+                        set_label: &t!("common-add-widget"),
                         set_halign: gtk::Align::Start,
                         set_always_show_arrow: false,
                     },

@@ -6,6 +6,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::menus::{
     Ease, EaseType, MenuAnimation, MenuAnimationStyle, MenusStoreFields,
 };
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -54,7 +55,7 @@ impl Component for AnimationSettingsModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Style",
+                    set_label: &t!("menus-animation-style-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -74,12 +75,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Animation style",
+                                set_label: &t!("menus-animation-style"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "How menus appear and disappear.",
+                                set_label: &t!("menus-animation-style-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -112,12 +113,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Bounce strength",
+                                set_label: &t!("menus-animation-bounce-strength"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "How strong the Back, Elastic, Bounce and Spring ease types are, in percent. 0 removes the bounce, 100 is the full effect.",
+                                set_label: &t!("menus-animation-bounce-strength-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -150,12 +151,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Animate content resizing",
+                                set_label: &t!("menus-animation-animate-content-resizing"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Also animate size changes caused by a menu's own content, like lists expanding or search results filtering.",
+                                set_label: &t!("menus-animation-animate-content-resizing-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -182,7 +183,7 @@ impl Component for AnimationSettingsModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Opening",
+                    set_label: &t!("menus-animation-opening-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -202,12 +203,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease",
+                                set_label: &t!("menus-animation-ease"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Which end of the animation is slow when a menu opens.",
+                                set_label: &t!("menus-animation-opening-ease-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -240,12 +241,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease type",
+                                set_label: &t!("menus-animation-ease-type"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                                set_label: &t!("menus-animation-ease-type-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -278,12 +279,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Duration",
+                                set_label: &t!("menus-animation-duration"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In milliseconds.",
+                                set_label: &t!("common-in-milliseconds"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -312,7 +313,7 @@ impl Component for AnimationSettingsModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Closing",
+                    set_label: &t!("menus-animation-closing-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -332,12 +333,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease",
+                                set_label: &t!("menus-animation-ease"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Which end of the animation is slow when a menu closes.",
+                                set_label: &t!("menus-animation-closing-ease-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -370,12 +371,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease type",
+                                set_label: &t!("menus-animation-ease-type"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                                set_label: &t!("menus-animation-ease-type-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -408,12 +409,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Duration",
+                                set_label: &t!("menus-animation-duration"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In milliseconds.",
+                                set_label: &t!("common-in-milliseconds"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -442,7 +443,7 @@ impl Component for AnimationSettingsModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Resizing",
+                    set_label: &t!("menus-animation-resizing-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -462,12 +463,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease",
+                                set_label: &t!("menus-animation-ease"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Which end of the animation is slow when a menu changes size, like when switching between menus in the same position.",
+                                set_label: &t!("menus-animation-resizing-ease-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -500,12 +501,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Ease type",
+                                set_label: &t!("menus-animation-ease-type"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "The shape of the curve. Back, Elastic and Spring overshoot. Bounce bounces into place.",
+                                set_label: &t!("menus-animation-ease-type-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -538,12 +539,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Duration",
+                                set_label: &t!("menus-animation-duration"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In milliseconds.",
+                                set_label: &t!("common-in-milliseconds"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -576,12 +577,12 @@ impl Component for AnimationSettingsModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Crossfade duration",
+                                set_label: &t!("menus-animation-crossfade-duration"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "How long menus crossfade when switching between menus in the same position, in milliseconds.",
+                                set_label: &t!("menus-animation-crossfade-duration-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,

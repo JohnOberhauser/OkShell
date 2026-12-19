@@ -1,5 +1,6 @@
 use crate::menu_settings::quick_actions_row::{QuickActionRowModel, QuickActionRowOutput};
 use okshell_config::schema::menus::QuickActionWidget;
+use okshell_i18n::t;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
@@ -38,7 +39,7 @@ impl Component for QuickActionListModel {
 
             gtk::Label {
                 set_css_classes: &["label-large-bold", "settings-section-title"],
-                set_label: "Actions",
+                set_label: &t!("menus-quick-actions-section"),
                 set_halign: gtk::Align::Start,
             },
 
@@ -59,7 +60,7 @@ impl Component for QuickActionListModel {
                     #[name = "add_action_button"]
                     gtk::MenuButton {
                         add_css_class: "settings-add-button",
-                        set_label: "Add action",
+                        set_label: &t!("menus-quick-actions-add-action"),
                         set_halign: gtk::Align::Start,
                         set_always_show_arrow: false,
                         #[watch]

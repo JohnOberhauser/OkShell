@@ -5,13 +5,15 @@ use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsMode
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::theme_settings::theme_settings::{ThemeSettingsInit, ThemeSettingsModel};
 use crate::wallpaper_settings::{WallpaperSettingsInit, WallpaperSettingsModel};
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
 /// One entry in the sidebar: stack page name, label, icon.
 struct Section {
     name: &'static str,
-    label: &'static str,
+    /// A function, since translations are looked up at runtime.
+    label: fn() -> String,
     icon: &'static str,
 }
 
@@ -19,37 +21,37 @@ struct Section {
 const SECTIONS: [Section; 7] = [
     Section {
         name: "general",
-        label: "General",
+        label: || t!("general-page-title"),
         icon: "settings-symbolic",
     },
     Section {
         name: "theme",
-        label: "Theme",
+        label: || t!("theme-page-title"),
         icon: "palette-symbolic",
     },
     Section {
         name: "wallpaper",
-        label: "Wallpaper",
+        label: || t!("wallpaper-page-title"),
         icon: "wallpaper-symbolic",
     },
     Section {
         name: "bar",
-        label: "Bar",
+        label: || t!("bar-page-title"),
         icon: "sidebar-symbolic",
     },
     Section {
         name: "menus",
-        label: "Menus",
+        label: || t!("menus-page-title"),
         icon: "square-symbolic",
     },
     Section {
         name: "notifications",
-        label: "Notifications",
+        label: || t!("notifications-page-title"),
         icon: "notification-symbolic",
     },
     Section {
         name: "night_light",
-        label: "Night Light",
+        label: || t!("night-light-page-title"),
         icon: "nightlight-symbolic",
     },
 ];
@@ -112,7 +114,7 @@ impl Component for SettingsWindowModel {
                         set_margin_bottom: 8,
                         set_margin_end: 8,
                         set_margin_top: 8,
-                        set_label: "Settings",
+                        set_label: &t!("common-settings"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -170,15 +172,17 @@ impl Component for SettingsWindowModel {
         let widgets = view_output!();
 
         for section in &SECTIONS {
-            widgets
-                .stack
-                .add_titled(&model.page(section.name), Some(section.name), section.label);
+            widgets.stack.add_titled(
+                &model.page(section.name),
+                Some(section.name),
+                &(section.label)(),
+            );
         }
 
         // The first button is the radio group leader and starts active.
         let mut group_leader: Option<gtk::ToggleButton> = None;
         for section in &SECTIONS {
-            let button = sidebar_button(section.label, section.icon);
+            let button = sidebar_button(&(section.label)(), section.icon);
             button.set_group(group_leader.as_ref());
 
             let stack = widgets.stack.clone();

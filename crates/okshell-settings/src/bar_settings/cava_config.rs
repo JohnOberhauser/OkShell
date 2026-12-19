@@ -1,5 +1,6 @@
 use okshell_config::schema::bars::{CavaConfig, CavaStyle};
 use okshell_config::schema::common::OrdF64;
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -50,7 +51,7 @@ impl Component for CavaConfigModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Appearance",
+                    set_label: &t!("bar-cava-appearance-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -70,7 +71,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Style",
+                                set_label: &t!("bar-cava-style"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -106,12 +107,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Fill waveform",
+                                set_label: &t!("bar-cava-fill-waveform"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Only applies to the waveform style.",
+                                set_label: &t!("bar-cava-fill-waveform-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -140,7 +141,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Bars",
+                                set_label: &t!("bar-cava-bars-section"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -168,12 +169,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Bar width",
+                                set_label: &t!("bar-cava-bar-width"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In pixels.",
+                                set_label: &t!("common-in-pixels"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -204,7 +205,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Flip bar order",
+                                set_label: &t!("bar-cava-flip-bar-order"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -230,7 +231,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Mirror",
+                                set_label: &t!("bar-cava-mirror"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -252,7 +253,7 @@ impl Component for CavaConfigModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Audio processing",
+                    set_label: &t!("bar-cava-audio-processing-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -272,7 +273,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Auto sensitivity",
+                                set_label: &t!("bar-cava-auto-sensitivity"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -298,7 +299,7 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Stereo",
+                                set_label: &t!("bar-cava-stereo"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -324,12 +325,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Noise reduction",
+                                set_label: &t!("bar-cava-noise-reduction"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Higher is smoother but slower to react.",
+                                set_label: &t!("bar-cava-noise-reduction-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -361,12 +362,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Monstercat",
+                                set_label: &t!("bar-cava-monstercat"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Smooths neighboring bars. 0 turns it off.",
+                                set_label: &t!("bar-cava-monstercat-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -398,12 +399,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Waves",
+                                set_label: &t!("bar-cava-waves"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Wave-style smoothing. 0 turns it off.",
+                                set_label: &t!("bar-cava-waves-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -434,12 +435,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Low cutoff",
+                                set_label: &t!("bar-cava-low-cutoff"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Lowest frequency shown, in Hz.",
+                                set_label: &t!("bar-cava-low-cutoff-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -470,12 +471,12 @@ impl Component for CavaConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "High cutoff",
+                                set_label: &t!("bar-cava-high-cutoff"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Highest frequency shown, in Hz.",
+                                set_label: &t!("bar-cava-high-cutoff-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,

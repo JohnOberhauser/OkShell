@@ -13,6 +13,7 @@ fontconfig.workspace = true
 okshell-cache.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
+okshell-i18n.workspace = true
 okshell-matugen.workspace = true
 okshell-style.workspace = true
 reactive_graph.workspace = true

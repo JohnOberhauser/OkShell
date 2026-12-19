@@ -2,6 +2,7 @@ use crate::bar_settings::bar_widget_factory::{ActiveWidgetModel, ActiveWidgetOut
 use crate::bar_settings::widget_config;
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::bars::BarWidget;
+use okshell_i18n::t;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
@@ -16,7 +17,7 @@ pub enum BarSection {
 
 #[derive(Debug)]
 pub struct WidgetSectionModel {
-    title: &'static str,
+    title: String,
     /// Shown under the title of config pages opened from here, e.g. "Top bar · Left".
     context: String,
     navigator: SettingsNavigator,
@@ -41,7 +42,7 @@ pub enum WidgetSectionOutput {
 }
 
 pub struct WidgetSectionInit {
-    pub title: &'static str,
+    pub title: String,
     pub context: String,
     pub widgets: Vec<BarWidget>,
     pub navigator: SettingsNavigator,
@@ -62,7 +63,7 @@ impl Component for WidgetSectionModel {
 
             gtk::Label {
                 set_css_classes: &["label-large-bold", "settings-section-title"],
-                set_label: model.title,
+                set_label: &model.title,
                 set_halign: gtk::Align::Start,
             },
 
@@ -83,7 +84,7 @@ impl Component for WidgetSectionModel {
                     #[name = "add_widget_button"]
                     gtk::MenuButton {
                         add_css_class: "settings-add-button",
-                        set_label: "Add widget",
+                        set_label: &t!("common-add-widget"),
                         set_halign: gtk::Align::Start,
                         set_always_show_arrow: false,
                     },

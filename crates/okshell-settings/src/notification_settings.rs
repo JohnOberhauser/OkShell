@@ -6,6 +6,7 @@ use okshell_common::text_entry_dialog::{
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::notifications::{NotificationPosition, NotificationsStoreFields};
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
@@ -67,7 +68,7 @@ impl Component for NotificationSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-xl-bold", "settings-page-title"],
-                        set_label: "Notifications",
+                        set_label: &t!("notifications-page-title"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -77,7 +78,7 @@ impl Component for NotificationSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Popups",
+                            set_label: &t!("notifications-popups-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -97,12 +98,12 @@ impl Component for NotificationSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Position",
+                                        set_label: &t!("notifications-position"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Where popup notifications appear.",
+                                        set_label: &t!("notifications-position-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -135,12 +136,12 @@ impl Component for NotificationSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Margin",
+                                        set_label: &t!("notifications-margin"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Space around the popups, in pixels.",
+                                        set_label: &t!("notifications-margin-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -179,12 +180,12 @@ impl Component for NotificationSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                                    set_label: "Blocked apps",
+                                    set_label: &t!("notifications-blocked-apps-section"),
                                     set_halign: gtk::Align::Start,
                                 },
                                 gtk::Label {
                                     set_css_classes: &["label-small", "settings-row-subtitle"],
-                                    set_label: "Notifications from apps whose name matches a pattern are blocked. Use * to match any text, for example discord* or *updater.",
+                                    set_label: &t!("notifications-blocked-apps-description"),
                                     set_halign: gtk::Align::Start,
                                     set_xalign: 0.0,
                                     set_wrap: true,
@@ -194,7 +195,7 @@ impl Component for NotificationSettingsModel {
 
                             gtk::Button {
                                 set_css_classes: &["label-medium", "ok-button-primary"],
-                                set_label: "Add",
+                                set_label: &t!("common-add"),
                                 set_valign: gtk::Align::Center,
                                 connect_clicked[sender] => move |_| {
                                     sender.input(NotificationSettingsInput::AddFilterClicked);
@@ -301,10 +302,10 @@ impl Component for NotificationSettingsModel {
             NotificationSettingsInput::AddFilterClicked => {
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: "Block notifications from apps matching".to_string(),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Add".to_string(),
-                        entry_placeholder: "App name or pattern".to_string(),
+                        message: t!("notifications-block-dialog-message"),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-add"),
+                        entry_placeholder: t!("notifications-block-dialog-placeholder"),
                         entry2_placeholder: String::new(),
                         show_second_entry: false,
                     })
@@ -358,7 +359,7 @@ impl NotificationSettingsModel {
         if self.blocked_apps.is_empty() {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
             row.add_css_class("settings-row");
-            let label = gtk::Label::new(Some("No apps blocked"));
+            let label = gtk::Label::new(Some(&t!("notifications-no-apps-blocked")));
             label.set_css_classes(&["label-small", "settings-row-subtitle"]);
             label.set_halign(gtk::Align::Start);
             row.append(&label);
@@ -378,7 +379,7 @@ impl NotificationSettingsModel {
             title.set_ellipsize(gtk::pango::EllipsizeMode::End);
             row.append(&title);
 
-            let remove = gtk::Button::with_label("Remove");
+            let remove = gtk::Button::with_label(&t!("common-remove"));
             remove.set_css_classes(&["label-medium", "ok-button-surface-container-low"]);
             remove.set_valign(gtk::Align::Center);
             let s = sender.clone();

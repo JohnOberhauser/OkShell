@@ -1,4 +1,5 @@
 use okshell_config::schema::menus::SpacerConfig;
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -46,12 +47,12 @@ impl Component for SpacerConfigModel {
 
                         gtk::Label {
                             set_css_classes: &["label-medium", "settings-row-title"],
-                            set_label: "Size",
+                            set_label: &t!("menus-spacer-size"),
                             set_halign: gtk::Align::Start,
                         },
                         gtk::Label {
                             set_css_classes: &["label-small", "settings-row-subtitle"],
-                            set_label: "In pixels.",
+                            set_label: &t!("common-in-pixels"),
                             set_halign: gtk::Align::Start,
                             set_xalign: 0.0,
                             set_wrap: true,

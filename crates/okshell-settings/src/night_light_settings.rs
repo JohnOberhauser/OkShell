@@ -6,6 +6,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::night_light::{
     NightLightStoreFields, TEMPERATURE_MAX, TEMPERATURE_MIN,
 };
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, CastNone, EditableExt, OrientableExt, WidgetExt};
@@ -79,7 +80,7 @@ impl Component for NightLightSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-xl-bold", "settings-page-title"],
-                        set_label: "Night Light",
+                        set_label: &t!("night-light-page-title"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -89,7 +90,7 @@ impl Component for NightLightSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Color temperature",
+                            set_label: &t!("night-light-color-temperature-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -109,12 +110,12 @@ impl Component for NightLightSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Default temperature",
+                                        set_label: &t!("night-light-default-temperature"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Kelvin, used while the night light is off. 6600 leaves colors unchanged.",
+                                        set_label: &t!("night-light-default-temperature-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -147,12 +148,12 @@ impl Component for NightLightSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Night temperature",
+                                        set_label: &t!("night-light-night-temperature"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Kelvin, used while the night light is on. Lower values are warmer.",
+                                        set_label: &t!("night-light-night-temperature-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -181,7 +182,7 @@ impl Component for NightLightSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Schedule",
+                            set_label: &t!("night-light-schedule-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -201,12 +202,12 @@ impl Component for NightLightSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Automatic schedule",
+                                        set_label: &t!("night-light-automatic-schedule"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Turn the night light on and off at set times. You can still toggle it yourself in between.",
+                                        set_label: &t!("night-light-automatic-schedule-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -240,12 +241,12 @@ impl Component for NightLightSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Turn on",
+                                        set_label: &t!("night-light-turn-on"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "24-hour time the night light turns on.",
+                                        set_label: &t!("night-light-turn-on-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -309,12 +310,12 @@ impl Component for NightLightSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Turn off",
+                                        set_label: &t!("night-light-turn-off"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "24-hour time the night light turns off. Can be earlier than the on time, for overnight.",
+                                        set_label: &t!("night-light-turn-off-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,

@@ -5,6 +5,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bars::{BarsStoreFields, FrameStoreFields};
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_i18n::t;
 use reactive_graph::prelude::Get;
 use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::prelude::*;
@@ -91,7 +92,7 @@ impl Component for BarSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Frame",
+                            set_label: &t!("bar-frame-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -106,7 +107,7 @@ impl Component for BarSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-medium", "settings-row-title"],
-                                    set_label: "Draw frame",
+                                    set_label: &t!("bar-draw-frame"),
                                     set_halign: gtk::Align::Start,
                                     set_valign: gtk::Align::Center,
                                     set_hexpand: true,
@@ -138,12 +139,12 @@ impl Component for BarSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Outer gap",
+                                        set_label: &t!("bar-outer-gap"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Space between the bars and the screen edges, and between bars, in pixels. Only used when the frame isn't drawn.",
+                                        set_label: &t!("bar-outer-gap-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -178,12 +179,12 @@ impl Component for BarSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Inner gap",
+                                        set_label: &t!("bar-inner-gap"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Space between the bars and the menus, in pixels. Only used when the frame isn't drawn.",
+                                        set_label: &t!("bar-inner-gap-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -216,13 +217,13 @@ impl Component for BarSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Monitors",
+                                        set_label: &t!("bar-monitors"),
                                         set_halign: gtk::Align::Start,
                                     },
 
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Monitors to show the frame on. If empty, the frame shows on all monitors.",
+                                        set_label: &t!("bar-monitors-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -233,7 +234,7 @@ impl Component for BarSettingsModel {
                                     gtk::Label {
                                         #[watch]
                                         set_visible: model.selected_monitors.is_empty(),
-                                        set_label: "All monitors",
+                                        set_label: &t!("bar-all-monitors"),
                                         set_halign: gtk::Align::Start,
                                         set_css_classes: &["monitor-chip-empty", "label-small-primary"],
                                     },
@@ -253,7 +254,7 @@ impl Component for BarSettingsModel {
                                 #[name = "add_monitor_button"]
                                 gtk::MenuButton {
                                     add_css_class: "settings-add-button",
-                                    set_label: "Add monitor",
+                                    set_label: &t!("bar-add-monitor"),
                                     set_valign: gtk::Align::Center,
                                     #[watch]
                                     set_sensitive: model.has_unselected_monitors(),
@@ -262,7 +263,7 @@ impl Component for BarSettingsModel {
                         },
                     } -> {
                         set_name: "frame",
-                        set_title: "Frame",
+                        set_title: &t!("bar-frame-page-title"),
                     },
                 },
             },
@@ -362,20 +363,22 @@ impl Component for BarSettingsModel {
             }
         });
         for (name, title, bar) in [
-            ("top", "Top", &model.top_bar),
-            ("left", "Left", &model.left_bar),
-            ("right", "Right", &model.right_bar),
-            ("bottom", "Bottom", &model.bottom_bar),
+            ("top", t!("bar-tab-top"), &model.top_bar),
+            ("left", t!("bar-tab-left"), &model.left_bar),
+            ("right", t!("bar-tab-right"), &model.right_bar),
+            ("bottom", t!("bar-tab-bottom"), &model.bottom_bar),
         ] {
             widgets
                 .bar_stack
-                .add_titled(bar.widget(), Some(name), title);
+                .add_titled(bar.widget(), Some(name), &title);
         }
 
         // Hand the page over to the navigator, which wraps it in a
         // scrolled, width-clamped page and becomes the root's only child.
         root.remove(&widgets.root_page);
-        model.navigator.push_root("Bar", &widgets.root_page);
+        model
+            .navigator
+            .push_root(&t!("bar-page-title"), &widgets.root_page);
         root.append(&model.navigator.widget());
 
         ComponentParts { model, widgets }

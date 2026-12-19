@@ -8,6 +8,7 @@
 //! back one page.
 
 use crate::settings_clamp::SettingsClamp;
+use okshell_i18n::t;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller};
@@ -280,7 +281,7 @@ impl SettingsNavigator {
             let back = gtk::Button::from_icon_name("menu-left-symbolic");
             back.add_css_class("ok-button-surface");
             back.set_valign(gtk::Align::Center);
-            back.set_tooltip_text(Some("Back"));
+            back.set_tooltip_text(Some(&t!("common-back")));
             let weak: Weak<RefCell<Inner>> = Rc::downgrade(&self.inner);
             back.connect_clicked(move |_| {
                 if let Some(inner) = weak.upgrade() {

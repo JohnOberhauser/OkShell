@@ -11,6 +11,7 @@ members = [
     "crates/okshell-core",
     "crates/okshell-frame",
     "crates/okshell-gamma",
+    "crates/okshell-i18n",
     "crates/okshell-idle",
     "crates/okshell-image",
     "crates/okshell-lockscreen",
@@ -47,12 +48,18 @@ clap = { version = "4.6.10", features = ["color", "derive"] }
 dirs = "7.0.0"
 figment = { version = "0.10.19", features = ["yaml"] }
 fontconfig = "0.11.0"
+fluent-syntax = "0.12.0"
 futures = "0.3.34"
 gio-unix = "0.22.11"
 grass = "0.13.4"
 gtk4 = { version = "0.11.5", features = ["v4_20"] }
 gtk4-layer-shell = "0.9.0"
 gtk4-session-lock = { version = "0.5.0", features = ["v1_2"] }
+i18n-embed = { version = "0.16.0", features = [
+    "fluent-system",
+    "desktop-requester",
+] }
+i18n-embed-fl = "0.10.1"
 image = { version = "0.25.10", features = ["png", "jpeg", "bmp"] }
 libc = "1.0.0-alpha.3"
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
@@ -70,6 +77,7 @@ okshell-config = { path = "crates/okshell-config" }
 okshell-core = { path = "crates/okshell-core" }
 okshell-frame = { path = "crates/okshell-frame" }
 okshell-gamma = { path = "crates/okshell-gamma" }
+okshell-i18n = { path = "crates/okshell-i18n" }
 okshell-idle = { path = "crates/okshell-idle" }
 okshell-image = { path = "crates/okshell-image" }
 okshell-lockscreen = { path = "crates/okshell-lockscreen" }
@@ -97,6 +105,7 @@ rodio = { version = "0.23.0", default-features = false, features = [
     "vorbis",
     "playback",
 ] }
+rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 rustix = { version = "1.1.6", features = ["shm", "fs"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }

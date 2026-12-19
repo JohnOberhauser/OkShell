@@ -12,6 +12,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::menus::{
     Menu, MenuStoreFields, MenuWidget, Menus, MenusStoreFields, ScreenshareMenuStoreFields,
 };
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
@@ -29,21 +30,21 @@ pub(crate) enum MenuKind {
 }
 
 impl MenuKind {
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> String {
         match self {
-            MenuKind::QuickSettings => "Quick Settings",
-            MenuKind::Clock => "Clock",
-            MenuKind::Clipboard => "Clipboard",
-            MenuKind::Screenshot => "Screenshot",
-            MenuKind::Notifications => "Notifications",
-            MenuKind::AppLauncher => "App Launcher",
-            MenuKind::Wallpaper => "Wallpaper",
-            MenuKind::Screenshare => "Screen Share",
+            MenuKind::QuickSettings => t!("menus-quick-settings"),
+            MenuKind::Clock => t!("menus-clock"),
+            MenuKind::Clipboard => t!("menus-clipboard"),
+            MenuKind::Screenshot => t!("menus-screenshot"),
+            MenuKind::Notifications => t!("menus-notifications"),
+            MenuKind::AppLauncher => t!("menus-app-launcher"),
+            MenuKind::Wallpaper => t!("menus-wallpaper"),
+            MenuKind::Screenshare => t!("menus-screen-share"),
         }
     }
 
     pub fn page_title(self) -> String {
-        format!("{} menu", self.title())
+        t!("menus-menu-page-title", menu = self.title())
     }
 
     /// The screen share menu has a fixed layout: only its position is configurable.
@@ -206,7 +207,7 @@ impl Component for MenuPageModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Layout",
+                    set_label: &t!("menus-layout-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -226,12 +227,12 @@ impl Component for MenuPageModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Position",
+                                set_label: &t!("menus-position"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Where this menu opens.",
+                                set_label: &t!("menus-position-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -265,12 +266,12 @@ impl Component for MenuPageModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Minimum width",
+                                set_label: &t!("menus-minimum-width"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In pixels.",
+                                set_label: &t!("common-in-pixels"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -322,7 +323,7 @@ impl Component for MenuPageModel {
             Some(
                 MenuWidgetListModel::builder()
                     .launch(MenuWidgetListInit {
-                        title: "Widgets",
+                        title: t!("menus-widgets-section"),
                         context: kind.page_title(),
                         widgets: read_widgets(kind, false),
                         navigator: params.navigator,

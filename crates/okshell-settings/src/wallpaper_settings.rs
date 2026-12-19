@@ -8,6 +8,7 @@ use okshell_config::config_manager::config_manager;
 use okshell_config::schema::common::ThemeFilterStrength;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{
     BoxExt, ButtonExt, CastNone, EditableExt, EntryExt, FileExt, OrientableExt, WidgetExt,
@@ -78,7 +79,7 @@ impl Component for WallpaperSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-xl-bold", "settings-page-title"],
-                        set_label: "Wallpaper",
+                        set_label: &t!("wallpaper-page-title"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -102,7 +103,7 @@ impl Component for WallpaperSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Folder",
+                                        set_label: &t!("wallpaper-folder"),
                                         set_halign: gtk::Align::Start,
                                     },
 
@@ -112,15 +113,15 @@ impl Component for WallpaperSettingsModel {
                                         set_xalign: 0.0,
                                         set_ellipsize: gtk::pango::EllipsizeMode::Middle,
                                         #[watch]
-                                        set_label: model.directory_label(),
+                                        set_label: &model.directory_label(),
                                         #[watch]
-                                        set_tooltip_text: Some(model.directory_label()),
+                                        set_tooltip_text: Some(&model.directory_label()),
                                     },
                                 },
 
                                 gtk::Button {
                                     set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                                    set_label: "Change",
+                                    set_label: &t!("common-change"),
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {
                                         sender.input(WallpaperSettingsInput::ChangeWallpaperDirectoryClicked);
@@ -140,12 +141,12 @@ impl Component for WallpaperSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Content fit",
+                                        set_label: &t!("wallpaper-content-fit"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "How the wallpaper fills the screen.",
+                                        set_label: &t!("wallpaper-content-fit-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -174,14 +175,14 @@ impl Component for WallpaperSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Wallpapers",
+                            set_label: &t!("wallpaper-wallpapers-section"),
                             set_halign: gtk::Align::Start,
                         },
 
                         #[name = "search_entry"]
                         gtk::Entry {
                             add_css_class: "ok-entry-with-border",
-                            set_placeholder_text: Some("Search"),
+                            set_placeholder_text: Some(&t!("wallpaper-search-placeholder")),
                             set_hexpand: true,
                             connect_changed[sender] => move |entry| {
                                 sender.input(WallpaperSettingsInput::SearchChanged(entry.text().to_string()));
@@ -207,7 +208,7 @@ impl Component for WallpaperSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Theme filter",
+                            set_label: &t!("wallpaper-theme-filter-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -227,12 +228,12 @@ impl Component for WallpaperSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Theme filter",
+                                        set_label: &t!("wallpaper-theme-filter"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Tint the wallpaper to match a static color scheme. Wallpaper transitions may take longer with this on.",
+                                        set_label: &t!("wallpaper-theme-filter-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -266,12 +267,12 @@ impl Component for WallpaperSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Filter strength",
+                                        set_label: &t!("wallpaper-filter-strength"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Higher values apply the theme colors more strongly.",
+                                        set_label: &t!("common-filter-strength-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -406,7 +407,7 @@ impl Component for WallpaperSettingsModel {
             }
             WallpaperSettingsInput::ChangeWallpaperDirectoryClicked => {
                 let dialog = gtk::FileDialog::builder()
-                    .title("Choose Wallpaper Directory")
+                    .title(t!("wallpaper-choose-folder-dialog-title"))
                     .modal(true)
                     .build();
 
@@ -456,11 +457,11 @@ impl Component for WallpaperSettingsModel {
 }
 
 impl WallpaperSettingsModel {
-    fn directory_label(&self) -> &str {
+    fn directory_label(&self) -> String {
         if self.wallpaper_directory.is_empty() {
-            "Not set"
+            t!("common-not-set")
         } else {
-            &self.wallpaper_directory
+            self.wallpaper_directory.clone()
         }
     }
 }

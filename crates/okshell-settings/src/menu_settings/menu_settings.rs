@@ -5,6 +5,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::menus::{MenusStoreFields, VerticalMenuExpansion};
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -82,7 +83,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::QuickSettings.title(),
+                                        set_label: &MenuKind::QuickSettings.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -111,7 +112,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Clock.title(),
+                                        set_label: &MenuKind::Clock.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -140,7 +141,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Clipboard.title(),
+                                        set_label: &MenuKind::Clipboard.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -169,7 +170,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Screenshot.title(),
+                                        set_label: &MenuKind::Screenshot.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -198,7 +199,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Notifications.title(),
+                                        set_label: &MenuKind::Notifications.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -227,7 +228,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::AppLauncher.title(),
+                                        set_label: &MenuKind::AppLauncher.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -256,7 +257,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Wallpaper.title(),
+                                        set_label: &MenuKind::Wallpaper.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -285,7 +286,7 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: MenuKind::Screenshare.title(),
+                                        set_label: &MenuKind::Screenshare.title(),
                                         set_halign: gtk::Align::Start,
                                     },
                                 },
@@ -305,7 +306,7 @@ impl Component for MenuSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-large-bold", "settings-section-title"],
-                        set_label: "Expansion",
+                        set_label: &t!("menus-expansion-section"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -325,12 +326,12 @@ impl Component for MenuSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-medium", "settings-row-title"],
-                                    set_label: "Left menu",
+                                    set_label: &t!("menus-left-menu"),
                                     set_halign: gtk::Align::Start,
                                 },
                                 gtk::Label {
                                     set_css_classes: &["label-small", "settings-row-subtitle"],
-                                    set_label: "How the left menu expands vertically.",
+                                    set_label: &t!("menus-left-menu-description"),
                                     set_halign: gtk::Align::Start,
                                     set_xalign: 0.0,
                                     set_wrap: true,
@@ -363,12 +364,12 @@ impl Component for MenuSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-medium", "settings-row-title"],
-                                    set_label: "Right menu",
+                                    set_label: &t!("menus-right-menu"),
                                     set_halign: gtk::Align::Start,
                                 },
                                 gtk::Label {
                                     set_css_classes: &["label-small", "settings-row-subtitle"],
-                                    set_label: "How the right menu expands vertically.",
+                                    set_label: &t!("menus-right-menu-description"),
                                     set_halign: gtk::Align::Start,
                                     set_xalign: 0.0,
                                     set_wrap: true,
@@ -397,7 +398,7 @@ impl Component for MenuSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-large-bold", "settings-section-title"],
-                        set_label: "Animation",
+                        set_label: &t!("menus-animation-section"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -422,12 +423,12 @@ impl Component for MenuSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Animation",
+                                        set_label: &t!("menus-animation"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Style, easing and timing for opening, closing and resizing menus.",
+                                        set_label: &t!("menus-animation-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -492,7 +493,9 @@ impl Component for MenuSettingsModel {
         let widgets = view_output!();
 
         root.remove(&widgets.root_page);
-        model.navigator.push_root("Menus", &widgets.root_page);
+        model
+            .navigator
+            .push_root(&t!("menus-page-title"), &widgets.root_page);
         root.append(&model.navigator.widget());
 
         ComponentParts { model, widgets }
@@ -507,16 +510,22 @@ impl Component for MenuSettingsModel {
                         navigator: self.navigator.clone(),
                     })
                     .detach();
-                self.navigator
-                    .push_controller(&kind.page_title(), Some("Menus"), page);
+                self.navigator.push_controller(
+                    &kind.page_title(),
+                    Some(&t!("menus-page-title")),
+                    page,
+                );
             }
             MenuSettingsInput::ResetNavigation => {
                 self.navigator.pop_to_root();
             }
             MenuSettingsInput::OpenAnimation => {
                 let page = AnimationSettingsModel::builder().launch(()).detach();
-                self.navigator
-                    .push_controller("Animation", Some("Menus"), page);
+                self.navigator.push_controller(
+                    &t!("menus-animation-page-title"),
+                    Some(&t!("menus-page-title")),
+                    page,
+                );
             }
             MenuSettingsInput::LeftExpansionChanged(expansion) => {
                 self.left_expansion = expansion.clone();

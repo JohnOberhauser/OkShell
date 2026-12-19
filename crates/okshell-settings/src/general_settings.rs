@@ -12,6 +12,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::{
     GeneralStoreFields, LocationQueryConfig, LocationQueryType, TemperatureUnitConfig,
 };
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, PopoverExt, WidgetExt};
@@ -100,7 +101,7 @@ impl Component for GeneralSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-xl-bold", "settings-page-title"],
-                        set_label: "General",
+                        set_label: &t!("general-page-title"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -120,12 +121,12 @@ impl Component for GeneralSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                                    set_label: "Profiles",
+                                    set_label: &t!("general-profiles-section"),
                                     set_halign: gtk::Align::Start,
                                 },
                                 gtk::Label {
                                     set_css_classes: &["label-small", "settings-row-subtitle"],
-                                    set_label: "Each profile keeps its own configuration.",
+                                    set_label: &t!("general-profiles-description"),
                                     set_halign: gtk::Align::Start,
                                     set_xalign: 0.0,
                                     set_wrap: true,
@@ -135,7 +136,7 @@ impl Component for GeneralSettingsModel {
 
                             gtk::Button {
                                 set_css_classes: &["label-medium", "ok-button-primary"],
-                                set_label: "New",
+                                set_label: &t!("general-new-profile"),
                                 set_valign: gtk::Align::Center,
                                 connect_clicked[sender] => move |_| {
                                     sender.input(GeneralSettingsInput::NewProfileClicked);
@@ -169,7 +170,7 @@ impl Component for GeneralSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Clock",
+                            set_label: &t!("general-clock-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -189,12 +190,12 @@ impl Component for GeneralSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "24-hour time",
+                                        set_label: &t!("general-24-hour-time"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Show 13:00 instead of 1:00 PM.",
+                                        set_label: &t!("general-24-hour-time-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -223,7 +224,7 @@ impl Component for GeneralSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Weather",
+                            set_label: &t!("general-weather-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -243,12 +244,12 @@ impl Component for GeneralSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Location source",
+                                        set_label: &t!("general-location-source"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "How to determine the location.",
+                                        set_label: &t!("general-location-source-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -290,7 +291,7 @@ impl Component for GeneralSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Coordinates",
+                                        set_label: &t!("general-coordinates"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
@@ -306,7 +307,7 @@ impl Component for GeneralSettingsModel {
 
                                 gtk::Button {
                                     set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                                    set_label: "Change",
+                                    set_label: &t!("common-change"),
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {
                                         sender.input(GeneralSettingsInput::ChangeCoordinatesClicked);
@@ -328,7 +329,7 @@ impl Component for GeneralSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "City",
+                                        set_label: &t!("general-city"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
@@ -344,7 +345,7 @@ impl Component for GeneralSettingsModel {
 
                                 gtk::Button {
                                     set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                                    set_label: "Change",
+                                    set_label: &t!("common-change"),
                                     set_valign: gtk::Align::Center,
                                     connect_clicked[sender] => move |_| {
                                         sender.input(GeneralSettingsInput::ChangeCityClicked);
@@ -364,12 +365,12 @@ impl Component for GeneralSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Units",
+                                        set_label: &t!("general-units"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Units for temperatures and other weather values.",
+                                        set_label: &t!("general-units-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -476,7 +477,7 @@ impl Component for GeneralSettingsModel {
                 .get_untracked()
                 .kind(),
             location_lat_lon: "0.0, 0.0".to_string(),
-            location_city: "Nowhere".to_string(),
+            location_city: t!("general-city-nowhere"),
             lat_lon_dialog: None,
             city_dialog: None,
             weather_unit_types,
@@ -524,10 +525,10 @@ impl Component for GeneralSettingsModel {
             GeneralSettingsInput::NewProfileClicked => {
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: "Enter new profile name".to_string(),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Create".to_string(),
-                        entry_placeholder: "Profile name".to_string(),
+                        message: t!("general-new-profile-dialog-message"),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("general-new-profile-dialog-create"),
+                        entry_placeholder: t!("general-new-profile-dialog-placeholder"),
                         entry2_placeholder: String::new(),
                         show_second_entry: false,
                     })
@@ -553,10 +554,13 @@ impl Component for GeneralSettingsModel {
                 let from = name.clone();
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: format!("Rename “{name}”"),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Rename".to_string(),
-                        entry_placeholder: "New name".to_string(),
+                        message: t!(
+                            "general-rename-profile-dialog-message",
+                            name = name.as_str()
+                        ),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-rename"),
+                        entry_placeholder: t!("general-rename-profile-dialog-placeholder"),
                         entry2_placeholder: String::new(),
                         show_second_entry: false,
                     })
@@ -582,10 +586,16 @@ impl Component for GeneralSettingsModel {
                 let source = name.clone();
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: format!("Duplicate “{name}” as"),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Duplicate".to_string(),
-                        entry_placeholder: format!("{name} copy"),
+                        message: t!(
+                            "general-duplicate-profile-dialog-message",
+                            name = name.as_str()
+                        ),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-duplicate"),
+                        entry_placeholder: t!(
+                            "general-duplicate-profile-default-name",
+                            name = name.as_str()
+                        ),
                         entry2_placeholder: String::new(),
                         show_second_entry: false,
                     })
@@ -661,7 +671,7 @@ impl Component for GeneralSettingsModel {
                 }
                 LocationQueryConfig::City { name, country } => {
                     self.location_city = match (name.is_empty(), country.is_empty()) {
-                        (true, true) => "Not set".to_string(),
+                        (true, true) => t!("common-not-set"),
                         (false, true) => name,
                         (true, false) => country,
                         (false, false) => format!("{}, {}", name, country),
@@ -672,11 +682,11 @@ impl Component for GeneralSettingsModel {
             GeneralSettingsInput::ChangeCoordinatesClicked => {
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: "Enter location coordinates".to_string(),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Done".to_string(),
-                        entry_placeholder: "lat".to_string(),
-                        entry2_placeholder: "lon".to_string(),
+                        message: t!("general-coordinates-dialog-message"),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-done"),
+                        entry_placeholder: t!("general-coordinates-dialog-latitude"),
+                        entry2_placeholder: t!("general-coordinates-dialog-longitude"),
                         show_second_entry: true,
                     })
                     .forward(sender.input_sender(), |msg| match msg {
@@ -693,11 +703,11 @@ impl Component for GeneralSettingsModel {
             GeneralSettingsInput::ChangeCityClicked => {
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
-                        message: "Enter location details".to_string(),
-                        negative_label: "Cancel".to_string(),
-                        positive_label: "Done".to_string(),
-                        entry_placeholder: "City".to_string(),
-                        entry2_placeholder: "Country Code".to_string(),
+                        message: t!("general-city-dialog-message"),
+                        negative_label: t!("common-cancel"),
+                        positive_label: t!("common-done"),
+                        entry_placeholder: t!("general-city-dialog-city"),
+                        entry2_placeholder: t!("general-city-dialog-country-code"),
                         show_second_entry: true,
                     })
                     .forward(sender.input_sender(), |msg| match msg {
@@ -768,13 +778,8 @@ impl GeneralSettingsModel {
             title.set_ellipsize(gtk::pango::EllipsizeMode::End);
             text.append(&title);
 
-            let subtitle_text = if is_pending {
-                Some("Delete this profile and its configuration?")
-            } else {
-                None
-            };
-            if let Some(subtitle_text) = subtitle_text {
-                let subtitle = gtk::Label::new(Some(subtitle_text));
+            if is_pending {
+                let subtitle = gtk::Label::new(Some(&t!("general-delete-profile-confirm")));
                 subtitle.set_css_classes(&["label-small", "settings-row-subtitle"]);
                 subtitle.set_halign(gtk::Align::Start);
                 subtitle.set_xalign(0.0);
@@ -789,7 +794,7 @@ impl GeneralSettingsModel {
             buttons.set_valign(gtk::Align::Center);
 
             if is_pending {
-                let cancel = gtk::Button::with_label("Cancel");
+                let cancel = gtk::Button::with_label(&t!("common-cancel"));
                 cancel.set_css_classes(&["label-medium", "ok-button-surface-container-low"]);
                 let s = sender.clone();
                 cancel.connect_clicked(move |_| {
@@ -797,7 +802,7 @@ impl GeneralSettingsModel {
                 });
                 buttons.append(&cancel);
 
-                let confirm = gtk::Button::with_label("Delete");
+                let confirm = gtk::Button::with_label(&t!("common-delete"));
                 confirm.set_css_classes(&["label-medium", "ok-button-primary"]);
                 let s = sender.clone();
                 let n = name.clone();
@@ -807,12 +812,12 @@ impl GeneralSettingsModel {
                 buttons.append(&confirm);
             } else {
                 if is_active {
-                    let active = gtk::Label::new(Some("Active"));
+                    let active = gtk::Label::new(Some(&t!("general-profile-active")));
                     active.set_css_classes(&["label-medium-bold", "settings-row-subtitle"]);
                     active.set_valign(gtk::Align::Center);
                     buttons.append(&active);
                 } else {
-                    let activate = gtk::Button::with_label("Activate");
+                    let activate = gtk::Button::with_label(&t!("general-profile-activate"));
                     activate.set_css_classes(&["label-medium", "ok-button-primary"]);
                     let s = sender.clone();
                     let n = name.clone();
@@ -828,21 +833,25 @@ impl GeneralSettingsModel {
                 popover.set_position(gtk::PositionType::Bottom);
                 popover.set_child(Some(&menu_items));
 
-                let entries: [(&str, bool, fn(String) -> GeneralSettingsInput); 3] = [
-                    ("Rename", true, GeneralSettingsInput::RenameProfileClicked),
+                let entries: [(String, bool, fn(String) -> GeneralSettingsInput); 3] = [
                     (
-                        "Duplicate",
+                        t!("common-rename"),
+                        true,
+                        GeneralSettingsInput::RenameProfileClicked,
+                    ),
+                    (
+                        t!("common-duplicate"),
                         true,
                         GeneralSettingsInput::DuplicateProfileClicked,
                     ),
                     (
-                        "Delete",
+                        t!("common-delete"),
                         can_delete,
                         GeneralSettingsInput::DeleteProfileClicked,
                     ),
                 ];
                 for (label, sensitive, make_input) in entries {
-                    let item = gtk::Button::with_label(label);
+                    let item = gtk::Button::with_label(&label);
                     item.set_css_classes(&["label-medium", "flat"]);
                     item.set_sensitive(sensitive);
                     if let Some(child) = item.child().and_downcast::<gtk::Label>() {
@@ -860,7 +869,7 @@ impl GeneralSettingsModel {
 
                 let more = gtk::MenuButton::new();
                 more.set_icon_name("dots-vertical-symbolic");
-                more.set_tooltip_text(Some("More actions"));
+                more.set_tooltip_text(Some(&t!("general-profile-more-actions")));
                 more.set_valign(gtk::Align::Center);
                 more.set_size_request(40, 40);
                 more.set_popover(Some(&popover));
@@ -876,40 +885,37 @@ impl GeneralSettingsModel {
     }
 }
 
-const INVALID_NAME_MESSAGE: &str =
-    "Profile names can't be empty, start with a dot, or contain slashes.";
-
 fn create_error_message(e: &ProfileCreateError) -> String {
     match e {
-        ProfileCreateError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
-        ProfileCreateError::AlreadyExists => "A profile with that name already exists.".to_string(),
-        ProfileCreateError::Io(e) => format!("Couldn't create the profile: {e}"),
+        ProfileCreateError::InvalidName => t!("general-profile-error-invalid-name"),
+        ProfileCreateError::AlreadyExists => t!("general-profile-error-already-exists"),
+        ProfileCreateError::Io(e) => t!("general-profile-error-create", error = e.to_string()),
     }
 }
 
 fn rename_error_message(e: &ProfileRenameError) -> String {
     match e {
-        ProfileRenameError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
-        ProfileRenameError::NotFound => "That profile no longer exists.".to_string(),
-        ProfileRenameError::AlreadyExists => "A profile with that name already exists.".to_string(),
-        ProfileRenameError::Io(e) => format!("Couldn't rename the profile: {e}"),
+        ProfileRenameError::InvalidName => t!("general-profile-error-invalid-name"),
+        ProfileRenameError::NotFound => t!("general-profile-error-not-found"),
+        ProfileRenameError::AlreadyExists => t!("general-profile-error-already-exists"),
+        ProfileRenameError::Io(e) => t!("general-profile-error-rename", error = e.to_string()),
     }
 }
 
 fn duplicate_error_message(e: &ProfileDuplicateError) -> String {
     match e {
-        ProfileDuplicateError::InvalidName => INVALID_NAME_MESSAGE.to_string(),
-        ProfileDuplicateError::NotFound => "That profile no longer exists.".to_string(),
-        ProfileDuplicateError::AlreadyExists => {
-            "A profile with that name already exists.".to_string()
+        ProfileDuplicateError::InvalidName => t!("general-profile-error-invalid-name"),
+        ProfileDuplicateError::NotFound => t!("general-profile-error-not-found"),
+        ProfileDuplicateError::AlreadyExists => t!("general-profile-error-already-exists"),
+        ProfileDuplicateError::Io(e) => {
+            t!("general-profile-error-duplicate", error = e.to_string())
         }
-        ProfileDuplicateError::Io(e) => format!("Couldn't duplicate the profile: {e}"),
     }
 }
 
 fn delete_error_message(e: &ProfileDeleteError) -> String {
     match e {
-        ProfileDeleteError::NotFound => "That profile no longer exists.".to_string(),
-        ProfileDeleteError::Io(e) => format!("Couldn't delete the profile: {e}"),
+        ProfileDeleteError::NotFound => t!("general-profile-error-not-found"),
+        ProfileDeleteError::Io(e) => t!("general-profile-error-delete", error = e.to_string()),
     }
 }

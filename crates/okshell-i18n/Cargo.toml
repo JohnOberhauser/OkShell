@@ -1,0 +1,17 @@
+[package]
+name = "okshell-i18n"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "OkShell localization."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+i18n-embed.workspace = true
+i18n-embed-fl.workspace = true
+rust-embed.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+fluent-syntax.workspace = true

@@ -1,4 +1,5 @@
 use okshell_config::schema::bars::{BarToggleAction, BarToggleConfig};
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -43,12 +44,12 @@ impl Component for BarToggleConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: "Action",
+                        set_label: &t!("bar-toggle-action"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: "What happens when you click the button. Applies to the focused monitor.",
+                        set_label: &t!("bar-toggle-action-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
@@ -81,12 +82,12 @@ impl Component for BarToggleConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: "Skip bars hidden by default",
+                        set_label: &t!("bar-toggle-skip-bars-hidden-by-default"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: "Leave bars with Reveal by default turned off alone. Only applies to the all-bars actions.",
+                        set_label: &t!("bar-toggle-skip-bars-hidden-by-default-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,

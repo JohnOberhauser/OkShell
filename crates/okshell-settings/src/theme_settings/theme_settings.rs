@@ -9,6 +9,7 @@ use okshell_config::schema::theme::{
     MatugenStoreFields, MatugenType, SizingStoreFields, ThemeAttributesStoreFields,
     ThemeStoreFields, Themes, WindowOpacity,
 };
+use okshell_i18n::t;
 use okshell_style::user_css::style_utils::list_available_styles;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
@@ -133,7 +134,7 @@ impl Component for ThemeSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-xl-bold", "settings-page-title"],
-                        set_label: "Theme",
+                        set_label: &t!("theme-page-title"),
                         set_halign: gtk::Align::Start,
                     },
 
@@ -143,7 +144,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Color scheme",
+                            set_label: &t!("theme-color-scheme-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -191,17 +192,17 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Wallpaper colors",
+                            set_label: &t!("theme-wallpaper-colors-section"),
                             set_halign: gtk::Align::Start,
                         },
 
                         gtk::Label {
                             set_css_classes: &["label-small", "settings-section-note"],
                             #[watch]
-                            set_label: if model.current_theme == Themes::Wallpaper {
-                                "How colors are picked from your wallpaper."
+                            set_label: &if model.current_theme == Themes::Wallpaper {
+                                t!("theme-wallpaper-colors-description")
                             } else {
-                                "Only used by the Wallpaper color scheme. Select it above to change these."
+                                t!("theme-wallpaper-colors-inactive-description")
                             },
                             set_halign: gtk::Align::Start,
                             set_xalign: 0.0,
@@ -227,12 +228,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Type",
+                                        set_label: &t!("theme-type"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "The kind of color scheme generated from the wallpaper.",
+                                        set_label: &t!("theme-type-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -270,12 +271,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Preference",
+                                        set_label: &t!("theme-preference"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Which color to build from when the wallpaper has several candidates.",
+                                        set_label: &t!("theme-preference-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -313,12 +314,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Mode",
+                                        set_label: &t!("theme-mode"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Light or dark.",
+                                        set_label: &t!("theme-mode-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -356,12 +357,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Contrast",
+                                        set_label: &t!("theme-contrast"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "From -1 (minimum) to 1 (maximum). 0 is the standard contrast.",
+                                        set_label: &t!("theme-contrast-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -391,7 +392,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Fonts",
+                            set_label: &t!("theme-fonts-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -411,12 +412,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Primary",
+                                        set_label: &t!("theme-primary-font"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "The main font in OkShell. Available to Matugen as okshell.font.primary.",
+                                        set_label: &t!("theme-primary-font-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -460,12 +461,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Secondary",
+                                        set_label: &t!("theme-secondary-font"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Available to Matugen as okshell.font.secondary.",
+                                        set_label: &t!("theme-secondary-font-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -509,12 +510,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Tertiary",
+                                        set_label: &t!("theme-tertiary-font"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Available to Matugen as okshell.font.tertiary.",
+                                        set_label: &t!("theme-tertiary-font-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -554,7 +555,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Appearance",
+                            set_label: &t!("theme-appearance-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -574,12 +575,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Widget corner radius",
+                                        set_label: &t!("theme-widget-corner-radius"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "In pixels. Available to Matugen as okshell.sizing.radius_widget.",
+                                        set_label: &t!("theme-widget-corner-radius-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -612,12 +613,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Window corner radius",
+                                        set_label: &t!("theme-window-corner-radius"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "In pixels. Available to Matugen as okshell.sizing.radius_window.",
+                                        set_label: &t!("theme-window-corner-radius-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -650,12 +651,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Border width",
+                                        set_label: &t!("theme-border-width"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "In pixels. Available to Matugen as okshell.sizing.border_width.",
+                                        set_label: &t!("theme-border-width-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -688,12 +689,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Opacity",
+                                        set_label: &t!("theme-opacity"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Of OkShell's layers and windows, from 0.5 to 1 (fully opaque). Available to Matugen as okshell.opacity.",
+                                        set_label: &t!("theme-opacity-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -723,7 +724,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Icons",
+                            set_label: &t!("theme-icons-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -743,12 +744,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Shell icons",
+                                        set_label: &t!("theme-shell-icons"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "The icons used in OkShell.",
+                                        set_label: &t!("theme-shell-icons-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -786,12 +787,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "App icons",
+                                        set_label: &t!("theme-app-icons"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "The icons used to represent apps.",
+                                        set_label: &t!("theme-app-icons-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -825,7 +826,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "App icon filter",
+                            set_label: &t!("theme-app-icon-filter-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -845,12 +846,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Theme filter",
+                                        set_label: &t!("theme-icon-theme-filter"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Tint app icons to match a static color scheme.",
+                                        set_label: &t!("theme-icon-theme-filter-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -884,12 +885,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Filter strength",
+                                        set_label: &t!("theme-filter-strength"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Higher values apply the theme colors more strongly.",
+                                        set_label: &t!("common-filter-strength-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -925,12 +926,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Monochrome strength",
+                                        set_label: &t!("theme-monochrome-strength"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Higher values remove more of the icons' own color.",
+                                        set_label: &t!("theme-monochrome-strength-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -966,12 +967,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Contrast",
+                                        set_label: &t!("theme-contrast"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Above 1 adds contrast, below 1 reduces it.",
+                                        set_label: &t!("theme-icon-contrast-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -1001,7 +1002,7 @@ impl Component for ThemeSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: "Custom CSS",
+                            set_label: &t!("theme-custom-css-section"),
                             set_halign: gtk::Align::Start,
                         },
 
@@ -1021,12 +1022,12 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: "Style sheet",
+                                        set_label: &t!("theme-style-sheet"),
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: "Put custom style sheets in ~/.config/okshell/styles/.",
+                                        set_label: &t!("theme-style-sheet-description"),
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
                                         set_wrap: true,
@@ -1072,12 +1073,12 @@ impl Component for ThemeSettingsModel {
         let available_shell_icon_themes = gtk::StringList::new(&shell_theme_refs);
 
         let mut fonts = available_fonts();
-        fonts.insert(0, "(none)".to_string());
+        fonts.insert(0, none_label());
         let font_refs: Vec<&str> = fonts.iter().map(|s| s.as_str()).collect();
         let available_fonts = gtk::StringList::new(&font_refs);
 
         let mut style_sheets = list_available_styles();
-        style_sheets.insert(0, "(none)".to_string());
+        style_sheets.insert(0, none_label());
         let style_refs: Vec<&str> = style_sheets.iter().map(|s| s.as_str()).collect();
         let available_css = gtk::StringList::new(&style_refs);
 
@@ -1344,11 +1345,7 @@ impl Component for ThemeSettingsModel {
             available_css,
             active_css: {
                 let css = config_manager().config().theme().css_file().get_untracked();
-                if css.is_empty() {
-                    "(none)".to_string()
-                } else {
-                    css
-                }
+                if css.is_empty() { none_label() } else { css }
             },
             matugen_preferences,
             active_matugen_preference: config_manager()
@@ -1513,27 +1510,35 @@ impl Component for ThemeSettingsModel {
                 }
             }
             ThemeSettingsInput::CssFileSelected(css_file) => {
-                config_manager().update_config(|config| match css_file.as_deref() {
-                    Some("(none)") | None => config.theme.css_file = String::new(),
-                    Some(file) => config.theme.css_file = file.to_string(),
+                config_manager().update_config(|config| {
+                    match css_file.as_deref().filter(|v| *v != none_label()) {
+                        None => config.theme.css_file = String::new(),
+                        Some(file) => config.theme.css_file = file.to_string(),
+                    }
                 });
             }
             ThemeSettingsInput::PrimaryFontSelected(font) => {
-                config_manager().update_config(|config| match font.as_deref() {
-                    Some("(none)") | None => config.theme.attributes.font.primary = String::new(),
-                    Some(font) => config.theme.attributes.font.primary = font.to_string(),
+                config_manager().update_config(|config| {
+                    match font.as_deref().filter(|v| *v != none_label()) {
+                        None => config.theme.attributes.font.primary = String::new(),
+                        Some(font) => config.theme.attributes.font.primary = font.to_string(),
+                    }
                 });
             }
             ThemeSettingsInput::SecondaryFontSelected(font) => {
-                config_manager().update_config(|config| match font.as_deref() {
-                    Some("(none)") | None => config.theme.attributes.font.secondary = String::new(),
-                    Some(font) => config.theme.attributes.font.secondary = font.to_string(),
+                config_manager().update_config(|config| {
+                    match font.as_deref().filter(|v| *v != none_label()) {
+                        None => config.theme.attributes.font.secondary = String::new(),
+                        Some(font) => config.theme.attributes.font.secondary = font.to_string(),
+                    }
                 });
             }
             ThemeSettingsInput::TertiaryFontSelected(font) => {
-                config_manager().update_config(|config| match font.as_deref() {
-                    Some("(none)") | None => config.theme.attributes.font.tertiary = String::new(),
-                    Some(font) => config.theme.attributes.font.tertiary = font.to_string(),
+                config_manager().update_config(|config| {
+                    match font.as_deref().filter(|v| *v != none_label()) {
+                        None => config.theme.attributes.font.tertiary = String::new(),
+                        Some(font) => config.theme.attributes.font.tertiary = font.to_string(),
+                    }
                 });
             }
             ThemeSettingsInput::RadiusWidgetSelected(radius) => {
@@ -1701,4 +1706,10 @@ fn available_fonts() -> Vec<String> {
     let mut families: Vec<_> = families.into_iter().collect();
     families.sort();
     families
+}
+
+/// First entry of the font and style sheet dropdowns; stands for an empty
+/// config value.
+fn none_label() -> String {
+    t!("common-none")
 }

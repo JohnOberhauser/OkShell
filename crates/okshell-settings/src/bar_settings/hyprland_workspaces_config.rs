@@ -1,10 +1,8 @@
 use okshell_config::schema::bars::HyprlandWorkspacesConfig;
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::collections::HashSet;
-
-/// First dropdown entry; maps to an empty `font`, which shows icons.
-const NONE_LABEL: &str = "(none)";
 
 #[derive(Debug)]
 pub struct HyprlandWorkspacesConfigModel {
@@ -48,12 +46,12 @@ impl Component for HyprlandWorkspacesConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: "Font",
+                        set_label: &t!("bar-workspaces-font"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: "Show workspace numbers or letters in this font. (none) shows icons.",
+                        set_label: &t!("bar-workspaces-font-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
@@ -97,12 +95,12 @@ impl Component for HyprlandWorkspacesConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: "Use letters",
+                        set_label: &t!("bar-workspaces-use-letters"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: "Show a, b, c… instead of 1, 2, 3…",
+                        set_label: &t!("bar-workspaces-use-letters-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
@@ -128,11 +126,13 @@ impl Component for HyprlandWorkspacesConfigModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let available = available_fonts();
+        // The first entry maps to an empty `font`, which shows icons.
+        let none_label = t!("common-none");
         let mut entries: Vec<&str> = Vec::with_capacity(available.len() + 2);
-        entries.push(NONE_LABEL);
+        entries.push(&none_label);
 
         // Keep a hand-written value (e.g. "JetBrains Mono Bold 11") selectable
-        // instead of silently showing "(none)".
+        // instead of silently showing the "(none)" entry.
         let current = config.font.trim();
         if !current.is_empty() && !available.iter().any(|f| f == current) {
             entries.push(current);
@@ -150,8 +150,9 @@ impl Component for HyprlandWorkspacesConfigModel {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             HyprlandWorkspacesConfigInput::FontSelected(font) => {
-                self.config.font = match font.as_deref() {
-                    Some(NONE_LABEL) | None => String::new(),
+                let none_label = t!("common-none");
+                self.config.font = match font.as_deref().filter(|f| *f != none_label) {
+                    None => String::new(),
                     Some(font) => font.to_string(),
                 };
             }

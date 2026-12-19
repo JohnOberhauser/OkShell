@@ -1,4 +1,5 @@
 use okshell_config::schema::bars::{QuickSettingsConfig, QuickSettingsIcon};
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -42,12 +43,12 @@ impl Component for QuickSettingsConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: "Icon",
+                        set_label: &t!("bar-quick-settings-icon"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: "Shown on the quick settings button in the bar.",
+                        set_label: &t!("bar-quick-settings-icon-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,

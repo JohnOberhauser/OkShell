@@ -6,6 +6,7 @@ use crate::menu_settings::menu_widget_list::{
 use crate::settings_navigator::SettingsNavigator;
 use okshell_config::schema::common::Orientation;
 use okshell_config::schema::menus::{ContainerConfig, MenuWidget};
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
@@ -54,7 +55,7 @@ impl Component for ContainerConfigModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: "Layout",
+                    set_label: &t!("menus-container-layout-section"),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -74,12 +75,12 @@ impl Component for ContainerConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Orientation",
+                                set_label: &t!("menus-container-orientation"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Whether widgets are placed side by side or stacked.",
+                                set_label: &t!("menus-container-orientation-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -90,7 +91,10 @@ impl Component for ContainerConfigModel {
                         gtk::DropDown {
                             set_width_request: 200,
                             set_valign: gtk::Align::Center,
-                            set_model: Some(&gtk::StringList::new(&["Horizontal", "Vertical"])),
+                            set_model: Some(&gtk::StringList::new(&[
+                                &t!("menus-container-horizontal"),
+                                &t!("menus-container-vertical"),
+                            ])),
                             set_selected: match model.config.orientation {
                                 Orientation::Horizontal => 0,
                                 Orientation::Vertical => 1,
@@ -117,12 +121,12 @@ impl Component for ContainerConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Spacing",
+                                set_label: &t!("menus-container-spacing"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Space between widgets, in pixels.",
+                                set_label: &t!("menus-container-spacing-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -153,12 +157,12 @@ impl Component for ContainerConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Minimum width",
+                                set_label: &t!("menus-container-minimum-width"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In pixels.",
+                                set_label: &t!("common-in-pixels"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -190,7 +194,7 @@ impl Component for ContainerConfigModel {
     ) -> ComponentParts<Self> {
         let widget_list = MenuWidgetListModel::builder()
             .launch(MenuWidgetListInit {
-                title: "Widgets",
+                title: t!("menus-widgets-section"),
                 context: init.context,
                 widgets: init.config.widgets.clone(),
                 navigator: init.navigator,

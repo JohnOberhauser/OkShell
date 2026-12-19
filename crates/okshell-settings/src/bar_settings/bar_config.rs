@@ -12,6 +12,7 @@ use okshell_config::schema::bars::{
     BarWidget, BarsStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
@@ -26,12 +27,12 @@ pub(crate) enum BarEdge {
 }
 
 impl BarEdge {
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> String {
         match self {
-            BarEdge::Top => "Top bar",
-            BarEdge::Bottom => "Bottom bar",
-            BarEdge::Left => "Left bar",
-            BarEdge::Right => "Right bar",
+            BarEdge::Top => t!("bar-top-bar"),
+            BarEdge::Bottom => t!("bar-bottom-bar"),
+            BarEdge::Left => t!("bar-left-bar"),
+            BarEdge::Right => t!("bar-right-bar"),
         }
     }
 
@@ -48,22 +49,22 @@ impl BarEdge {
         matches!(self, BarEdge::Top | BarEdge::Bottom)
     }
 
-    fn min_size_title(self) -> &'static str {
+    fn min_size_title(self) -> String {
         if self.is_horizontal() {
-            "Minimum height"
+            t!("bar-minimum-height")
         } else {
-            "Minimum width"
+            t!("bar-minimum-width")
         }
     }
 
     /// Horizontal bars read left/center/right, vertical bars top/center/bottom.
-    fn section_title(self, section: BarSection) -> &'static str {
+    fn section_title(self, section: BarSection) -> String {
         match (self.is_horizontal(), section) {
-            (_, BarSection::Center) => "Center",
-            (true, BarSection::Start) => "Left",
-            (true, BarSection::End) => "Right",
-            (false, BarSection::Start) => "Top",
-            (false, BarSection::End) => "Bottom",
+            (_, BarSection::Center) => t!("bar-section-center"),
+            (true, BarSection::Start) => t!("bar-section-left"),
+            (true, BarSection::End) => t!("bar-section-right"),
+            (false, BarSection::Start) => t!("bar-section-top"),
+            (false, BarSection::End) => t!("bar-section-bottom"),
         }
     }
 }
@@ -233,7 +234,7 @@ impl Component for BarConfigModel {
 
                 gtk::Label {
                     set_css_classes: &["label-large-bold", "settings-section-title"],
-                    set_label: model.edge.title(),
+                    set_label: &model.edge.title(),
                     set_halign: gtk::Align::Start,
                 },
 
@@ -253,12 +254,12 @@ impl Component for BarConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Show or hide",
+                                set_label: &t!("bar-show-or-hide"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Toggle the bar on the focused monitor. You can also do this from the command line with okshellctl bar.",
+                                set_label: &t!("bar-show-or-hide-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -268,7 +269,7 @@ impl Component for BarConfigModel {
 
                         gtk::Button {
                             set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                            set_label: "Toggle",
+                            set_label: &t!("bar-toggle-button"),
                             set_valign: gtk::Align::Center,
                             connect_clicked[sender] => move |_| {
                                 sender.input(BarConfigInput::ToggleClicked);
@@ -288,12 +289,12 @@ impl Component for BarConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: model.edge.min_size_title(),
+                                set_label: &model.edge.min_size_title(),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "In pixels.",
+                                set_label: &t!("common-in-pixels"),
                                 set_halign: gtk::Align::Start,
                             },
                         },
@@ -323,12 +324,12 @@ impl Component for BarConfigModel {
 
                             gtk::Label {
                                 set_css_classes: &["label-medium", "settings-row-title"],
-                                set_label: "Reveal by default",
+                                set_label: &t!("bar-reveal-by-default"),
                                 set_halign: gtk::Align::Start,
                             },
                             gtk::Label {
                                 set_css_classes: &["label-small", "settings-row-subtitle"],
-                                set_label: "Show the bar when OkShell first starts.",
+                                set_label: &t!("bar-reveal-by-default-description"),
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -390,7 +391,11 @@ impl Component for BarConfigModel {
             WidgetSectionModel::builder()
                 .launch(WidgetSectionInit {
                     title: edge.section_title(section),
-                    context: format!("{} · {}", edge.title(), edge.section_title(section)),
+                    context: t!(
+                        "common-breadcrumb",
+                        parent = edge.title(),
+                        child = edge.section_title(section)
+                    ),
                     widgets: read_widgets(edge, section, false),
                     navigator: params.navigator.clone(),
                 })
