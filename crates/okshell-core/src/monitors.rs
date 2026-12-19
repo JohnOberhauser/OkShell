@@ -5,7 +5,6 @@ use relm4::{gtk::gdk, gtk::prelude::DisplayExt, gtk::prelude::*, prelude::*};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use tracing::info;
 
 pub(crate) fn setup_monitor_watcher(sender: &ComponentSender<Shell>) {
     let display = gdk::Display::default().expect("No display");
@@ -34,38 +33,41 @@ pub(crate) fn setup_monitor_watcher(sender: &ComponentSender<Shell>) {
     });
 }
 
-pub(crate) fn sync_monitors(
+/// What has to change so that there is exactly one window group per connected monitor.
+pub(crate) struct MonitorChanges {
+    /// Connectors whose window group must be torn down.
+    pub remove: Vec<String>,
+    /// Monitors that need a new window group, keyed by connector.
+    pub add: Vec<(String, gdk::Monitor)>,
+}
+
+/// Compare the current window groups against the monitors GDK reports.
+///
+/// A group is stale when its connector is gone, or when the connector now belongs
+/// to a different `gdk::Monitor` object (the output was unplugged and plugged
+/// back in between two syncs). A stale group whose connector is still present is
+/// both removed and re-added, so its windows bind to the live monitor.
+pub(crate) fn compute_monitor_changes(
     window_groups: &HashMap<String, WindowGroup>,
-    sender: &ComponentSender<Shell>,
-) {
+) -> MonitorChanges {
     let display = gdk::Display::default().expect("No display");
-    let monitors = utils::list_model_to_monitors(&display.monitors());
+    let current: HashMap<String, gdk::Monitor> = utils::list_model_to_monitors(&display.monitors())
+        .into_iter()
+        .filter_map(|m| m.connector().map(|c| (c.to_string(), m)))
+        .collect();
 
-    // Remove stale windows
-    info!("Checking for stale windows");
-    let connectors_in_monitors: Vec<String> = monitors
+    let remove: Vec<String> = window_groups
         .iter()
-        .filter_map(|m| m.connector().map(|c| c.to_string()))
+        .filter(|(connector, group)| current.get(*connector) != Some(&group.monitor))
+        .map(|(connector, _)| connector.clone())
         .collect();
 
-    let stale_connectors: Vec<String> = window_groups
-        .keys()
-        .filter(|connector| !connectors_in_monitors.contains(connector))
-        .cloned()
+    let add: Vec<(String, gdk::Monitor)> = current
+        .into_iter()
+        .filter(|(connector, _)| {
+            !window_groups.contains_key(connector) || remove.contains(connector)
+        })
         .collect();
 
-    for connector in stale_connectors {
-        sender.input(ShellInput::RemoveWindowGroup(connector));
-    }
-
-    // Add windows to monitor
-    info!("Adding windows to new monitors");
-    monitors.iter().for_each(|monitor| {
-        if let Some(connector) = monitor.connector() {
-            let connector = connector.to_string();
-            if !window_groups.contains_key(&connector) {
-                sender.input(ShellInput::AddWindowGroup(connector, monitor.clone()))
-            }
-        }
-    })
+    MonitorChanges { remove, add }
 }

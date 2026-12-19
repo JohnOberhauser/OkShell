@@ -49,8 +49,6 @@ pub(crate) struct ShellInit {}
 pub(crate) enum ShellInput {
     SyncMonitors,
     MonitorFilterUpdated(Vec<String>),
-    AddWindowGroup(String, Monitor),
-    RemoveWindowGroup(String),
     Quit,
     ToggleQuickSettings(Option<String>),
     ToggleAppLauncher(Option<String>),
@@ -143,7 +141,7 @@ impl Component for Shell {
 
         init_ipc_shell_service(&sender);
 
-        let model = Shell {
+        let mut model = Shell {
             window_groups,
             _lock_screen_manager: lock_screen_manager,
             _polkit: polkit,
@@ -153,15 +151,15 @@ impl Component for Shell {
         };
 
         monitors::setup_monitor_watcher(&sender);
-        monitors::sync_monitors(&model.window_groups, &sender);
+        model.sync_monitors();
 
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             ShellInput::SyncMonitors => {
-                monitors::sync_monitors(&self.window_groups, &sender);
+                self.sync_monitors();
             }
             ShellInput::MonitorFilterUpdated(monitors) => {
                 self.monitor_filter = monitors;
@@ -180,101 +178,6 @@ impl Component for Shell {
                         );
                     } else if !should_have_frame && let Some(frame) = group.frame.take() {
                         frame.widget().close();
-                    }
-                }
-            }
-            ShellInput::AddWindowGroup(name, monitor) => {
-                if self.window_groups.contains_key(&name) {
-                    return;
-                }
-                info!("Creating new window group: {}", name);
-                let wallpaper = Some(
-                    WallpaperModel::builder()
-                        .launch(WallpaperInit {
-                            monitor: monitor.clone(),
-                        })
-                        .detach(),
-                );
-
-                let create_frame =
-                    self.monitor_filter.is_empty() || self.monitor_filter.contains(&name);
-
-                let frame = if create_frame {
-                    Some(
-                        Frame::builder()
-                            .launch(FrameInit {
-                                monitor: monitor.clone(),
-                            })
-                            .detach(),
-                    )
-                } else {
-                    None
-                };
-
-                let popup_notifications = Some(
-                    PopupNotificationsModel::builder()
-                        .launch(PopupNotificationsInit {
-                            monitor: monitor.clone(),
-                        })
-                        .detach(),
-                );
-
-                let volume_osd = Some(
-                    VolumeOsdModel::builder()
-                        .launch(VolumeOsdInit {
-                            monitor: monitor.clone(),
-                        })
-                        .detach(),
-                );
-
-                let brightness_osd = Some(
-                    BrightnessOsdModel::builder()
-                        .launch(BrightnessOsdInit {
-                            monitor: monitor.clone(),
-                        })
-                        .detach(),
-                );
-
-                let volume_input_osd = Some(
-                    VolumeInputOsdModel::builder()
-                        .launch(VolumeInputOsdInit {
-                            monitor: monitor.clone(),
-                        })
-                        .detach(),
-                );
-
-                let window_group = WindowGroup {
-                    monitor: monitor.clone(),
-                    frame,
-                    wallpaper,
-                    popup_notifications,
-                    volume_osd,
-                    brightness_osd,
-                    volume_input_osd,
-                };
-
-                self.window_groups.insert(name, window_group);
-            }
-            ShellInput::RemoveWindowGroup(name) => {
-                info!("Removing window group: {}", name);
-                if let Some(group) = self.window_groups.remove(&name) {
-                    if let Some(frame) = &group.frame {
-                        frame.widget().close();
-                    }
-                    if let Some(wallpaper) = &group.wallpaper {
-                        wallpaper.widget().close();
-                    }
-                    if let Some(popup) = &group.popup_notifications {
-                        popup.widget().close();
-                    }
-                    if let Some(vol) = &group.volume_osd {
-                        vol.widget().close();
-                    }
-                    if let Some(bright) = &group.brightness_osd {
-                        bright.widget().close();
-                    }
-                    if let Some(vol) = &group.volume_input_osd {
-                        vol.widget().close();
                     }
                 }
             }
@@ -369,6 +272,117 @@ impl Component for Shell {
                 if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
                     frame.emit(FrameInput::BarHideAll(exclude_hidden_by_default));
                 }
+            }
+        }
+    }
+}
+
+impl Shell {
+    /// Bring the window groups in line with the connected monitors. Changes are
+    /// applied right away rather than queued as messages, so a later sync never
+    /// acts on a stale view of `window_groups`.
+    fn sync_monitors(&mut self) {
+        let changes = monitors::compute_monitor_changes(&self.window_groups);
+        for name in changes.remove {
+            self.remove_window_group(&name);
+        }
+        for (name, monitor) in changes.add {
+            self.add_window_group(name, monitor);
+        }
+    }
+
+    fn add_window_group(&mut self, name: String, monitor: Monitor) {
+        if self.window_groups.contains_key(&name) {
+            return;
+        }
+        info!("Creating new window group: {}", name);
+        let wallpaper = Some(
+            WallpaperModel::builder()
+                .launch(WallpaperInit {
+                    monitor: monitor.clone(),
+                })
+                .detach(),
+        );
+
+        let create_frame = self.monitor_filter.is_empty() || self.monitor_filter.contains(&name);
+
+        let frame = if create_frame {
+            Some(
+                Frame::builder()
+                    .launch(FrameInit {
+                        monitor: monitor.clone(),
+                    })
+                    .detach(),
+            )
+        } else {
+            None
+        };
+
+        let popup_notifications = Some(
+            PopupNotificationsModel::builder()
+                .launch(PopupNotificationsInit {
+                    monitor: monitor.clone(),
+                })
+                .detach(),
+        );
+
+        let volume_osd = Some(
+            VolumeOsdModel::builder()
+                .launch(VolumeOsdInit {
+                    monitor: monitor.clone(),
+                })
+                .detach(),
+        );
+
+        let brightness_osd = Some(
+            BrightnessOsdModel::builder()
+                .launch(BrightnessOsdInit {
+                    monitor: monitor.clone(),
+                })
+                .detach(),
+        );
+
+        let volume_input_osd = Some(
+            VolumeInputOsdModel::builder()
+                .launch(VolumeInputOsdInit {
+                    monitor: monitor.clone(),
+                })
+                .detach(),
+        );
+
+        let window_group = WindowGroup {
+            monitor: monitor.clone(),
+            frame,
+            wallpaper,
+            popup_notifications,
+            volume_osd,
+            brightness_osd,
+            volume_input_osd,
+        };
+
+        self.window_groups.insert(name, window_group);
+    }
+
+    fn remove_window_group(&mut self, name: &str) {
+        info!("Removing window group: {}", name);
+        if let Some(group) = self.window_groups.remove(name) {
+            if let Some(frame) = &group.frame {
+                frame.widget().close();
+            }
+            if let Some(wallpaper) = &group.wallpaper {
+                wallpaper.widget().close();
+            }
+            if let Some(popup) = &group.popup_notifications {
+                popup.widget().close();
+            }
+            if let Some(vol) = &group.volume_osd {
+                vol.widget().close();
+            }
+            if let Some(bright) = &group.brightness_osd {
+                bright.widget().close();
+            }
+            if let Some(vol) = &group.volume_input_osd {
+                vol.widget().close();
             }
         }
     }
