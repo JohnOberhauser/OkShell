@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Result;
 use tokio::sync::watch;
@@ -98,63 +99,106 @@ impl GammaService {
     }
 }
 
-fn run_wayland_thread(mut rx: watch::Receiver<GammaState>) -> Result<()> {
+/// How long to wait before asking again for a gamma control the compositor
+/// gave up (e.g. while an output is off, or another client holds it).
+const RETRY_INTERVAL: Duration = Duration::from_secs(5);
+
+fn run_wayland_thread(rx: watch::Receiver<GammaState>) -> Result<()> {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    rt.block_on(run(rx))
+}
+
+enum Wake {
+    StateChanged,
+    WaylandEvents,
+    RetryFailed,
+}
+
+async fn run(mut rx: watch::Receiver<GammaState>) -> Result<()> {
     let mut mgr = GammaManager::connect()?;
 
-    let rt = tokio::runtime::Builder::new_current_thread().build()?;
-
     // The temperature currently applied to the compositor.
-    let initial = rx.borrow_and_update().clone();
-    let start_temp = initial.target_temp();
-    mgr.apply_temp(start_temp)?;
-    let mut current_temp = start_temp;
+    let mut current_temp = rx.borrow_and_update().target_temp();
+    mgr.apply_temp(current_temp)?;
+    mgr.take_needs_apply();
 
     loop {
-        // Wait for a state change.
-        match rt.block_on(rx.changed()) {
-            Err(_) => break, // sender dropped — shut down
-            Ok(()) => {}
+        // Keep reading compositor events while waiting for a state change, so
+        // outputs that come, go or lose their gamma control are noticed.
+        let retry = mgr.has_failed_outputs();
+        let wake = tokio::select! {
+            changed = rx.changed() => match changed {
+                Ok(()) => Wake::StateChanged,
+                Err(_) => break, // sender dropped — shut down
+            },
+            dispatched = mgr.dispatch_events() => {
+                dispatched?;
+                Wake::WaylandEvents
+            }
+            _ = tokio::time::sleep(RETRY_INTERVAL), if retry => Wake::RetryFailed,
+        };
+
+        match wake {
+            Wake::StateChanged => {
+                current_temp = transition(&mut mgr, &mut rx, current_temp).await;
+            }
+            Wake::WaylandEvents => {}
+            Wake::RetryFailed => mgr.retry_failed()?,
         }
 
-        // Transition loop: step current_temp toward target, 16ms per step.
-        // Exits early if a new change arrives (rx.has_changed()), so the
-        // outer loop can restart from the updated current_temp.
-        loop {
-            let state = rx.borrow_and_update().clone();
-            let target = state.target_temp();
-
-            if current_temp == target {
-                // Already there, nothing to do.
-                break;
-            }
-
-            for step in 1..=STEPS {
-                let t = step as f64 / STEPS as f64;
-                let interpolated = lerp(current_temp, target, t);
-                if let Err(e) = mgr.apply_temp(interpolated) {
-                    eprintln!("okshell-gamma: apply failed: {e:#}");
-                }
-                current_temp = interpolated;
-
-                std::thread::sleep(std::time::Duration::from_millis(STEP_MS));
-                if rx.has_changed().unwrap_or(false) {
-                    break;
-                }
-            }
-
-            // If no new change arrived, we're done.
-            if !rx.has_changed().unwrap_or(false) {
-                // Snap to exact target to avoid any rounding drift.
-                if current_temp != target {
-                    let _ = mgr.apply_temp(target);
-                    current_temp = target;
-                }
-                break;
-            }
+        // A new or recovered output starts at the compositor's default ramp.
+        if mgr.take_needs_apply()
+            && let Err(e) = mgr.apply_temp(current_temp)
+        {
+            eprintln!("okshell-gamma: apply failed: {e:#}");
         }
     }
 
     Ok(())
+}
+
+/// Steps from `current_temp` toward the target, 16ms per step, and returns
+/// the temperature it ended on. Restarts toward the new target if the state
+/// changes midway.
+async fn transition(
+    mgr: &mut GammaManager,
+    rx: &mut watch::Receiver<GammaState>,
+    mut current_temp: u32,
+) -> u32 {
+    loop {
+        let target = rx.borrow_and_update().target_temp();
+
+        if current_temp == target {
+            // Already there, nothing to do.
+            return current_temp;
+        }
+
+        for step in 1..=STEPS {
+            let t = step as f64 / STEPS as f64;
+            let interpolated = lerp(current_temp, target, t);
+            if let Err(e) = mgr.apply_temp(interpolated) {
+                eprintln!("okshell-gamma: apply failed: {e:#}");
+            }
+            current_temp = interpolated;
+
+            tokio::time::sleep(Duration::from_millis(STEP_MS)).await;
+            if rx.has_changed().unwrap_or(false) {
+                break;
+            }
+        }
+
+        // If no new change arrived, we're done.
+        if !rx.has_changed().unwrap_or(false) {
+            // Snap to exact target to avoid any rounding drift.
+            if current_temp != target {
+                let _ = mgr.apply_temp(target);
+                current_temp = target;
+            }
+            return current_temp;
+        }
+    }
 }
 
 /// Sets `*field` to `value`, returning whether it changed.

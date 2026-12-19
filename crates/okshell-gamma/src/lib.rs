@@ -1,4 +1,5 @@
 mod ramp;
+mod schedule;
 mod service;
 mod wayland;
 
@@ -40,10 +41,11 @@ impl GammaState {
 static GAMMA: OnceLock<GammaService> = OnceLock::new();
 
 /// The shared gamma service. Started on first use with the configured
-/// temperatures, which it then follows as the config changes.
+/// temperatures, which it then follows as the config changes, and with the
+/// night light schedule running.
 ///
 /// Must first be called from the GTK main thread, since it sets up the
-/// config effects.
+/// config effects and the schedule timer.
 pub fn gamma_service() -> &'static GammaService {
     GAMMA.get_or_init(|| {
         let night_light = config_manager().config().night_light();
@@ -73,6 +75,8 @@ pub fn gamma_service() -> &'static GammaService {
                 .get();
             s.set_night_temp(temp);
         });
+
+        schedule::start(service.clone());
 
         service
     })
