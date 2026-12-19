@@ -6,7 +6,9 @@ use crate::common_widgets::revealer_row::revealer_row::{
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelInput, RevealerRowLabelModel,
 };
-use crate::menus::menu_widgets::screenshot::delay_option::{DelayOption, DelayOptionsList};
+use crate::menus::menu_widgets::screenshot::delay_option::{
+    DelayOption, DelayOptionsList, delay_options,
+};
 use crate::menus::menu_widgets::screenshot::save_option::{
     SaveOptionRow, SaveOptionsList, save_target_label,
 };
@@ -222,28 +224,7 @@ impl Component for ScreenshotMenuWidgetModel {
             .detach();
 
         let delay_row_revealed_content = DelayOptionsList::builder()
-            .launch(vec![
-                DelayOption {
-                    value: 0,
-                    icon_name: "timer-symbolic".into(),
-                },
-                DelayOption {
-                    value: 1,
-                    icon_name: "timer-symbolic".into(),
-                },
-                DelayOption {
-                    value: 3,
-                    icon_name: "timer-symbolic".into(),
-                },
-                DelayOption {
-                    value: 5,
-                    icon_name: "timer-symbolic".into(),
-                },
-                DelayOption {
-                    value: 10,
-                    icon_name: "timer-symbolic".into(),
-                },
-            ])
+            .launch(delay_options())
             .forward(sender.input_sender(), |msg| match msg {
                 OptionsListOutput::Selected(opt) => ScreenshotMenuWidgetInput::DelaySelected(opt),
             });

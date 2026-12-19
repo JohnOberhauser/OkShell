@@ -28,24 +28,43 @@ impl RecordHandle {
         self.stopped.store(true, Ordering::SeqCst);
     }
 
-    /// How long this recording has been running.
+    /// Time left before recording begins (zero once it has started).
+    pub fn time_until_start(&self) -> Duration {
+        self.started_at.saturating_duration_since(Instant::now())
+    }
+
+    /// How long this recording has been running (zero while still waiting out its delay).
     pub fn elapsed(&self) -> Duration {
-        self.started_at.elapsed()
+        Instant::now().saturating_duration_since(self.started_at)
     }
 }
 
 pub(crate) fn start_recording(
     audio: Option<String>,
     args: WfRecorderArgs,
+    delay: Duration,
     on_done: impl FnOnce(Result<RecordResult>) + Send + 'static,
 ) -> RecordHandle {
     let stopped = Arc::new(AtomicBool::new(false));
     let handle = RecordHandle {
         stopped: stopped.clone(),
-        started_at: Instant::now(),
+        started_at: Instant::now() + delay,
     };
+    let starts_at = handle.started_at;
 
     std::thread::spawn(move || {
+        // Wait out the delay; stopping during it cancels without recording anything.
+        while Instant::now() < starts_at {
+            if stopped.load(Ordering::SeqCst) {
+                return on_done(Ok(RecordResult { saved_path: None }));
+            }
+            std::thread::sleep(
+                starts_at
+                    .saturating_duration_since(Instant::now())
+                    .min(Duration::from_millis(100)),
+            );
+        }
+
         let path = default_recording_path();
         // ensure dir exists
         if let Some(parent) = path.parent() {
@@ -101,7 +120,7 @@ pub(crate) fn start_recording(
                 // process exited on its own
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(100));
         }
 
         on_done(Ok(RecordResult {

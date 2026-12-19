@@ -407,6 +407,8 @@ power-profile-current = Power Profile: { $profile }
 
 screen-record-title = Screen Record
 screen-record-recording-screen = Recording screen…
+# Shown next to a countdown (e.g. 00:03) while the start delay runs.
+screen-record-starting-in = Recording starts in…
 screen-record-stop = Stop
 screen-record-no-audio = No Audio
 screen-record-saved = Recording saved

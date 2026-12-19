@@ -121,15 +121,13 @@ where
     }
 }
 
-pub fn record_screen<S, D>(
-    request: ScreenRecordRequest,
-    _delay: Duration,
-    on_started: S,
-    on_done: D,
-) where
+pub fn record_screen<S, D>(request: ScreenRecordRequest, delay: Duration, on_started: S, on_done: D)
+where
     S: FnOnce(anyhow::Result<RecordHandle>) + Send + 'static,
     D: FnOnce(anyhow::Result<RecordResult>) + Send + 'static,
 {
+    // After a selection overlay closes, give the compositor time to stop drawing it.
+    let settle = delay.max(SELECTOR_SETTLE);
     match request.area {
         CaptureArea::SelectRegion => {
             let outputs = match query_outputs() {
@@ -144,7 +142,7 @@ pub fn record_screen<S, D>(
                         width: region.width,
                         height: region.height,
                     };
-                    on_started(Ok(start_recording(request.audio, args, on_done)));
+                    on_started(Ok(start_recording(request.audio, args, settle, on_done)));
                 }
                 Err(e) => on_started(Err(e.into())),
             });
@@ -157,7 +155,7 @@ pub fn record_screen<S, D>(
                     width: region.width,
                     height: region.height,
                 };
-                on_started(Ok(start_recording(request.audio, args, on_done)));
+                on_started(Ok(start_recording(request.audio, args, settle, on_done)));
             }
             None => on_started(Err(ScreenshotError::NoLastRegion.into())),
         },
@@ -171,7 +169,7 @@ pub fn record_screen<S, D>(
                 move |monitor_result| match monitor_result {
                     Ok(name) => {
                         let args = WfRecorderArgs::Monitor { name };
-                        on_started(Ok(start_recording(request.audio, args, on_done)));
+                        on_started(Ok(start_recording(request.audio, args, settle, on_done)));
                     }
                     Err(e) => on_started(Err(e.into())),
                 },
@@ -190,7 +188,7 @@ pub fn record_screen<S, D>(
                         width: win.width,
                         height: win.height,
                     };
-                    on_started(Ok(start_recording(request.audio, args, on_done)));
+                    on_started(Ok(start_recording(request.audio, args, settle, on_done)));
                 }
                 Err(e) => on_started(Err(e.into())),
             });
@@ -205,15 +203,17 @@ pub fn record_screen<S, D>(
                     match monitor_result {
                         Ok(name) => {
                             let args = WfRecorderArgs::Monitor { name };
-                            on_started(Ok(start_recording(request.audio, args, on_done)));
+                            on_started(Ok(start_recording(request.audio, args, settle, on_done)));
                         }
                         Err(e) => on_started(Err(e.into())),
                     }
                 });
             } else {
+                // No overlay on this path; the caller's delay covers the menu closing.
                 on_started(Ok(start_recording(
                     request.audio,
                     WfRecorderArgs::All,
+                    delay,
                     on_done,
                 )));
             }

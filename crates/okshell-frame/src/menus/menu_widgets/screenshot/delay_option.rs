@@ -18,3 +18,14 @@ impl OptionItem for DelayOption {
 }
 
 pub type DelayOptionsList = OptionsList<DelayOption>;
+
+/// The delay choices offered by the screenshot and screen record menus, in seconds.
+pub fn delay_options() -> Vec<DelayOption> {
+    [0, 1, 3, 5, 10]
+        .into_iter()
+        .map(|value| DelayOption {
+            value,
+            icon_name: "timer-symbolic".into(),
+        })
+        .collect()
+}
