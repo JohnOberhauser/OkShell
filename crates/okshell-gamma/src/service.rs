@@ -86,6 +86,7 @@ impl GammaService {
     ///
     /// ```no_run
     /// # use okshell_gamma::gamma_service;
+    /// # use relm4::gtk::glib;
     /// let mut rx = gamma_service().subscribe();
     /// glib::spawn_future_local(async move {
     ///     while rx.changed().await.is_ok() {
