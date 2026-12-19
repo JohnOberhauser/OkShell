@@ -18,6 +18,12 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
 
+/// Minimum wait between a selection overlay closing and the capture, so the
+/// compositor has drawn a frame without it. Hyprland fades layers out (about
+/// 140ms with the default `fadeLayersOut`), and capturing sooner can catch the
+/// overlay's border mid-fade.
+const SELECTOR_SETTLE: Duration = Duration::from_millis(200);
+
 /// The most recent area picked with `CaptureArea::SelectRegion`, kept in memory
 /// so `CaptureArea::LastRegion` can capture it again without re-selecting.
 static LAST_REGION: Mutex<Option<RegionSelection>> = Mutex::new(None);
@@ -237,7 +243,7 @@ where
                                 .capture_region(&region)
                         },
                         target,
-                        delay,
+                        delay.max(SELECTOR_SETTLE),
                         on_done,
                     )
                 }
@@ -273,7 +279,7 @@ where
                                 .capture_output(&name)
                         },
                         target,
-                        delay,
+                        delay.max(SELECTOR_SETTLE),
                         on_done,
                     ),
                     Err(e) => on_done(Err(e)),
@@ -294,7 +300,7 @@ where
                             .capture_window(&win)
                     },
                     target,
-                    delay,
+                    delay.max(SELECTOR_SETTLE),
                     on_done,
                 ),
                 Err(e) => on_done(Err(e)),
