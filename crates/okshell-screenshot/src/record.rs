@@ -8,6 +8,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct RecordResult {
@@ -19,11 +20,17 @@ pub struct RecordResult {
 #[derive(Debug, Clone)]
 pub struct RecordHandle {
     stopped: Arc<AtomicBool>,
+    started_at: Instant,
 }
 
 impl RecordHandle {
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
+    }
+
+    /// How long this recording has been running.
+    pub fn elapsed(&self) -> Duration {
+        self.started_at.elapsed()
     }
 }
 
@@ -35,6 +42,7 @@ pub(crate) fn start_recording(
     let stopped = Arc::new(AtomicBool::new(false));
     let handle = RecordHandle {
         stopped: stopped.clone(),
+        started_at: Instant::now(),
     };
 
     std::thread::spawn(move || {

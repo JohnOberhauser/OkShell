@@ -23,7 +23,10 @@ use okshell_utils::notifications::show_file_saved_notification;
 use reactive_graph::traits::{Get, GetUntracked};
 use reactive_stores::Patch;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use relm4::{
+    Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk,
+    gtk::glib::{self, SourceId},
+};
 use std::sync::Arc;
 use std::time::Duration;
 use wayle_audio::core::device::input::InputDevice;
@@ -32,6 +35,9 @@ pub(crate) struct ScreenRecordMenuWidgetModel {
     audio_row: Controller<RevealerRowModel<RevealerRowLabelModel, AudioOptionsList>>,
     selected_audio_option: AudioOption,
     recording_handle: Option<RecordHandle>,
+    /// Elapsed recording time, e.g. "01:23"; updated every second while recording.
+    elapsed_text: String,
+    elapsed_timer: Option<SourceId>,
     _effects: EffectScope,
 }
 
@@ -45,6 +51,7 @@ pub(crate) enum ScreenRecordMenuWidgetInput {
     StopClicked,
     RecordingHandleChanged(Option<RecordHandle>),
     RecordingStopped(RecordResult),
+    ElapsedTick,
 }
 
 #[derive(Debug)]
@@ -180,7 +187,15 @@ impl Component for ScreenRecordMenuWidgetModel {
                     gtk::Label {
                         add_css_class: "label-medium-bold",
                         set_margin_start: 12,
+                        set_hexpand: true,
+                        set_xalign: 0.0,
                         set_label: &t!("screen-record-recording-screen"),
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-medium-bold",
+                        #[watch]
+                        set_label: &model.elapsed_text,
                     },
                 },
 
@@ -249,6 +264,8 @@ impl Component for ScreenRecordMenuWidgetModel {
             audio_row,
             selected_audio_option: AudioOption { value: None },
             recording_handle,
+            elapsed_text: String::new(),
+            elapsed_timer: None,
             _effects: effects,
         };
 
@@ -294,6 +311,10 @@ impl Component for ScreenRecordMenuWidgetModel {
             }
             ScreenRecordMenuWidgetInput::RecordingHandleChanged(handle) => {
                 self.recording_handle = handle;
+                self.sync_elapsed_timer(&sender);
+            }
+            ScreenRecordMenuWidgetInput::ElapsedTick => {
+                self.refresh_elapsed_text();
             }
             ScreenRecordMenuWidgetInput::RecordingStopped(result) => {
                 recording_state().patch(RecordingState { handle: None });
@@ -333,6 +354,38 @@ impl Component for ScreenRecordMenuWidgetModel {
 }
 
 impl ScreenRecordMenuWidgetModel {
+    /// Start the once-a-second elapsed-time timer while recording; stop it otherwise.
+    fn sync_elapsed_timer(&mut self, sender: &ComponentSender<Self>) {
+        self.refresh_elapsed_text();
+        match (&self.recording_handle, &self.elapsed_timer) {
+            (Some(_), None) => {
+                let input = sender.input_sender().clone();
+                let id = glib::timeout_add_local(Duration::from_secs(1), move || {
+                    if input.send(ScreenRecordMenuWidgetInput::ElapsedTick).is_ok() {
+                        glib::ControlFlow::Continue
+                    } else {
+                        glib::ControlFlow::Break
+                    }
+                });
+                self.elapsed_timer = Some(id);
+            }
+            (None, Some(_)) => {
+                if let Some(id) = self.elapsed_timer.take() {
+                    id.remove();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn refresh_elapsed_text(&mut self) {
+        self.elapsed_text = self
+            .recording_handle
+            .as_ref()
+            .map(|handle| format_elapsed(handle.elapsed()))
+            .unwrap_or_default();
+    }
+
     fn spawn_default_output_watcher(sender: &ComponentSender<Self>) {
         let audio = audio_service();
         let input_devices = audio.input_devices.clone();
@@ -373,5 +426,39 @@ impl ScreenRecordMenuWidgetModel {
                 Err(e) => eprintln!("Recording failed: {e}"),
             },
         );
+    }
+}
+
+impl Drop for ScreenRecordMenuWidgetModel {
+    fn drop(&mut self) {
+        if let Some(id) = self.elapsed_timer.take() {
+            id.remove();
+        }
+    }
+}
+
+/// "MM:SS", or "H:MM:SS" once past an hour.
+fn format_elapsed(elapsed: Duration) -> String {
+    let total = elapsed.as_secs();
+    let (hours, minutes, seconds) = (total / 3600, (total / 60) % 60, total % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes:02}:{seconds:02}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_elapsed;
+    use std::time::Duration;
+
+    #[test]
+    fn formats_elapsed_time() {
+        assert_eq!(format_elapsed(Duration::from_secs(0)), "00:00");
+        assert_eq!(format_elapsed(Duration::from_millis(83_900)), "01:23");
+        assert_eq!(format_elapsed(Duration::from_secs(3599)), "59:59");
+        assert_eq!(format_elapsed(Duration::from_secs(3600)), "1:00:00");
+        assert_eq!(format_elapsed(Duration::from_secs(36_061)), "10:01:01");
     }
 }
