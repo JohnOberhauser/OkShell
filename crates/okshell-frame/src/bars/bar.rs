@@ -2,7 +2,7 @@ use crate::bars::bar_widgets::audio_input::{AudioInputInit, AudioInputModel};
 use crate::bars::bar_widgets::audio_output::{AudioOutputInit, AudioOutputModel};
 use crate::bars::bar_widgets::bar_toggle::{BarToggleInit, BarToggleModel};
 use crate::bars::bar_widgets::battery::{BatteryInit, BatteryModel};
-use crate::bars::bar_widgets::bluetooth::{BluetoothInit, BluetoothModel};
+use crate::bars::bar_widgets::bluetooth::{BluetoothInit, BluetoothModel, BluetoothOutput};
 use crate::bars::bar_widgets::cava::{CavaInit, CavaModel};
 use crate::bars::bar_widgets::clipboard::{ClipboardInit, ClipboardModel, ClipboardOutput};
 use crate::bars::bar_widgets::clock::{ClockInit, ClockModel, ClockOutput};
@@ -19,7 +19,7 @@ use crate::bars::bar_widgets::hyprland_workspaces::{
 use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel};
-use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel};
+use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel, NetworkOutput};
 use crate::bars::bar_widgets::night_light::{NightLightInit, NightLightModel};
 use crate::bars::bar_widgets::notifications::{
     NotificationsInit, NotificationsModel, NotificationsOutput,
@@ -115,6 +115,8 @@ pub(crate) enum BarOutput {
     ScreenshotClicked,
     AppLauncherClicked,
     WallpaperClicked,
+    NetworkClicked,
+    BluetoothClicked,
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
     VisibilityChanged(bool),
@@ -674,7 +676,12 @@ impl BarModel {
             ),
             BarWidget::Battery => Box::new(BatteryModel::builder().launch(BatteryInit {}).detach()),
             BarWidget::Bluetooth => {
-                Box::new(BluetoothModel::builder().launch(BluetoothInit {}).detach())
+                Box::new(BluetoothModel::builder().launch(BluetoothInit {}).forward(
+                    sender.output_sender(),
+                    |msg| match msg {
+                        BluetoothOutput::Clicked => BarOutput::BluetoothClicked,
+                    },
+                ))
             }
             BarWidget::Cava(config) => Box::new(
                 CavaModel::builder()
@@ -764,7 +771,12 @@ impl BarModel {
                         QuickSettingOutput::Clicked => BarOutput::MainMenuClicked,
                     }),
             ),
-            BarWidget::Network => Box::new(NetworkModel::builder().launch(NetworkInit {}).detach()),
+            BarWidget::Network => Box::new(NetworkModel::builder().launch(NetworkInit {}).forward(
+                sender.output_sender(),
+                |msg| match msg {
+                    NetworkOutput::Clicked => BarOutput::NetworkClicked,
+                },
+            )),
             BarWidget::NightLight => Box::new(
                 NightLightModel::builder()
                     .launch(NightLightInit { orientation })

@@ -268,6 +268,7 @@ impl Component for ScreenRecordMenuWidgetModel {
             .launch(RevealerRowInit {
                 icon_name: "timer-symbolic".into(),
                 action_button_sensitive: false,
+                always_revealed: false,
                 content: delay_row_content,
                 revealed_content: delay_row_revealed_content,
             })
@@ -298,6 +299,7 @@ impl Component for ScreenRecordMenuWidgetModel {
             .launch(RevealerRowInit {
                 icon_name: format_icon_name(RecordFormat::Mp4),
                 action_button_sensitive: false,
+                always_revealed: false,
                 content: format_row_content,
                 revealed_content: format_row_revealed_content,
             })
@@ -467,6 +469,7 @@ impl ScreenRecordMenuWidgetModel {
             .launch(RevealerRowInit {
                 icon_name: get_audio_option_icon_name(&off),
                 action_button_sensitive: false,
+                always_revealed: false,
                 content,
                 revealed_content,
             })

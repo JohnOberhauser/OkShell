@@ -9,6 +9,7 @@ pub(crate) struct RevealerRowModel<ContentComponent: Component, RevealedContentC
     pub revealed_content: Controller<RevealedContentComponent>,
     revealed: bool,
     action_button_sensitive: bool,
+    always_revealed: bool,
 }
 
 #[derive(Debug)]
@@ -29,6 +30,10 @@ pub(crate) struct RevealerRowInit<ContentComponent: Component, RevealedContentCo
 {
     pub icon_name: String,
     pub action_button_sensitive: bool,
+    /// Keep the content open and hide the reveal button. `Revealed`/`Hidden`
+    /// are still sent on `SetRevealed`, so owners can treat them as "on screen"
+    /// and "off screen".
+    pub always_revealed: bool,
     pub content: Controller<ContentComponent>,
     pub revealed_content: Controller<RevealedContentComponent>,
 }
@@ -87,6 +92,7 @@ where
 
                 gtk::Button {
                     set_css_classes: &["ok-button-surface", "ok-button-medium-thin"],
+                    set_visible: !model.always_revealed,
                     set_hexpand: false,
                     set_vexpand: false,
                     connect_clicked[sender] => move |_| {
@@ -113,15 +119,15 @@ where
             #[name = "revealer"]
             gtk::Revealer {
                 set_margin_top: 10,
-                set_transition_duration: 200,
+                set_transition_duration: if model.always_revealed { 0 } else { 200 },
                 set_transition_type: gtk::RevealerTransitionType::SlideDown,
                 #[watch]
-                set_reveal_child: model.revealed,
+                set_reveal_child: model.revealed || model.always_revealed,
 
                 #[name = "revealer_row_content"]
                 gtk::Box {
                     #[watch]
-                    set_css_classes: if model.revealed {
+                    set_css_classes: if model.revealed || model.always_revealed {
                             &["revealer-row-content", "revealed"]
                         } else {
                             &["revealer-row-content"]
@@ -144,6 +150,7 @@ where
             revealed_content: params.revealed_content,
             revealed: false,
             action_button_sensitive: params.action_button_sensitive,
+            always_revealed: params.always_revealed,
         };
 
         let widgets = view_output!();
@@ -175,6 +182,13 @@ where
                 }
             }
             RevealerRowInput::SetRevealed(val) => {
+                // Only report real changes. Every menu gets told it was hidden
+                // whenever any menu toggles, and a repeated `Hidden` from an
+                // already-closed row would undo work (e.g. stop a Bluetooth
+                // scan) that another, open copy of the same widget started.
+                if self.revealed == val {
+                    return;
+                }
                 self.revealed = val;
                 if self.revealed {
                     let _ = sender.output(RevealerRowOutput::Revealed);

@@ -86,6 +86,7 @@ impl Component for AudioInMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "microphone-sensitivity-medium-symbolic".into(),
                     action_button_sensitive: true,
+                    always_revealed: false,
                     content: row_content,
                     revealed_content,
                 })

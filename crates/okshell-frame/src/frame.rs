@@ -33,6 +33,8 @@ const APP_LAUNCHER_MENU: &str = "app_launcher";
 const SCREENSHOT_MENU: &str = "screenshot";
 const NOTIFICATION_MENU: &str = "notification";
 const WALLPAPER_MENU: &str = "wallpaper";
+const NETWORK_MENU: &str = "network";
+const BLUETOOTH_MENU: &str = "bluetooth";
 const SCREENSHARE_MENU: &str = "screenshare";
 
 pub struct Frame {
@@ -62,6 +64,8 @@ pub struct Frame {
     screenshot_menu: Controller<MenuModel>,
     app_launcher_menu: Controller<MenuModel>,
     wallpaper_menu: Controller<MenuModel>,
+    network_menu: Controller<MenuModel>,
+    bluetooth_menu: Controller<MenuModel>,
     screenshare_menu: Controller<MenuModel>,
     bar_visibility: BarVisibility,
     _effects: EffectScope,
@@ -74,16 +78,7 @@ pub enum FrameInput {
     SetLeftMenuExpansionType(VerticalMenuExpansion),
     SetRightMenuExpansionType(VerticalMenuExpansion),
     SetMenuAnimation(MenuAnimation),
-    RepositionMenus(
-        Position,
-        Position,
-        Position,
-        Position,
-        Position,
-        Position,
-        Position,
-        Position,
-    ),
+    RepositionMenus(MenuPositions),
     ToggleClockMenu,
     ToggleClipboardMenu,
     ToggleQuickSettingsMenu,
@@ -91,6 +86,8 @@ pub enum FrameInput {
     ToggleScreenshotMenu,
     ToggleAppLauncherMenu,
     ToggleWallpaperMenu,
+    ToggleNetworkMenu,
+    ToggleBluetoothMenu,
     CloseMenus,
     ToggleScreenshareMenu(tokio::sync::oneshot::Sender<String>, String),
     BarToggleTop,
@@ -105,6 +102,20 @@ pub enum FrameInput {
 
 #[derive(Debug)]
 pub enum FrameOutput {}
+
+#[derive(Debug, Clone)]
+pub struct MenuPositions {
+    clock: Position,
+    clipboard: Position,
+    quick_settings: Position,
+    notification: Position,
+    screenshot: Position,
+    app_launcher: Position,
+    wallpaper: Position,
+    network: Position,
+    bluetooth: Position,
+    screenshare: Position,
+}
 
 pub struct FrameInit {
     pub monitor: gdk::Monitor,
@@ -514,6 +525,8 @@ impl Component for Frame {
         let screenshot_menu = Self::build_menu(&sender, MenuType::Screenshot);
         let app_launcher_menu = Self::build_menu(&sender, MenuType::AppLauncher);
         let wallpaper_menu = Self::build_menu(&sender, MenuType::Wallpaper);
+        let network_menu = Self::build_menu(&sender, MenuType::Network);
+        let bluetooth_menu = Self::build_menu(&sender, MenuType::Bluetooth);
         let screenshare_menu = Self::build_menu(&sender, MenuType::HyprlandScreenshare);
 
         let mut effects = EffectScope::new();
@@ -553,33 +566,19 @@ impl Component for Frame {
         let menu_config = base_config.clone();
         let sender_clone = sender.clone();
         effects.push(move |_| {
-            let config = menu_config.clone();
-            let clock_menu_position = config.menus().clock_menu().position().get();
-            let config = menu_config.clone();
-            let clipboard_menu_position = config.menus().clipboard_menu().position().get();
-            let config = menu_config.clone();
-            let quick_settings_menu_position =
-                config.menus().quick_settings_menu().position().get();
-            let config = menu_config.clone();
-            let notification_menu_position = config.menus().notification_menu().position().get();
-            let config = menu_config.clone();
-            let screenshot_menu_position = config.menus().screenshot_menu().position().get();
-            let config = menu_config.clone();
-            let app_launcher_menu_position = config.menus().app_launcher_menu().position().get();
-            let config = menu_config.clone();
-            let wallpaper_menu_position = config.menus().wallpaper_menu().position().get();
-            let config = menu_config.clone();
-            let screenshare_menu_position = config.menus().screenshare_menu().position().get();
-            sender_clone.input(FrameInput::RepositionMenus(
-                clock_menu_position,
-                clipboard_menu_position,
-                quick_settings_menu_position,
-                notification_menu_position,
-                screenshot_menu_position,
-                app_launcher_menu_position,
-                wallpaper_menu_position,
-                screenshare_menu_position,
-            ));
+            let menus = menu_config.clone().menus();
+            sender_clone.input(FrameInput::RepositionMenus(MenuPositions {
+                clock: menus.clone().clock_menu().position().get(),
+                clipboard: menus.clone().clipboard_menu().position().get(),
+                quick_settings: menus.clone().quick_settings_menu().position().get(),
+                notification: menus.clone().notification_menu().position().get(),
+                screenshot: menus.clone().screenshot_menu().position().get(),
+                app_launcher: menus.clone().app_launcher_menu().position().get(),
+                wallpaper: menus.clone().wallpaper_menu().position().get(),
+                network: menus.clone().network_menu().position().get(),
+                bluetooth: menus.clone().bluetooth_menu().position().get(),
+                screenshare: menus.clone().screenshare_menu().position().get(),
+            }));
         });
 
         let monitor_clone = params.monitor.clone();
@@ -656,6 +655,8 @@ impl Component for Frame {
             screenshot_menu,
             app_launcher_menu,
             wallpaper_menu,
+            network_menu,
+            bluetooth_menu,
             screenshare_menu,
             bar_visibility: BarVisibility::default(),
             _effects: effects,
@@ -698,28 +699,9 @@ impl Component for Frame {
             FrameInput::SetMenuAnimation(animation) => {
                 self.menu_animation = animation;
             }
-            FrameInput::RepositionMenus(
-                clock_menu_position,
-                clipboard_menu_position,
-                quick_settings_menu_position,
-                notification_menu_position,
-                screenshot_menu_position,
-                app_launcher_menu_position,
-                wallpaper_menu_position,
-                screenshare_menu_position,
-            ) => {
+            FrameInput::RepositionMenus(positions) => {
                 sender.input(FrameInput::CloseMenus);
-                self.apply_left_and_right_side_children(
-                    widgets,
-                    clock_menu_position,
-                    clipboard_menu_position,
-                    quick_settings_menu_position,
-                    notification_menu_position,
-                    screenshot_menu_position,
-                    app_launcher_menu_position,
-                    wallpaper_menu_position,
-                    screenshare_menu_position,
-                );
+                self.apply_left_and_right_side_children(widgets, positions);
             }
             FrameInput::ToggleClockMenu => {
                 self.toggle_menu(CLOCK_MENU, widgets);
@@ -742,6 +724,12 @@ impl Component for Frame {
             FrameInput::ToggleWallpaperMenu => {
                 self.toggle_menu(WALLPAPER_MENU, widgets);
             }
+            FrameInput::ToggleNetworkMenu => {
+                self.toggle_menu(NETWORK_MENU, widgets);
+            }
+            FrameInput::ToggleBluetoothMenu => {
+                self.toggle_menu(BLUETOOTH_MENU, widgets);
+            }
             FrameInput::ToggleScreenshareMenu(reply, payload) => {
                 self.screenshare_menu
                     .emit(ForwardHyprlandScreenshareReply(reply, payload));
@@ -757,45 +745,11 @@ impl Component for Frame {
                 self.bottom_left_revealed = false;
                 self.bottom_right_revealed = false;
 
-                self.clock_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.clipboard_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.quick_settings_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.notification_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.screenshot_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.app_launcher_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.wallpaper_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
-
-                self.screenshare_menu
-                    .sender()
-                    .send(MenuInput::RevealChanged(false))
-                    .unwrap_or_default();
+                for menu in self.menus() {
+                    menu.sender()
+                        .send(MenuInput::RevealChanged(false))
+                        .unwrap_or_default();
+                }
             }
             FrameInput::BarToggleTop => {
                 self.top_bar.sender().emit(BarInput::ToggleRevealed);
@@ -1046,16 +1000,22 @@ impl Component for Frame {
 }
 
 impl Frame {
-    fn menus(&self) -> [&Controller<MenuModel>; 8] {
+    fn menus(&self) -> [&Controller<MenuModel>; 10] {
+        self.named_menus().map(|(_, menu)| menu)
+    }
+
+    fn named_menus(&self) -> [(&'static str, &Controller<MenuModel>); 10] {
         [
-            &self.clock_menu,
-            &self.clipboard_menu,
-            &self.quick_settings_menu,
-            &self.notification_menu,
-            &self.screenshot_menu,
-            &self.app_launcher_menu,
-            &self.wallpaper_menu,
-            &self.screenshare_menu,
+            (CLOCK_MENU, &self.clock_menu),
+            (CLIPBOARD_MENU, &self.clipboard_menu),
+            (QUICK_SETTINGS_MENU, &self.quick_settings_menu),
+            (NOTIFICATION_MENU, &self.notification_menu),
+            (SCREENSHOT_MENU, &self.screenshot_menu),
+            (APP_LAUNCHER_MENU, &self.app_launcher_menu),
+            (WALLPAPER_MENU, &self.wallpaper_menu),
+            (NETWORK_MENU, &self.network_menu),
+            (BLUETOOTH_MENU, &self.bluetooth_menu),
+            (SCREENSHARE_MENU, &self.screenshare_menu),
         ]
     }
 
@@ -1170,59 +1130,11 @@ impl Frame {
             }
         }
 
-        self.clock_menu
-            .sender()
-            .send(MenuInput::RevealChanged(name == CLOCK_MENU && now_visible))
-            .unwrap_or_default();
-
-        self.clipboard_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == CLIPBOARD_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.quick_settings_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == QUICK_SETTINGS_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.notification_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == NOTIFICATION_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.screenshot_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == SCREENSHOT_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.app_launcher_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == APP_LAUNCHER_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.wallpaper_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == WALLPAPER_MENU && now_visible,
-            ))
-            .unwrap_or_default();
-
-        self.screenshare_menu
-            .sender()
-            .send(MenuInput::RevealChanged(
-                name == SCREENSHARE_MENU && now_visible,
-            ))
-            .unwrap_or_default();
+        for (menu_name, menu) in self.named_menus() {
+            menu.sender()
+                .send(MenuInput::RevealChanged(menu_name == name && now_visible))
+                .unwrap_or_default();
+        }
     }
 
     // Can't use sender for this.  Must queue redraw in the callback.  Otherwise, there is a slight
@@ -1427,27 +1339,7 @@ impl Frame {
         );
     }
 
-    fn apply_left_and_right_side_children(
-        &self,
-        widgets: &FrameWidgets,
-        clock_menu_position: Position,
-        clipboard_menu_position: Position,
-        quick_settings_position: Position,
-        notification_menu_position: Position,
-        screenshot_menu_position: Position,
-        app_launcher_menu_position: Position,
-        wallpaper_menu_position: Position,
-        screenshare_menu_position: Position,
-    ) {
-        let clock_widget: Widget = self.clock_menu.widget().clone().upcast();
-        let clipboard_widget: Widget = self.clipboard_menu.widget().clone().upcast();
-        let quick_settings_widget: Widget = self.quick_settings_menu.widget().clone().upcast();
-        let notification_menu_widget: Widget = self.notification_menu.widget().clone().upcast();
-        let screenshot_menu_widget: Widget = self.screenshot_menu.widget().clone().upcast();
-        let app_launcher_menu_widget: Widget = self.app_launcher_menu.widget().clone().upcast();
-        let wallpaper_menu_widget: Widget = self.wallpaper_menu.widget().clone().upcast();
-        let screenshare_menu_widget: Widget = self.screenshare_menu.widget().clone().upcast();
-
+    fn apply_left_and_right_side_children(&self, widgets: &FrameWidgets, positions: MenuPositions) {
         widgets.left_stack.remove_all();
         widgets.right_stack.remove_all();
         widgets.top_stack.remove_all();
@@ -1457,49 +1349,22 @@ impl Frame {
         widgets.bottom_left_stack.remove_all();
         widgets.bottom_right_stack.remove_all();
 
-        Self::add_to_stack(widgets, &clock_widget, CLOCK_MENU, &clock_menu_position);
-        Self::add_to_stack(
-            widgets,
-            &clipboard_widget,
-            CLIPBOARD_MENU,
-            &clipboard_menu_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &quick_settings_widget,
-            QUICK_SETTINGS_MENU,
-            &quick_settings_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &notification_menu_widget,
-            NOTIFICATION_MENU,
-            &notification_menu_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &screenshot_menu_widget,
-            SCREENSHOT_MENU,
-            &screenshot_menu_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &app_launcher_menu_widget,
-            APP_LAUNCHER_MENU,
-            &app_launcher_menu_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &wallpaper_menu_widget,
-            WALLPAPER_MENU,
-            &wallpaper_menu_position,
-        );
-        Self::add_to_stack(
-            widgets,
-            &screenshare_menu_widget,
-            SCREENSHARE_MENU,
-            &screenshare_menu_position,
-        );
+        for (name, menu) in self.named_menus() {
+            let position = match name {
+                CLOCK_MENU => positions.clock.clone(),
+                CLIPBOARD_MENU => positions.clipboard.clone(),
+                QUICK_SETTINGS_MENU => positions.quick_settings.clone(),
+                NOTIFICATION_MENU => positions.notification.clone(),
+                SCREENSHOT_MENU => positions.screenshot.clone(),
+                APP_LAUNCHER_MENU => positions.app_launcher.clone(),
+                WALLPAPER_MENU => positions.wallpaper.clone(),
+                NETWORK_MENU => positions.network.clone(),
+                BLUETOOTH_MENU => positions.bluetooth.clone(),
+                _ => positions.screenshare.clone(),
+            };
+            let widget: Widget = menu.widget().clone().upcast();
+            Self::add_to_stack(widgets, &widget, name, &position);
+        }
     }
 
     fn add_to_stack(widgets: &FrameWidgets, widget: &Widget, name: &str, position: &Position) {
@@ -1552,6 +1417,8 @@ impl Frame {
                 BarOutput::ScreenshotClicked => FrameInput::ToggleScreenshotMenu,
                 BarOutput::AppLauncherClicked => FrameInput::ToggleAppLauncherMenu,
                 BarOutput::WallpaperClicked => FrameInput::ToggleWallpaperMenu,
+                BarOutput::NetworkClicked => FrameInput::ToggleNetworkMenu,
+                BarOutput::BluetoothClicked => FrameInput::ToggleBluetoothMenu,
                 BarOutput::CloseMenu => FrameInput::CloseMenus,
                 BarOutput::VisibilityChanged(visible) => {
                     FrameInput::BarVisibilityChanged(edge, visible)

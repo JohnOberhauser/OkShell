@@ -1,20 +1,30 @@
 //! Opens the config page for menu widgets that have settings. Containers hold
 //! their own widget list, so this recurses as deep as the config nests.
 
+use crate::menu_settings::always_expanded::{
+    AlwaysExpandedConfigModel, AlwaysExpandedConfigOutput,
+};
 use crate::menu_settings::container::{
     ContainerConfigInit, ContainerConfigModel, ContainerConfigOutput,
 };
 use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickActionListOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
-use okshell_config::schema::menus::{MenuWidget, QuickActionsConfig, SpacerConfig};
+use okshell_config::schema::menus::{
+    BluetoothMenuWidgetConfig, MenuWidget, NetworkMenuWidgetConfig, QuickActionsConfig,
+    SpacerConfig,
+};
 use okshell_i18n::t;
 use relm4::{Component, Sender};
 
 pub(crate) fn has_config(widget: &MenuWidget) -> bool {
     matches!(
         widget,
-        MenuWidget::Container(_) | MenuWidget::Spacer(_) | MenuWidget::QuickActions(_)
+        MenuWidget::Container(_)
+            | MenuWidget::Spacer(_)
+            | MenuWidget::QuickActions(_)
+            | MenuWidget::Network(_)
+            | MenuWidget::Bluetooth(_)
     )
 }
 
@@ -65,6 +75,32 @@ pub(crate) fn open_config_page<M: 'static>(
                 .forward(sender, move |output| match output {
                     QuickActionListOutput::Changed(widgets) => {
                         on_change(MenuWidget::QuickActions(QuickActionsConfig { widgets }))
+                    }
+                }),
+        ),
+        MenuWidget::Network(config) => navigator.push_controller(
+            title,
+            subtitle,
+            AlwaysExpandedConfigModel::builder()
+                .launch(config.always_expanded)
+                .forward(sender, move |output| match output {
+                    AlwaysExpandedConfigOutput::Changed(always_expanded) => {
+                        on_change(MenuWidget::Network(NetworkMenuWidgetConfig {
+                            always_expanded,
+                        }))
+                    }
+                }),
+        ),
+        MenuWidget::Bluetooth(config) => navigator.push_controller(
+            title,
+            subtitle,
+            AlwaysExpandedConfigModel::builder()
+                .launch(config.always_expanded)
+                .forward(sender, move |output| match output {
+                    AlwaysExpandedConfigOutput::Changed(always_expanded) => {
+                        on_change(MenuWidget::Bluetooth(BluetoothMenuWidgetConfig {
+                            always_expanded,
+                        }))
                     }
                 }),
         ),

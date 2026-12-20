@@ -233,6 +233,7 @@ impl Component for ScreenshotMenuWidgetModel {
             .launch(RevealerRowInit {
                 icon_name: "timer-symbolic".into(),
                 action_button_sensitive: false,
+                always_revealed: false,
                 content: delay_row_content,
                 revealed_content: delay_row_revealed_content,
             })
@@ -269,6 +270,7 @@ impl Component for ScreenshotMenuWidgetModel {
             .launch(RevealerRowInit {
                 icon_name: "screenshot-save-both-symbolic".into(),
                 action_button_sensitive: false,
+                always_revealed: false,
                 content: save_option_row_content,
                 revealed_content: save_option_row_revealed_content,
             })

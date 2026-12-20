@@ -1,3 +1,4 @@
+mod always_expanded;
 mod animation_settings;
 mod container;
 mod menu_page;

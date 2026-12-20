@@ -1,5 +1,5 @@
 use okshell_utils::bluetooth::{set_bluetooth_icon, spawn_bluetooth_enabled_watcher};
-use relm4::gtk::prelude::WidgetExt;
+use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone)]
@@ -9,7 +9,9 @@ pub(crate) struct BluetoothModel {}
 pub(crate) enum BluetoothInput {}
 
 #[derive(Debug)]
-pub(crate) enum BluetoothOutput {}
+pub(crate) enum BluetoothOutput {
+    Clicked,
+}
 
 pub(crate) struct BluetoothInit {}
 
@@ -27,10 +29,13 @@ impl Component for BluetoothModel {
 
     view! {
         #[root]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["bluetooth-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
+            connect_clicked[sender] => move |_| {
+                sender.output(BluetoothOutput::Clicked).unwrap_or_default();
+            },
 
             #[name="image"]
             gtk::Image {

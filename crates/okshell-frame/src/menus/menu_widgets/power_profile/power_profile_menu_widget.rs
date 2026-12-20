@@ -81,6 +81,7 @@ impl Component for PowerProfileMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "power-profile-balanced-symbolic".into(),
                     action_button_sensitive: false,
+                    always_revealed: false,
                     content: row_content,
                     revealed_content,
                 })

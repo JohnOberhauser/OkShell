@@ -268,6 +268,8 @@ menus-notifications = Notifications
 menus-app-launcher = App Launcher
 menus-wallpaper = Wallpaper
 menus-screen-share = Screen Share
+menus-network = Network
+menus-bluetooth = Bluetooth
 # Title of a menu's settings page, e.g. "Clock menu".
 menus-menu-page-title = { $menu } menu
 
@@ -311,6 +313,8 @@ menus-container-vertical = Vertical
 ## Menus page: spacer widget
 
 menus-spacer-size = Size
+menus-always-expanded = Always expanded
+menus-always-expanded-description = Always show the full list and hide the expand button
 
 ## Menus page: quick actions widget
 

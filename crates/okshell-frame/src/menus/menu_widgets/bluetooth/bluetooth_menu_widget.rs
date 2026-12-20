@@ -7,6 +7,7 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
 };
+use okshell_config::schema::menus::BluetoothMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
@@ -16,6 +17,7 @@ use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
 pub(crate) struct BluetoothMenuWidgetModel {
+    always_expanded: bool,
     revealer_row:
         Controller<RevealerRowModel<RevealerRowLabelModel, BluetoothRevealedContentModel>>,
 }
@@ -31,7 +33,9 @@ pub(crate) enum BluetoothMenuWidgetInput {
 #[derive(Debug)]
 pub(crate) enum BluetoothMenuWidgetOutput {}
 
-pub(crate) struct BluetoothMenuWidgetInit {}
+pub(crate) struct BluetoothMenuWidgetInit {
+    pub config: BluetoothMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum BluetoothMenuWidgetCommandOutput {
@@ -55,7 +59,7 @@ impl Component for BluetoothMenuWidgetModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -78,6 +82,7 @@ impl Component for BluetoothMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "bluetooth-hardware-disabled-symbolic".into(),
                     action_button_sensitive: false,
+                    always_revealed: params.config.always_expanded,
                     content: row_content,
                     revealed_content: bluetooth_revealed_content,
                 })
@@ -89,7 +94,10 @@ impl Component for BluetoothMenuWidgetModel {
                     RevealerRowOutput::Hidden => BluetoothMenuWidgetInput::RevealerRowHidden,
                 });
 
-        let model = BluetoothMenuWidgetModel { revealer_row };
+        let model = BluetoothMenuWidgetModel {
+            always_expanded: params.config.always_expanded,
+            revealer_row,
+        };
 
         let widgets = view_output!();
 
@@ -127,6 +135,9 @@ impl Component for BluetoothMenuWidgetModel {
             BluetoothMenuWidgetInput::ParentRevealChanged(revealed) => {
                 if !revealed {
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(false));
+                } else if self.always_expanded {
+                    // Always-expanded rows start discovery when the menu opens.
+                    self.revealer_row.emit(RevealerRowInput::SetRevealed(true));
                 }
             }
             BluetoothMenuWidgetInput::ActionButtonClicked => {}

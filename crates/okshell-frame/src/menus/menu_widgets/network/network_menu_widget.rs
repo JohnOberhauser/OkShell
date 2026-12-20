@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::network::network_revealed_content::{
     NetworkRevealedContentInit, NetworkRevealedContentInput, NetworkRevealedContentModel,
 };
 use okshell_common::WatcherToken;
+use okshell_config::schema::menus::NetworkMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::network_service;
 use okshell_utils::network::{
@@ -21,6 +22,7 @@ use std::time::Duration;
 use tokio::select;
 
 pub(crate) struct NetworkMenuWidgetModel {
+    always_expanded: bool,
     revealer_row: Controller<RevealerRowModel<RevealerRowLabelModel, NetworkRevealedContentModel>>,
     wifi_watcher_token: WatcherToken,
     wired_watcher_token: WatcherToken,
@@ -41,7 +43,9 @@ pub(crate) enum NetworkMenuWidgetInput {
 #[derive(Debug)]
 pub(crate) enum NetworkMenuWidgetOutput {}
 
-pub(crate) struct NetworkMenuWidgetInit {}
+pub(crate) struct NetworkMenuWidgetInit {
+    pub config: NetworkMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum NetworkMenuWidgetCommandOutput {
@@ -68,7 +72,7 @@ impl Component for NetworkMenuWidgetModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -96,6 +100,7 @@ impl Component for NetworkMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "network-wireless-disabled-symbolic".into(),
                     action_button_sensitive: false,
+                    always_revealed: params.config.always_expanded,
                     content: row_content,
                     revealed_content: network_revealed_content,
                 })
@@ -108,6 +113,7 @@ impl Component for NetworkMenuWidgetModel {
                 });
 
         let model = NetworkMenuWidgetModel {
+            always_expanded: params.config.always_expanded,
             revealer_row,
             wifi_watcher_token: WatcherToken::new(),
             wired_watcher_token: WatcherToken::new(),
@@ -178,6 +184,9 @@ impl Component for NetworkMenuWidgetModel {
                 if !revealed {
                     sender.input(NetworkMenuWidgetInput::ResetChildren);
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(false))
+                } else if self.always_expanded {
+                    // Always-expanded rows start scanning when the menu opens.
+                    self.revealer_row.emit(RevealerRowInput::SetRevealed(true))
                 }
             }
         }

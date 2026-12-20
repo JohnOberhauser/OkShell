@@ -26,6 +26,8 @@ pub(crate) enum MenuKind {
     Notifications,
     AppLauncher,
     Wallpaper,
+    Network,
+    Bluetooth,
     Screenshare,
 }
 
@@ -39,6 +41,8 @@ impl MenuKind {
             MenuKind::Notifications => t!("menus-notifications"),
             MenuKind::AppLauncher => t!("menus-app-launcher"),
             MenuKind::Wallpaper => t!("menus-wallpaper"),
+            MenuKind::Network => t!("menus-network"),
+            MenuKind::Bluetooth => t!("menus-bluetooth"),
             MenuKind::Screenshare => t!("menus-screen-share"),
         }
     }
@@ -99,6 +103,14 @@ macro_rules! with_menu {
                 let $menu = menus.wallpaper_menu();
                 $body
             }
+            MenuKind::Network => {
+                let $menu = menus.network_menu();
+                $body
+            }
+            MenuKind::Bluetooth => {
+                let $menu = menus.bluetooth_menu();
+                $body
+            }
             MenuKind::Screenshare => {
                 let _ = menus;
                 $fallback
@@ -131,6 +143,8 @@ fn menu_mut(menus: &mut Menus, kind: MenuKind) -> Option<&mut Menu> {
         MenuKind::Notifications => Some(&mut menus.notification_menu),
         MenuKind::AppLauncher => Some(&mut menus.app_launcher_menu),
         MenuKind::Wallpaper => Some(&mut menus.wallpaper_menu),
+        MenuKind::Network => Some(&mut menus.network_menu),
+        MenuKind::Bluetooth => Some(&mut menus.bluetooth_menu),
         MenuKind::Screenshare => None,
     }
 }

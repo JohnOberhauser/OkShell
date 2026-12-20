@@ -87,6 +87,7 @@ impl Component for AudioOutMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "audio-volume-medium-symbolic".into(),
                     action_button_sensitive: true,
+                    always_revealed: false,
                     content: row_content,
                     revealed_content,
                 })

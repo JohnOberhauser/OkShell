@@ -83,9 +83,11 @@ pub fn build_widget(
                 .launch(AudioOutMenuWidgetInit {})
                 .detach(),
         ),
-        MenuWidget::Bluetooth => Box::new(
+        MenuWidget::Bluetooth(config) => Box::new(
             BluetoothMenuWidgetModel::builder()
-                .launch(BluetoothMenuWidgetInit {})
+                .launch(BluetoothMenuWidgetInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::Calendar => Box::new(CalendarModel::builder().launch(CalendarInit {}).detach()),
@@ -117,9 +119,11 @@ pub fn build_widget(
                 .launch(MemoryUsageInit {})
                 .detach(),
         ),
-        MenuWidget::Network => Box::new(
+        MenuWidget::Network(config) => Box::new(
             NetworkMenuWidgetModel::builder()
-                .launch(NetworkMenuWidgetInit {})
+                .launch(NetworkMenuWidgetInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::Notifications => Box::new(

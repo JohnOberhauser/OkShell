@@ -2,7 +2,7 @@ use okshell_common::WatcherToken;
 use okshell_utils::network::{
     set_network_icon, spawn_network_watcher, spawn_wifi_watcher, spawn_wired_watcher,
 };
-use relm4::gtk::prelude::WidgetExt;
+use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug)]
@@ -17,7 +17,9 @@ pub(crate) enum NetworkInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum NetworkOutput {}
+pub(crate) enum NetworkOutput {
+    Clicked,
+}
 
 pub(crate) struct NetworkInit {}
 
@@ -37,10 +39,13 @@ impl Component for NetworkModel {
 
     view! {
         #[root]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["ok-button-surface", "ok-bar-widget", "network-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
+            connect_clicked[sender] => move |_| {
+                sender.output(NetworkOutput::Clicked).unwrap_or_default();
+            },
 
             #[name="image"]
             gtk::Image {

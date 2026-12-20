@@ -1,8 +1,12 @@
+mod bluetooth;
 mod container;
+mod network;
 mod quick_actions;
 mod spacer;
 
+pub use bluetooth::*;
 pub use container::*;
+pub use network::*;
 pub use quick_actions::*;
 pub use spacer::*;
 
@@ -18,7 +22,7 @@ widget_enum! {
         AppLauncher => "menu-widget-app-launcher",
         AudioInput => "menu-widget-audio-input",
         AudioOutput => "menu-widget-audio-output",
-        Bluetooth => "menu-widget-bluetooth",
+        Bluetooth(BluetoothMenuWidgetConfig) => "menu-widget-bluetooth",
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",
         Clock => "menu-widget-clock",
@@ -28,7 +32,7 @@ widget_enum! {
         Divider => "menu-widget-divider",
         MediaPlayer => "menu-widget-media-player",
         MemoryUsage => "menu-widget-memory-usage",
-        Network => "menu-widget-network",
+        Network(NetworkMenuWidgetConfig) => "menu-widget-network",
         Notifications => "menu-widget-notifications",
         PowerProfiles => "menu-widget-power-profiles",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",

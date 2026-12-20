@@ -22,6 +22,8 @@ pub struct Menus {
     pub screenshot_menu: Menu,
     pub app_launcher_menu: Menu,
     pub wallpaper_menu: Menu,
+    pub network_menu: Menu,
+    pub bluetooth_menu: Menu,
     pub screenshare_menu: ScreenshareMenu,
     pub left_menu_expansion_type: VerticalMenuExpansion,
     pub right_menu_expansion_type: VerticalMenuExpansion,
@@ -51,8 +53,8 @@ impl Default for Menus {
                 position: Position::Left,
                 widgets: vec![
                     MenuWidget::Clock,
-                    MenuWidget::Network,
-                    MenuWidget::Bluetooth,
+                    MenuWidget::Network(NetworkMenuWidgetConfig::default()),
+                    MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
                     MenuWidget::AudioOutput,
                     MenuWidget::AudioInput,
                     MenuWidget::PowerProfiles,
@@ -111,6 +113,20 @@ impl Default for Menus {
                     MenuWidget::Wallpaper,
                 ],
                 minimum_width: 1200,
+            },
+            network_menu: Menu {
+                position: Position::TopRight,
+                widgets: vec![MenuWidget::Network(NetworkMenuWidgetConfig {
+                    always_expanded: true,
+                })],
+                minimum_width: 410,
+            },
+            bluetooth_menu: Menu {
+                position: Position::TopRight,
+                widgets: vec![MenuWidget::Bluetooth(BluetoothMenuWidgetConfig {
+                    always_expanded: true,
+                })],
+                minimum_width: 410,
             },
             screenshare_menu: ScreenshareMenu {
                 position: Position::Left,
