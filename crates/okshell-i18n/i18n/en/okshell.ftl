@@ -242,6 +242,11 @@ bar-quick-settings-icon-description = Shown on the quick settings button in the 
 bar-notifications-show-alert-dot = Show alert dot
 bar-notifications-show-alert-dot-description = Show a red dot on the icon while there are notifications.
 
+## Bar page: tray widget
+
+bar-tray-reverse-expand-direction = Reverse expand direction
+bar-tray-reverse-expand-direction-description = Expand tray items to the left (or upward on vertical bars) instead of to the right (or downward).
+
 ## Menus page
 
 menus-expansion-section = Expansion

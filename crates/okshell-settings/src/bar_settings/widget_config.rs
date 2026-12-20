@@ -13,6 +13,7 @@ use crate::bar_settings::notifications_config::{
 use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
+use crate::bar_settings::tray_config::{TrayConfigModel, TrayConfigOutput};
 use okshell_config::schema::bars::BarWidget;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller, Sender, gtk};
@@ -32,6 +33,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
             | BarWidget::HyprlandWorkspaces(_)
             | BarWidget::Notifications(_)
             | BarWidget::QuickSettings(_)
+            | BarWidget::Tray(_)
     )
 }
 
@@ -77,6 +79,13 @@ pub(crate) fn build_config_page<M: 'static>(
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
                     QuickSettingsConfigOutput::Changed(c) => on_change(BarWidget::QuickSettings(c)),
+                }),
+        )),
+        BarWidget::Tray(config) => Some(page(
+            TrayConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    TrayConfigOutput::Changed(c) => on_change(BarWidget::Tray(c)),
                 }),
         )),
         _ => None,

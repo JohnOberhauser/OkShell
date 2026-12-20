@@ -812,9 +812,12 @@ impl BarModel {
                     .launch(ShutdownInit { orientation })
                     .detach(),
             ),
-            BarWidget::Tray => Box::new(
+            BarWidget::Tray(config) => Box::new(
                 SystemTrayModel::builder()
-                    .launch(SystemTrayInit { orientation })
+                    .launch(SystemTrayInit {
+                        orientation,
+                        config: config.clone(),
+                    })
                     .detach(),
             ),
             BarWidget::VpnIndicator => Box::new(

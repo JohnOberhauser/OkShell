@@ -1,4 +1,5 @@
 use crate::bars::bar_widgets::system_tray_item::SystemTrayItemModel;
+use okshell_config::schema::bars::TrayConfig;
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
@@ -15,6 +16,7 @@ pub(crate) struct SystemTrayModel {
     dynamic_box: Controller<DynamicBoxModel<Arc<TrayItem>, String>>,
     revealed: bool,
     orientation: Orientation,
+    reversed: bool,
 }
 
 #[derive(Debug)]
@@ -27,6 +29,7 @@ pub(crate) enum SystemTrayOutput {}
 
 pub(crate) struct SystemTrayInit {
     pub(crate) orientation: Orientation,
+    pub(crate) config: TrayConfig,
 }
 
 #[derive(Debug)]
@@ -52,11 +55,13 @@ impl Component for SystemTrayModel {
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
 
+            #[name = "revealer"]
             gtk::Revealer {
-                set_transition_type: if model.orientation == Orientation::Vertical {
-                    gtk::RevealerTransitionType::SlideUp
-                } else {
-                    gtk::RevealerTransitionType::SlideLeft
+                set_transition_type: match (model.orientation, model.reversed) {
+                    (Orientation::Vertical, false) => RevealerTransitionType::SlideDown,
+                    (Orientation::Vertical, true) => RevealerTransitionType::SlideUp,
+                    (_, false) => RevealerTransitionType::SlideRight,
+                    (_, true) => RevealerTransitionType::SlideLeft,
                 },
                 #[watch]
                 set_reveal_child: model.revealed,
@@ -65,6 +70,7 @@ impl Component for SystemTrayModel {
                 gtk::Box {},
             },
 
+            #[name = "button"]
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
                 set_hexpand: false,
@@ -102,10 +108,13 @@ impl Component for SystemTrayModel {
             update: None,
         };
 
-        let transition_type = if params.orientation == Orientation::Horizontal {
-            RevealerTransitionType::SwingLeft
-        } else {
-            RevealerTransitionType::SwingUp
+        let reversed = params.config.reverse_expand_direction;
+
+        let transition_type = match (params.orientation, reversed) {
+            (Orientation::Vertical, false) => RevealerTransitionType::SwingDown,
+            (Orientation::Vertical, true) => RevealerTransitionType::SwingUp,
+            (_, false) => RevealerTransitionType::SwingRight,
+            (_, true) => RevealerTransitionType::SwingLeft,
         };
 
         let dynamic: Controller<DynamicBoxModel<Arc<TrayItem>, String>> =
@@ -126,11 +135,20 @@ impl Component for SystemTrayModel {
             dynamic_box: dynamic,
             revealed: false,
             orientation: params.orientation,
+            reversed,
         };
 
         let widgets = view_output!();
 
         widgets.root.set_orientation(params.orientation);
+
+        // Items sit after the button by default; when reversed, move them
+        // before it so they expand out the other side.
+        if !reversed {
+            widgets
+                .root
+                .reorder_child_after(&widgets.revealer, Some(&widgets.button));
+        }
 
         widgets.system_tray_box.append(model.dynamic_box.widget());
 

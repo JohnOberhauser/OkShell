@@ -8,4 +8,5 @@ pub(crate) mod hyprland_workspaces_config;
 mod monitor_chip;
 mod notifications_config;
 mod quick_settings_config;
+mod tray_config;
 mod widget_config;

@@ -3,12 +3,14 @@ mod cava;
 mod hyprland_workspaces;
 mod notifications;
 mod quick_settings;
+mod tray;
 
 pub use bar_toggle::*;
 pub use cava::*;
 pub use hyprland_workspaces::*;
 pub use notifications::*;
 pub use quick_settings::*;
+pub use tray::*;
 
 use reactive_stores::Store;
 use schemars::JsonSchema;
@@ -46,7 +48,7 @@ widget_enum! {
         RemovableDisks => "bar-widget-removable-disks",
         Screenshot => "bar-widget-screenshot",
         Shutdown => "bar-widget-shutdown",
-        Tray => "bar-widget-tray",
+        Tray(TrayConfig) => "bar-widget-tray",
         VpnIndicator => "bar-widget-vpn-indicator",
         Wallpaper => "bar-widget-wallpaper",
     }
