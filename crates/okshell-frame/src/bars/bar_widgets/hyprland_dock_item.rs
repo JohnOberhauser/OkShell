@@ -1,7 +1,7 @@
 use crate::bars::bar::BarType;
 use crate::common_widgets::hyprland_focus;
 use gio_unix::DesktopAppInfo;
-use okshell_cache::pinned_apps::{PinnedApp, pin_app, unpin_app};
+use okshell_cache::pinned_apps::{PinnedApp, pin_app, unpin_class};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
@@ -377,7 +377,7 @@ impl Component for HyprlandDockItemModel {
                     if let Some(app) = &self.app_info {
                         add_launch_to_menu(&general_section, &action_group, app);
                         if self.pinned {
-                            self.add_unpin_to_menu(&general_section, &action_group, app);
+                            self.add_unpin_to_menu(&general_section, &action_group);
                         }
                     }
                     menu.append_section(general_section_title.as_deref(), &general_section);
@@ -413,7 +413,7 @@ impl Component for HyprlandDockItemModel {
                         add_launch_to_menu(&general_section, &action_group, app);
 
                         if self.pinned {
-                            self.add_unpin_to_menu(&general_section, &action_group, app);
+                            self.add_unpin_to_menu(&general_section, &action_group);
                         } else {
                             self.add_pin_to_menu(&general_section, &action_group, app);
                         }
@@ -520,21 +520,13 @@ impl HyprlandDockItemModel {
         menu.append(Some(&t!("dock-pin")), Some("main.pin"));
     }
 
-    fn add_unpin_to_menu(
-        &self,
-        menu: &gio::Menu,
-        action_group: &gio::SimpleActionGroup,
-        app: &DesktopAppInfo,
-    ) {
+    fn add_unpin_to_menu(&self, menu: &gio::Menu, action_group: &gio::SimpleActionGroup) {
         let action = gio::SimpleAction::new("unpin", None);
-        let app = app.clone();
+        let class = self.class.clone();
         action.connect_activate(move |_, _| {
-            unpin_app(
-                shell_apps::launcher_id(&app)
-                    .map(|id| id.to_string())
-                    .unwrap_or_default()
-                    .as_str(),
-            );
+            // Unpin by class (what makes this item pinned), not by the desktop id resolved
+            // from it, which may differ from the id that was pinned.
+            unpin_class(&class);
         });
         action_group.add_action(&action);
         menu.append(Some(&t!("dock-unpin")), Some("main.unpin"));

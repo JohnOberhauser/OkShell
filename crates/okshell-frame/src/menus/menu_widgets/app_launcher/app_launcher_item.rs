@@ -1,13 +1,14 @@
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::AppLauncherItemOutput::CloseMenu;
 use gio_unix::DesktopAppInfo;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use okshell_cache::pinned_apps::{PinnedApp, pin_app, pinned_apps_store, unpin_app};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
 use okshell_i18n::t;
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
-use reactive_graph::traits::GetUntracked;
+use reactive_graph::traits::{GetUntracked, ReadUntracked};
 use relm4::gtk::glib::GString;
 use relm4::gtk::prelude::{
     ActionMapExt, AppInfoExt, ButtonExt, OrientableExt, PopoverExt, WidgetExt,
@@ -192,6 +193,31 @@ impl Component for AppLauncherItemModel {
                         });
                         action_group.add_action(&action);
                         menu.append(Some(&t!("app-launcher-hide")), Some("main.hide"));
+                    }
+
+                    let id = shell_apps::launcher_id(&self.app_info)
+                        .map(|id| id.to_string())
+                        .unwrap_or_default();
+                    let is_pinned = pinned_apps_store()
+                        .read_untracked()
+                        .apps
+                        .iter()
+                        .any(|a| a.desktop_id == id);
+                    if is_pinned {
+                        let action = gio::SimpleAction::new("unpin", None);
+                        action.connect_activate(move |_, _| unpin_app(&id));
+                        action_group.add_action(&action);
+                        menu.append(Some(&t!("app-launcher-unpin")), Some("main.unpin"));
+                    } else if let Some(class) = shell_apps::guess_class(&self.app_info) {
+                        let action = gio::SimpleAction::new("pin", None);
+                        action.connect_activate(move |_, _| {
+                            pin_app(PinnedApp {
+                                desktop_id: id.clone(),
+                                hyprland_class: class.clone(),
+                            });
+                        });
+                        action_group.add_action(&action);
+                        menu.append(Some(&t!("app-launcher-pin")), Some("main.pin"));
                     }
                 }
 

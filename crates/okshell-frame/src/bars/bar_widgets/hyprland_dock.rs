@@ -7,7 +7,9 @@ use crate::bars::bar_widgets::hyprland_dock_item::{
     HyprlandDockItemInit, HyprlandDockItemInput, HyprlandDockItemModel,
 };
 use futures::StreamExt;
-use okshell_cache::pinned_apps::{PinnedAppsStateStoreFields, pinned_apps_store};
+use okshell_cache::pinned_apps::{
+    PinnedApp, PinnedAppsStateStoreFields, pinned_apps_store, set_pinned_class,
+};
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel, DynamicBoxOutput,
 };
@@ -19,6 +21,7 @@ use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use okshell_services::hyprland_service;
+use okshell_utils::shell_apps;
 use reactive_graph::traits::*;
 use relm4::gtk::{Orientation, RevealerTransitionType};
 use relm4::{
@@ -40,6 +43,9 @@ pub(crate) struct HyprlandDockModel {
     orientation: Orientation,
     app_launcher_controller: Controller<AppLauncherModel>,
     ordered_keys: Vec<String>,
+    /// Running class -> desktop id it resolves to (`None` if unresolved). Cached because
+    /// resolving scans every installed app.
+    class_desktop_ids: std::collections::HashMap<String, Option<String>>,
     _effect: EffectScope,
 }
 
@@ -200,6 +206,7 @@ impl Component for HyprlandDockModel {
             orientation: params.orientation,
             app_launcher_controller,
             ordered_keys: Vec::new(),
+            class_desktop_ids: std::collections::HashMap::new(),
             _effect: effects,
         };
 
@@ -306,8 +313,6 @@ impl Component for HyprlandDockModel {
     ) {
         match message {
             HyprlandDockCommandOutput::ClientsChanged(clients) => {
-                let pinned_apps = pinned_apps_store().read_untracked().apps.clone();
-
                 let mut sorted_clients = clients.to_vec();
                 sorted_clients.sort_by_key(|c| c.pid.get());
 
@@ -316,6 +321,8 @@ impl Component for HyprlandDockModel {
                 for client in &sorted_clients {
                     *counts.entry(client.class.get().to_string()).or_insert(0) += 1;
                 }
+
+                let pinned_apps = self.correct_pinned_classes(&sorted_clients, &counts);
 
                 // Build pinned rows first (may have 0 running clients).
                 let mut seen = std::collections::HashSet::new();
@@ -458,5 +465,83 @@ impl HyprlandDockModel {
                 }
             }
         });
+    }
+}
+
+impl HyprlandDockModel {
+    /// Pins made from the app launcher store a guessed class. When a running window's class
+    /// resolves to a pinned app whose stored class has no running windows, the guess was wrong:
+    /// store the real class so the pin and the window share one dock item. Returns the
+    /// (possibly corrected) pinned apps.
+    fn correct_pinned_classes(
+        &mut self,
+        sorted_clients: &[Arc<Client>],
+        counts: &std::collections::HashMap<String, i16>,
+    ) -> Vec<PinnedApp> {
+        // Forget classes that are gone so a relaunched app is resolved afresh
+        // (e.g. after its .desktop file was installed).
+        self.class_desktop_ids
+            .retain(|class, _| counts.contains_key(class));
+
+        let store = pinned_apps_store();
+        let pinned_apps = store.read_untracked().apps.clone();
+
+        let mut stale: Vec<&PinnedApp> = pinned_apps
+            .iter()
+            .filter(|app| !counts.contains_key(&app.hyprland_class))
+            .collect();
+        if stale.is_empty() {
+            return pinned_apps;
+        }
+
+        let pinned_classes: std::collections::HashSet<&str> = pinned_apps
+            .iter()
+            .map(|a| a.hyprland_class.as_str())
+            .collect();
+
+        let mut corrections: Vec<(String, String, String)> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for client in sorted_clients {
+            let class = client.class.get().to_string();
+            if pinned_classes.contains(class.as_str()) || !seen.insert(class.clone()) {
+                continue;
+            }
+            let desktop_id = self
+                .class_desktop_ids
+                .entry(class.clone())
+                .or_insert_with(|| {
+                    shell_apps::app_info_for_class(&class)
+                        .and_then(|info| shell_apps::launcher_id(&info))
+                        .map(|id| id.to_string())
+                })
+                .clone();
+            let Some(desktop_id) = desktop_id else {
+                continue;
+            };
+            if let Some(pos) = stale.iter().position(|app| app.desktop_id == desktop_id) {
+                let app = stale.remove(pos);
+                corrections.push((desktop_id, app.hyprland_class.clone(), class));
+            }
+            if stale.is_empty() {
+                break;
+            }
+        }
+
+        if corrections.is_empty() {
+            return pinned_apps;
+        }
+
+        for (desktop_id, old_class, new_class) in &corrections {
+            // Keep the pinned item's drag-and-drop position under its new class.
+            if self.ordered_keys.contains(old_class) {
+                self.ordered_keys.retain(|k| k != new_class);
+                for key in self.ordered_keys.iter_mut().filter(|k| *k == old_class) {
+                    *key = new_class.clone();
+                }
+            }
+            set_pinned_class(desktop_id, new_class);
+        }
+
+        store.read_untracked().apps.clone()
     }
 }

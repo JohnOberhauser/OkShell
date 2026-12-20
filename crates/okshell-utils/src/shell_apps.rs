@@ -55,6 +55,22 @@ pub fn launcher_id(info: &DesktopAppInfo) -> Option<GString> {
     }
 }
 
+/// Best guess at the Hyprland window class an app will use, for pinning an app that
+/// isn't running. Prefers `StartupWMClass`, then the desktop id without `.desktop`;
+/// both resolve back to this entry through `find_app_info`.
+pub fn guess_class(info: &DesktopAppInfo) -> Option<String> {
+    if is_settings(info) {
+        return Some(SETTINGS_CLASS.to_string());
+    }
+    if let Some(wm_class) = info.string("StartupWMClass")
+        && !wm_class.trim().is_empty()
+    {
+        return Some(wm_class.trim().to_string());
+    }
+    let id = info.id()?;
+    Some(id.strip_suffix(".desktop").unwrap_or(&id).to_string())
+}
+
 /// Hyprland class to hand to `set_icon` so the settings entry uses the settings icon path.
 pub fn icon_class(info: &DesktopAppInfo) -> Option<String> {
     is_settings(info).then(|| SETTINGS_CLASS.to_string())

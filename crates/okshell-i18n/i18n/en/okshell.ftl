@@ -364,6 +364,8 @@ layout-monocle = Monocle
 
 app-launcher-hide = Hide
 app-launcher-unhide = Unhide
+app-launcher-pin = Pin to dock
+app-launcher-unpin = Unpin from dock
 
 ## Bluetooth menu widget
 

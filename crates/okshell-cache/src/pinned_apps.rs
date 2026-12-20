@@ -51,6 +51,38 @@ pub fn unpin_app(desktop_id: &str) {
     }
 }
 
+/// Unpin whatever is pinned under this Hyprland class. The dock uses this: its items are keyed
+/// by class, and resolving the class back to a desktop id can land on a different entry than
+/// the one that was pinned.
+pub fn unpin_class(hyprland_class: &str) {
+    let store = pinned_apps_store();
+    let len_before = store.read_untracked().apps.len();
+    store.update(|s| s.apps.retain(|a| a.hyprland_class != hyprland_class));
+    if store.read_untracked().apps.len() != len_before {
+        persist();
+    }
+}
+
+/// Replace the stored Hyprland class of a pinned app, e.g. when the class guessed at
+/// pin time turns out not to match the app's real windows.
+pub fn set_pinned_class(desktop_id: &str, hyprland_class: &str) {
+    let store = pinned_apps_store();
+    let needs_update = store
+        .read_untracked()
+        .apps
+        .iter()
+        .any(|a| a.desktop_id == desktop_id && a.hyprland_class != hyprland_class);
+    if !needs_update {
+        return;
+    }
+    store.update(|s| {
+        for app in s.apps.iter_mut().filter(|a| a.desktop_id == desktop_id) {
+            app.hyprland_class = hyprland_class.to_string();
+        }
+    });
+    persist();
+}
+
 fn persist() {
     let apps = pinned_apps_store().read_untracked().apps.clone();
     if let Err(e) = save_pinned_apps(&apps) {
