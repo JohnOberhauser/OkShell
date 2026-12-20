@@ -247,6 +247,10 @@ mod imp {
     pub struct MenuStack {
         pub(super) state: RefCell<State>,
         pub(super) tick_id: RefCell<Option<gtk::TickCallbackId>>,
+        /// Background card drawn behind the pages at the stack's animated size. Only styled
+        /// when the frame is hidden (menus float as cards). Drawing it here instead of on each
+        /// menu keeps it opaque while menus crossfade, and makes it follow resize animations.
+        pub(super) card: RefCell<Option<gtk::Widget>>,
     }
 
     #[glib::object_subclass]
@@ -263,12 +267,19 @@ mod imp {
     impl ObjectImpl for MenuStack {
         fn constructed(&self) {
             self.parent_constructed();
-            self.obj().set_overflow(gtk::Overflow::Hidden);
+            let obj = self.obj();
+            obj.set_overflow(gtk::Overflow::Hidden);
+            let card = gtk::Box::builder().css_classes(["menu-card"]).build();
+            card.set_parent(&*obj);
+            self.card.replace(Some(card.upcast()));
         }
 
         fn dispose(&self) {
             if let Some(id) = self.tick_id.take() {
                 id.remove();
+            }
+            if let Some(card) = self.card.take() {
+                card.unparent();
             }
             let pages = {
                 let mut s = self.state.borrow_mut();
@@ -709,6 +720,8 @@ impl MenuStack {
     }
 
     fn allocate_children(&self, width: i32, height: i32) {
+        self.allocate_card(width, height);
+
         // On axes the menu doesn't reveal along, an expanding stack should hand its whole
         // allocation to the content, also mid-animation, so it doesn't change size at the end.
         let origin_now = self.imp().state.borrow().origin;
@@ -821,11 +834,50 @@ impl MenuStack {
         }
     }
 
+    /// The card fills the stack minus the current menu's margins (the floating gaps), so it
+    /// lines up with where the menu's own box would be.
+    fn allocate_card(&self, width: i32, height: i32) {
+        let Some(card) = self.imp().card.borrow().clone() else {
+            return;
+        };
+        let current = self.imp().state.borrow().current.clone();
+        let rect = current.filter(|c| c.is_child_visible()).map(|c| {
+            let x = c.margin_start();
+            let y = c.margin_top();
+            (
+                x,
+                y,
+                width - x - c.margin_end(),
+                height - y - c.margin_bottom(),
+            )
+        });
+        let fits = rect.is_some_and(|(_, _, w, h)| {
+            w > 0
+                && h > 0
+                && card.measure(gtk::Orientation::Horizontal, -1).0 <= w
+                && card.measure(gtk::Orientation::Vertical, w).0 <= h
+        });
+        if card.is_child_visible() != fits {
+            card.set_child_visible(fits);
+        }
+        if let (true, Some((x, y, w, h))) = (fits, rect) {
+            let transform =
+                gsk::Transform::new().translate(&graphene::Point::new(x as f32, y as f32));
+            card.allocate(w, h, -1, Some(transform));
+        }
+    }
+
     fn snapshot_children(&self, snapshot: &gtk::Snapshot) {
         let width = WidgetExt::width(self);
         let height = WidgetExt::height(self);
         if width <= 0 || height <= 0 {
             return;
+        }
+
+        if let Some(card) = self.imp().card.borrow().as_ref()
+            && card.is_child_visible()
+        {
+            self.snapshot_child(card, snapshot);
         }
 
         let (current, previous, reveal, crossfade, fading, style) = {

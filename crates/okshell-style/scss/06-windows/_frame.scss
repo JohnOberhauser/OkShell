@@ -11,9 +11,17 @@
 // frame spacers can count them correctly.
 .frame-window.frame-hidden {
     .bar,
-    .menu-scroll-window {
+    menu-stack > .menu-card {
         background-color: var(--frame-bg);
         border: var(--frame-border-width) solid var(--frame-border);
+        border-radius: var(--radius-window);
+    }
+
+    // The card behind the menu is drawn by the menu stack, so it stays opaque while menus
+    // crossfade and follows resize animations. The transparent border keeps the content
+    // laid out exactly as if the menu drew the card itself.
+    .menu-scroll-window {
+        border: var(--frame-border-width) solid transparent;
         border-radius: var(--radius-window);
     }
 }
