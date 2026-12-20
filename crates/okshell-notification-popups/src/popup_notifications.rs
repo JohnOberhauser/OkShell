@@ -29,33 +29,27 @@ use std::time::Duration;
 use wayle_notification::core::notification::Notification;
 use wayle_notification::types::Urgency;
 
-/// One popup on screen: the newest notification from an app, standing in for
-/// that app's older popups.
+/// Most popups an app gets. Past this, its newest popup turns into a group
+/// that shows the latest notification and how many more it stands in for.
+const SLOTS_PER_APP: u8 = 3;
+
+/// One popup on screen.
 #[derive(Debug, Clone)]
 struct PopupGroup {
     key: GroupKey,
     /// The newest notification in the group, which the popup shows.
     notification: Arc<Notification>,
-    /// How many older popups from the same app it stands in for.
+    /// How many other notifications the popup stands in for.
     more: usize,
 }
 
-/// What popups are grouped by: the app's name, or nothing for apps that don't
-/// give one and for important popups, which always get their own.
+/// Identifies a popup. Apps get up to `SLOTS_PER_APP` popups, one per slot;
+/// apps that don't give a name, and important notifications, always get their
+/// own.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum GroupKey {
-    App(String),
+pub enum GroupKey {
+    Slot(String, u8),
     Single(u32),
-}
-
-fn group_key(notification: &Notification) -> GroupKey {
-    if is_important(notification) {
-        return GroupKey::Single(notification.id);
-    }
-    match notification.app_name.get() {
-        Some(name) if !name.is_empty() => GroupKey::App(name),
-        _ => GroupKey::Single(notification.id),
-    }
 }
 
 /// Popups that stay until dismissed (`expire_timeout` of 0), and critical ones,
@@ -65,68 +59,137 @@ fn is_important(notification: &Notification) -> bool {
         || matches!(notification.urgency.get(), Urgency::Critical)
 }
 
-/// What's remembered about each open group between updates.
+/// The app a notification can share popups with, if any.
+fn grouping_app(notification: &Notification) -> Option<String> {
+    if is_important(notification) {
+        return None;
+    }
+    notification.app_name.get().filter(|name| !name.is_empty())
+}
+
+/// What's remembered about each open popup between updates.
 #[derive(Debug, Default)]
 struct GroupTracker {
     groups: HashMap<GroupKey, GroupHistory>,
-    /// Hands out `opened` numbers, so later groups sort above earlier ones.
+    /// The popup each notification was put in.
+    assigned: HashMap<u32, GroupKey>,
+    /// Hands out `opened` numbers, so later popups sort above earlier ones.
     next_opened: u64,
 }
 
 #[derive(Debug)]
 struct GroupHistory {
-    /// Every notification the group has had, for a "+N more" count that never
-    /// drops as older popups time out.
+    /// Every notification the popup has had, for a "+N more" count that never
+    /// drops as older ones time out.
     ids: HashSet<u32>,
-    /// When the group opened. Groups are shown in this order, newest on top,
-    /// so a popup stays in its place when its app sends another notification.
+    /// When the popup opened. Popups are shown in this order, newest on top,
+    /// so a popup stays in its place when its content changes.
     opened: u64,
 }
 
-/// Groups `popups` (newest first) by app and keeps `max` groups: important ones
-/// first, since a sticky popup that didn't fit would never be seen and never
-/// leave, then the most recently active of the rest. The groups kept are shown
-/// newest-opened on top. A group's history is dropped once none of its popups
-/// are left.
+impl GroupTracker {
+    fn open(&mut self, key: GroupKey) {
+        self.next_opened += 1;
+        self.groups.insert(
+            key,
+            GroupHistory {
+                ids: HashSet::new(),
+                opened: self.next_opened,
+            },
+        );
+    }
+
+    /// Picks the popup a new notification goes in: a free slot of its app if
+    /// there is one, else the app's group if it has one, else its newest popup,
+    /// which becomes the group.
+    fn assign(&mut self, notification: &Notification) -> GroupKey {
+        let Some(app) = grouping_app(notification) else {
+            let key = GroupKey::Single(notification.id);
+            self.open(key.clone());
+            return key;
+        };
+        let free = (0..SLOTS_PER_APP)
+            .map(|slot| GroupKey::Slot(app.clone(), slot))
+            .find(|key| !self.groups.contains_key(key));
+        match free {
+            Some(key) => {
+                self.open(key.clone());
+                key
+            }
+            None => (0..SLOTS_PER_APP)
+                .map(|slot| GroupKey::Slot(app.clone(), slot))
+                .max_by_key(|key| {
+                    self.groups
+                        .get(key)
+                        .map_or((false, 0), |g| (g.ids.len() > 1, g.opened))
+                })
+                .expect("SLOTS_PER_APP is not 0"),
+        }
+    }
+
+    fn opened(&self, key: &GroupKey) -> u64 {
+        self.groups.get(key).map_or(0, |group| group.opened)
+    }
+
+    /// The notifications in `key`'s popup that are still up.
+    fn live_ids(&self, key: &GroupKey, popups: &[Arc<Notification>]) -> Vec<u32> {
+        let Some(group) = self.groups.get(key) else {
+            return Vec::new();
+        };
+        popups
+            .iter()
+            .map(|popup| popup.id)
+            .filter(|id| group.ids.contains(id))
+            .collect()
+    }
+}
+
+/// Sorts `popups` (newest first) into popups on screen and keeps `max` of them:
+/// important ones first, since a sticky popup that didn't fit would never be
+/// seen and never leave, then the most recently active of the rest. The ones
+/// kept are shown newest-opened on top. A popup is forgotten once none of its
+/// notifications are left.
 fn group_popups(
     popups: &[Arc<Notification>],
     max: usize,
     tracker: &mut GroupTracker,
 ) -> Vec<PopupGroup> {
-    let mut groups: Vec<PopupGroup> = Vec::new();
-    for notification in popups {
-        let key = group_key(notification);
-        if !groups.iter().any(|group| group.key == key) {
-            groups.push(PopupGroup {
-                key: key.clone(),
-                notification: notification.clone(),
-                more: 0,
-            });
-        }
-    }
-
+    let live: HashSet<u32> = popups.iter().map(|popup| popup.id).collect();
+    tracker.assigned.retain(|id, _| live.contains(id));
+    let assigned = &tracker.assigned;
     tracker
         .groups
-        .retain(|key, _| groups.iter().any(|group| group.key == *key));
-    // Oldest first, so a group's older members are counted toward it before
-    // the newest, and groups that open together keep arrival order.
+        .retain(|_, group| group.ids.iter().any(|id| assigned.contains_key(id)));
+
+    // Oldest first, so slots fill in arrival order.
     for notification in popups.iter().rev() {
-        let key = group_key(notification);
-        let next_opened = &mut tracker.next_opened;
-        let history = tracker.groups.entry(key).or_insert_with(|| {
-            *next_opened += 1;
-            GroupHistory {
-                ids: HashSet::new(),
-                opened: *next_opened,
-            }
-        });
-        history.ids.insert(notification.id);
+        if tracker.assigned.contains_key(&notification.id) {
+            continue;
+        }
+        let key = tracker.assign(notification);
+        if let Some(group) = tracker.groups.get_mut(&key) {
+            group.ids.insert(notification.id);
+        }
+        tracker.assigned.insert(notification.id, key);
     }
-    for group in groups.iter_mut() {
-        group.more = tracker
-            .groups
-            .get(&group.key)
-            .map_or(0, |history| history.ids.len().saturating_sub(1));
+
+    // Newest first: each popup shows the first of its notifications seen here.
+    let mut groups: Vec<PopupGroup> = Vec::new();
+    for notification in popups {
+        let Some(key) = tracker.assigned.get(&notification.id) else {
+            continue;
+        };
+        if groups.iter().any(|group| group.key == *key) {
+            continue;
+        }
+        groups.push(PopupGroup {
+            key: key.clone(),
+            notification: notification.clone(),
+            more: tracker
+                .groups
+                .get(key)
+                .map_or(0, |group| group.ids.len().saturating_sub(1)),
+        });
     }
 
     let mut important_left = groups
@@ -148,22 +211,8 @@ fn group_popups(
             keep
         })
         .collect();
-    shown.sort_by_key(|group| {
-        std::cmp::Reverse(tracker.groups.get(&group.key).map_or(0, |h| h.opened))
-    });
+    shown.sort_by_key(|group| std::cmp::Reverse(tracker.opened(&group.key)));
     shown
-}
-
-/// Closing a group's popup dismisses the notification it shows; this clears
-/// the rest of the group's popups too, leaving them in the history.
-fn dismiss_group(dismissed: &Notification) {
-    let key = group_key(dismissed);
-    let service = notification_service();
-    for popup in service.popups.get() {
-        if group_key(&popup) == key {
-            service.dismiss_popup(popup.id);
-        }
-    }
 }
 
 pub struct PopupNotificationsModel {
@@ -179,6 +228,8 @@ pub enum PopupNotificationsInput {
     PositionChanged(NotificationPosition),
     WindowMarginEffect(i32),
     MaxPopupsEffect(u32),
+    /// A popup's close button was used: clear the rest of its notifications.
+    PopupDismissed(GroupKey),
 }
 
 #[derive(Debug)]
@@ -247,16 +298,20 @@ impl Component for PopupNotificationsModel {
 
         // Keyed by group, so a new notification from an app that already has a
         // popup updates that popup in place instead of replacing it.
+        let popup_sender = sender.clone();
         let notifications_dynamic_box_factory = DynamicBoxFactory::<PopupGroup, GroupKey> {
             id: Box::new(|group| group.key.clone()),
             create: Box::new(move |group| {
+                let popup_sender = popup_sender.clone();
+                let key = group.key.clone();
                 let notification_controller = NotificationModel::builder()
                     .launch(NotificationInit {
                         notification: group.notification.clone(),
                     })
-                    .connect_receiver(|_, msg| {
-                        if let NotificationOutput::Dismissed(notification) = msg {
-                            dismiss_group(&notification);
+                    .connect_receiver(move |_, msg| {
+                        if let NotificationOutput::Dismissed(_) = msg {
+                            popup_sender
+                                .input(PopupNotificationsInput::PopupDismissed(key.clone()));
                         }
                     });
                 notification_controller.emit(NotificationInput::SetMoreCount(group.more));
@@ -363,6 +418,14 @@ impl Component for PopupNotificationsModel {
                 root.set_margin(Edge::Top, margin);
                 root.set_margin(Edge::Left, margin);
                 root.set_margin(Edge::Right, margin);
+            }
+            PopupNotificationsInput::PopupDismissed(key) => {
+                // Closing dismisses the notification the popup shows; the rest
+                // leave the popups but stay in the history.
+                let service = notification_service();
+                for id in self.groups.live_ids(&key, &service.popups.get()) {
+                    service.dismiss_popup(id);
+                }
             }
             PopupNotificationsInput::MaxPopupsEffect(max) => {
                 self.max_popups = max.max(1) as usize;
