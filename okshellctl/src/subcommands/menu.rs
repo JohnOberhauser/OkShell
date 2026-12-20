@@ -5,10 +5,14 @@ use clap::Subcommand;
 pub enum MenuCommands {
     /// Toggle the app launcher menu
     AppLauncher,
+    /// Toggle the bluetooth menu
+    Bluetooth,
     /// Toggle the clipboard menu
     Clipboard,
     /// Toggle the clock menu
     Clock,
+    /// Toggle the network menu
+    Network,
     /// Toggle the notifications menu
     Notifications,
     /// Toggle the quick settings menu
@@ -43,6 +47,12 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::Wallpaper => {
             bus_command("Wallpaper").await?;
+        }
+        MenuCommands::Network => {
+            bus_command("Network").await?;
+        }
+        MenuCommands::Bluetooth => {
+            bus_command("Bluetooth").await?;
         }
         MenuCommands::CloseAll => {
             bus_command("CloseAllMenus").await?;

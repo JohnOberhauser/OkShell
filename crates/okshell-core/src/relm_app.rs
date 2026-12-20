@@ -57,6 +57,8 @@ pub(crate) enum ShellInput {
     ToggleNotifications(Option<String>),
     ToggleScreenshotMenu(Option<String>),
     ToggleWallpaperMenu(Option<String>),
+    ToggleNetworkMenu(Option<String>),
+    ToggleBluetoothMenu(Option<String>),
     CloseAllMenus,
     ToggleScreenshareMenu(Option<String>, tokio::sync::oneshot::Sender<String>, String),
     QueueFrameRedraw,
@@ -217,6 +219,16 @@ impl Component for Shell {
             ShellInput::ToggleWallpaperMenu(monitor_name) => {
                 if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
                     frame.emit(FrameInput::ToggleWallpaperMenu);
+                }
+            }
+            ShellInput::ToggleNetworkMenu(monitor_name) => {
+                if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
+                    frame.emit(FrameInput::ToggleNetworkMenu);
+                }
+            }
+            ShellInput::ToggleBluetoothMenu(monitor_name) => {
+                if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
+                    frame.emit(FrameInput::ToggleBluetoothMenu);
                 }
             }
             ShellInput::CloseAllMenus => {
