@@ -52,7 +52,7 @@ mod box_with_resize {
 glib::wrapper! {
     pub struct BoxWithResize(ObjectSubclass<box_with_resize::BoxWithResize>)
         @extends gtk::Widget, gtk::Box,
-        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
 }
 
 impl Default for BoxWithResize {

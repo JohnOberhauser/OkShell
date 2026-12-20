@@ -129,13 +129,19 @@ impl Component for NotificationModel {
                 set_max_width_chars: 40,
             },
 
-            gtk::Label {
-                add_css_class: "label-small-bold-variant",
-                set_xalign: 0.0,
+            // Slides open rather than popping in, so the popup grows smoothly.
+            gtk::Revealer {
+                set_transition_type: gtk::RevealerTransitionType::SlideDown,
+                set_transition_duration: 200,
                 #[watch]
-                set_visible: model.more > 0,
-                #[watch]
-                set_label: &t!("notification-more", count = model.more),
+                set_reveal_child: model.more > 0,
+
+                gtk::Label {
+                    add_css_class: "label-small-bold-variant",
+                    set_xalign: 0.0,
+                    #[watch]
+                    set_label: &t!("notification-more", count = model.more),
+                },
             },
 
             #[name = "actions_container"]
