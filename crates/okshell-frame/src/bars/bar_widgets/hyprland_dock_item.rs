@@ -32,7 +32,8 @@ pub(crate) struct HyprlandDockItemModel {
     pub(crate) is_selected: bool,
     last_selected_address: Option<Address>,
     popover: Option<gtk::PopoverMenu>,
-    pub(crate) pinned: bool,
+    /// Desktop id this item is pinned with; `None` if not pinned.
+    pub(crate) pinned_desktop_id: Option<String>,
 }
 
 #[derive(Debug)]
@@ -43,7 +44,8 @@ pub(crate) enum HyprlandDockItemInput {
     ClientCountChanged(i16),
     Selected(Address),
     Unselected,
-    PinnedChanged(bool),
+    /// The desktop id the item is now pinned with, or `None` if unpinned.
+    PinnedChanged(Option<String>),
 }
 
 #[derive(Debug)]
@@ -54,7 +56,7 @@ pub(crate) struct HyprlandDockItemInit {
     pub(crate) client_count: i16,
     pub(crate) bar_type: BarType,
     pub(crate) orientation: Orientation,
-    pub(crate) pinned: bool,
+    pub(crate) pinned_desktop_id: Option<String>,
 }
 
 #[derive(Debug)]
@@ -230,10 +232,7 @@ impl Component for HyprlandDockItemModel {
         let class = params.class;
         let client_count = params.client_count;
 
-        // Includes OkShell's own settings window, which has no desktop file.
-        let app_info = shell_apps::app_info_for_class(class.as_str());
-
-        let base_config = config_manager().config();
+        let app_info = resolve_app_info(&class, params.pinned_desktop_id.as_deref());
 
         let model = HyprlandDockItemModel {
             class,
@@ -244,46 +243,12 @@ impl Component for HyprlandDockItemModel {
             is_selected: false,
             last_selected_address: None,
             popover: None,
-            pinned: params.pinned,
+            pinned_desktop_id: params.pinned_desktop_id,
         };
 
         let widgets = view_output!();
 
-        let model_clone = model.clone();
-        set_icon(
-            &model.app_info,
-            &Some(model_clone.class),
-            &widgets.image,
-            base_config.theme().icons().app_icon_theme().get_untracked(),
-            &config_manager().config().theme().theme().get_untracked(),
-            config_manager()
-                .config()
-                .theme()
-                .icons()
-                .apply_theme_filter()
-                .get_untracked(),
-            config_manager()
-                .config()
-                .theme()
-                .icons()
-                .filter_strength()
-                .get_untracked()
-                .get(),
-            config_manager()
-                .config()
-                .theme()
-                .icons()
-                .monochrome_strength()
-                .get_untracked()
-                .get(),
-            config_manager()
-                .config()
-                .theme()
-                .icons()
-                .contrast_strength()
-                .get_untracked()
-                .get(),
-        );
+        model.apply_icon(&widgets.image);
 
         model.check_selected(&sender);
 
@@ -376,7 +341,7 @@ impl Component for HyprlandDockItemModel {
                     let general_section = gio::Menu::new();
                     if let Some(app) = &self.app_info {
                         add_launch_to_menu(&general_section, &action_group, app);
-                        if self.pinned {
+                        if self.pinned_desktop_id.is_some() {
                             self.add_unpin_to_menu(&general_section, &action_group);
                         }
                     }
@@ -412,7 +377,7 @@ impl Component for HyprlandDockItemModel {
                     if let Some(app) = &self.app_info {
                         add_launch_to_menu(&general_section, &action_group, app);
 
-                        if self.pinned {
+                        if self.pinned_desktop_id.is_some() {
                             self.add_unpin_to_menu(&general_section, &action_group);
                         } else {
                             self.add_pin_to_menu(&general_section, &action_group, app);
@@ -464,8 +429,22 @@ impl Component for HyprlandDockItemModel {
                 self.is_selected = false;
                 self.last_selected_address = None;
             }
-            HyprlandDockItemInput::PinnedChanged(pinned) => {
-                self.pinned = pinned;
+            HyprlandDockItemInput::PinnedChanged(pinned_desktop_id) => {
+                // Follow the pinned desktop file, e.g. when the item was created for a running
+                // window before being pinned from the launcher under a different entry.
+                if let Some(id) = &pinned_desktop_id
+                    && self
+                        .app_info
+                        .as_ref()
+                        .and_then(shell_apps::launcher_id)
+                        .as_deref()
+                        != Some(id.as_str())
+                    && let Some(app_info) = load_desktop_id(id)
+                {
+                    self.app_info = Some(app_info);
+                    self.apply_icon(&widgets.image);
+                }
+                self.pinned_desktop_id = pinned_desktop_id;
             }
         }
 
@@ -480,6 +459,21 @@ impl Component for HyprlandDockItemModel {
 }
 
 impl HyprlandDockItemModel {
+    fn apply_icon(&self, image: &gtk::Image) {
+        let icons = config_manager().config().theme().icons();
+        set_icon(
+            &self.app_info,
+            &Some(self.class.clone()),
+            image,
+            icons.clone().app_icon_theme().get_untracked(),
+            &config_manager().config().theme().theme().get_untracked(),
+            icons.clone().apply_theme_filter().get_untracked(),
+            icons.clone().filter_strength().get_untracked().get(),
+            icons.clone().monochrome_strength().get_untracked().get(),
+            icons.contrast_strength().get_untracked().get(),
+        );
+    }
+
     fn check_selected(&self, sender: &ComponentSender<Self>) {
         let class = self.class.clone();
         let sender = sender.clone();
@@ -505,14 +499,15 @@ impl HyprlandDockItemModel {
         action_group: &gio::SimpleActionGroup,
         app: &DesktopAppInfo,
     ) {
+        // Without a desktop id the pin couldn't be restored after a restart.
+        let Some(desktop_id) = shell_apps::launcher_id(app).map(|id| id.to_string()) else {
+            return;
+        };
         let action = gio::SimpleAction::new("pin", None);
-        let app = app.clone();
         let class = self.class.clone();
         action.connect_activate(move |_, _| {
             pin_app(PinnedApp {
-                desktop_id: shell_apps::launcher_id(&app)
-                    .map(|id| id.to_string())
-                    .unwrap_or_default(),
+                desktop_id: desktop_id.clone(),
                 hyprland_class: class.clone(),
             });
         });
@@ -720,4 +715,16 @@ fn add_window_details_to_menu(
         let title = truncate_string(&client.title.get(), MAX_MENU_ITEM_LENGTH);
         menu.append(Some(&title), Some(&format!("main.{}", action_name)));
     }
+}
+
+/// Prefer the desktop file the item was pinned with; otherwise resolve from the class
+/// (which includes OkShell's own settings window, which has no desktop file).
+fn resolve_app_info(class: &str, pinned_desktop_id: Option<&str>) -> Option<DesktopAppInfo> {
+    pinned_desktop_id
+        .and_then(load_desktop_id)
+        .or_else(|| shell_apps::app_info_for_class(class))
+}
+
+fn load_desktop_id(desktop_id: &str) -> Option<DesktopAppInfo> {
+    DesktopAppInfo::new(desktop_id)
 }

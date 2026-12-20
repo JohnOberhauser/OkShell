@@ -8,7 +8,7 @@ use crate::bars::bar_widgets::hyprland_dock_item::{
 };
 use futures::StreamExt;
 use okshell_cache::pinned_apps::{
-    PinnedApp, PinnedAppsStateStoreFields, pinned_apps_store, set_pinned_class,
+    PinnedApp, PinnedAppsStateStoreFields, pinned_apps_store, reorder_pinned, set_pinned_class,
 };
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel, DynamicBoxOutput,
@@ -35,7 +35,8 @@ use wayle_hyprland::{Address, Client, HyprlandEvent};
 pub struct DockItem {
     class: String,
     client_count: i16,
-    pinned: bool,
+    /// Desktop id the item was pinned with; `None` if not pinned.
+    pinned_desktop_id: Option<String>,
 }
 
 pub(crate) struct HyprlandDockModel {
@@ -114,7 +115,7 @@ impl Component for HyprlandDockModel {
                             client_count: item.client_count,
                             bar_type: params.bar_type,
                             orientation: params.orientation,
-                            pinned: item.pinned,
+                            pinned_desktop_id: item.pinned_desktop_id.clone(),
                         })
                         .detach();
                 Box::new(controller) as Box<dyn GenericWidgetController>
@@ -277,30 +278,7 @@ impl Component for HyprlandDockModel {
             HyprlandDockInput::OnReordered(classes_in_new_order) => {
                 self.ordered_keys = classes_in_new_order.clone();
 
-                let store = pinned_apps_store();
-                let current_pinned = store.read_untracked().apps.clone();
-
-                let pinned_map: std::collections::HashMap<&str, _> = current_pinned
-                    .iter()
-                    .map(|app| (app.hyprland_class.as_str(), app))
-                    .collect();
-
-                let reordered_pinned: Vec<_> = classes_in_new_order
-                    .iter()
-                    .filter_map(|class| pinned_map.get(class.as_str()).copied().cloned())
-                    .collect();
-
-                if reordered_pinned
-                    .iter()
-                    .map(|a| &a.hyprland_class)
-                    .collect::<Vec<_>>()
-                    != current_pinned
-                        .iter()
-                        .map(|a| &a.hyprland_class)
-                        .collect::<Vec<_>>()
-                {
-                    store.write().apps = reordered_pinned;
-                }
+                reorder_pinned(&classes_in_new_order);
             }
         }
     }
@@ -325,16 +303,15 @@ impl Component for HyprlandDockModel {
                 let pinned_apps = self.correct_pinned_classes(&sorted_clients, &counts);
 
                 // Build pinned rows first (may have 0 running clients).
+                // Skip repeated classes: items are keyed by class, so they'd collide.
                 let mut seen = std::collections::HashSet::new();
                 let mut rows: Vec<DockItem> = pinned_apps
                     .iter()
-                    .map(|app| {
-                        seen.insert(app.hyprland_class.clone());
-                        DockItem {
-                            class: app.hyprland_class.clone(),
-                            client_count: *counts.get(&app.hyprland_class).unwrap_or(&0),
-                            pinned: true,
-                        }
+                    .filter(|app| seen.insert(app.hyprland_class.clone()))
+                    .map(|app| DockItem {
+                        class: app.hyprland_class.clone(),
+                        client_count: *counts.get(&app.hyprland_class).unwrap_or(&0),
+                        pinned_desktop_id: Some(app.desktop_id.clone()),
                     })
                     .collect();
 
@@ -346,7 +323,7 @@ impl Component for HyprlandDockModel {
                     .map(|class| DockItem {
                         client_count: *counts.get(&class).unwrap_or(&0),
                         class,
-                        pinned: false,
+                        pinned_desktop_id: None,
                     });
                 rows.extend(unpinned_rows);
 
@@ -378,11 +355,15 @@ impl Component for HyprlandDockModel {
                     .send(DynamicBoxInput::SetItems(rows))
                     .unwrap();
 
-                // Update each entry's client count and pinned state.
-                let pinned_classes: std::collections::HashSet<&str> = pinned_apps
-                    .iter()
-                    .map(|a| a.hyprland_class.as_str())
-                    .collect();
+                // Update each entry's client count and pinned state. First pin per class wins,
+                // matching the rows above.
+                let mut pinned_ids: std::collections::HashMap<&str, &str> =
+                    std::collections::HashMap::new();
+                for app in &pinned_apps {
+                    pinned_ids
+                        .entry(app.hyprland_class.as_str())
+                        .or_insert(app.desktop_id.as_str());
+                }
 
                 self.dynamic_box.model().for_each_entry(|_, entry| {
                     if let Some(ctrl) = entry
@@ -397,11 +378,11 @@ impl Component for HyprlandDockModel {
                                 .sender()
                                 .send(HyprlandDockItemInput::ClientCountChanged(count));
                         }
-                        let is_pinned = pinned_classes.contains(model.class.as_str());
-                        if model.pinned != is_pinned {
-                            let _ = ctrl
-                                .sender()
-                                .send(HyprlandDockItemInput::PinnedChanged(is_pinned));
+                        let pinned_id = pinned_ids.get(model.class.as_str()).copied();
+                        if model.pinned_desktop_id.as_deref() != pinned_id {
+                            let _ = ctrl.sender().send(HyprlandDockItemInput::PinnedChanged(
+                                pinned_id.map(str::to_string),
+                            ));
                         }
                     }
                 });

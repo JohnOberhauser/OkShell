@@ -1,7 +1,7 @@
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::AppLauncherItemOutput::CloseMenu;
 use gio_unix::DesktopAppInfo;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
-use okshell_cache::pinned_apps::{PinnedApp, pin_app, pinned_apps_store, unpin_app};
+use okshell_cache::pinned_apps::{PinnedApp, pin_app, pinned_apps_store, unpin_class};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
@@ -198,17 +198,23 @@ impl Component for AppLauncherItemModel {
                     let id = shell_apps::launcher_id(&self.app_info)
                         .map(|id| id.to_string())
                         .unwrap_or_default();
-                    let is_pinned = pinned_apps_store()
+                    let guessed_class = shell_apps::guess_class(&self.app_info);
+                    // Pinned if this entry was pinned, or if another entry was pinned under the
+                    // class this one would use: the dock shows both as the same item.
+                    let pinned_class = pinned_apps_store()
                         .read_untracked()
                         .apps
                         .iter()
-                        .any(|a| a.desktop_id == id);
-                    if is_pinned {
+                        .find(|a| {
+                            a.desktop_id == id || guessed_class.as_ref() == Some(&a.hyprland_class)
+                        })
+                        .map(|a| a.hyprland_class.clone());
+                    if let Some(pinned_class) = pinned_class {
                         let action = gio::SimpleAction::new("unpin", None);
-                        action.connect_activate(move |_, _| unpin_app(&id));
+                        action.connect_activate(move |_, _| unpin_class(&pinned_class));
                         action_group.add_action(&action);
                         menu.append(Some(&t!("app-launcher-unpin")), Some("main.unpin"));
-                    } else if let Some(class) = shell_apps::guess_class(&self.app_info) {
+                    } else if let Some(class) = guessed_class {
                         let action = gio::SimpleAction::new("pin", None);
                         action.connect_activate(move |_, _| {
                             pin_app(PinnedApp {

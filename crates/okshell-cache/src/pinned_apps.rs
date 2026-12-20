@@ -2,7 +2,7 @@ use reactive_graph::prelude::{ReadUntracked, Update};
 use reactive_stores::{ArcStore, Patch, Store};
 use relm4::gtk::glib;
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
@@ -27,13 +27,19 @@ pub fn pinned_apps_store() -> ArcStore<PinnedAppsState> {
     PINNED_APPS.clone()
 }
 
+/// Pin an app. Ignored if the desktop id is empty (it couldn't be reloaded from disk) or if
+/// the desktop id or Hyprland class is already pinned: the dock keys items by class, so two
+/// pins sharing a class would collide.
 pub fn pin_app(app: PinnedApp) {
+    if app.desktop_id.trim().is_empty() || app.hyprland_class.trim().is_empty() {
+        return;
+    }
     let store = pinned_apps_store();
     if store
         .read_untracked()
         .apps
         .iter()
-        .any(|a| a.desktop_id == app.desktop_id)
+        .any(|a| a.desktop_id == app.desktop_id || a.hyprland_class == app.hyprland_class)
     {
         return;
     }
@@ -59,6 +65,26 @@ pub fn unpin_class(hyprland_class: &str) {
     let len_before = store.read_untracked().apps.len();
     store.update(|s| s.apps.retain(|a| a.hyprland_class != hyprland_class));
     if store.read_untracked().apps.len() != len_before {
+        persist();
+    }
+}
+
+/// Reorder pinned apps to follow `classes` (e.g. after a drag and drop in the dock) and save.
+/// Pins whose class isn't listed keep their relative order, after the listed ones.
+pub fn reorder_pinned(classes: &[String]) {
+    let store = pinned_apps_store();
+    let current = store.read_untracked().apps.clone();
+    let position = |app: &PinnedApp| {
+        classes
+            .iter()
+            .position(|c| *c == app.hyprland_class)
+            .unwrap_or(usize::MAX)
+    };
+    let mut reordered = current.clone();
+    // Stable sort, so unlisted pins keep their order.
+    reordered.sort_by_key(position);
+    if reordered != current {
+        store.update(|s| s.apps = reordered);
         persist();
     }
 }
@@ -98,12 +124,13 @@ fn pinned_apps_path() -> PathBuf {
 
 fn load_pinned_apps() -> Vec<PinnedApp> {
     let path = pinned_apps_path();
-    match fs::File::open(&path) {
-        Ok(file) => BufReader::new(file)
+    // Read whole and decode lossily: a bad line must not cut off the lines after it, or the
+    // next save would write the truncated list back.
+    match fs::read(&path) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes)
             .lines()
-            .filter_map(|l| l.ok())
             .filter(|l| !l.trim().is_empty())
-            .filter_map(|l| PinnedApp::from_line(&l))
+            .filter_map(PinnedApp::from_line)
             .collect(),
         Err(_) => Vec::new(),
     }
