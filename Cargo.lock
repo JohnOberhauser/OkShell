@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "okshell"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "clap",
  "okshell-cli-style",
@@ -3249,7 +3249,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-auth"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "futures",
  "tokio",
@@ -3259,7 +3259,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-cache"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "image",
  "okshell-config",
@@ -3272,14 +3272,14 @@ dependencies = [
 
 [[package]]
 name = "okshell-cli-style"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "clap",
 ]
 
 [[package]]
 name = "okshell-clipboard"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "image",
  "libc 1.0.0-alpha.5",
@@ -3292,7 +3292,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-clut-gen"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "image",
  "lutgen",
@@ -3303,7 +3303,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-common"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "futures",
  "gtk4-layer-shell",
@@ -3322,7 +3322,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-config"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "dirs",
  "figment",
@@ -3339,7 +3339,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-core"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "any_spawner",
  "anyhow",
@@ -3374,7 +3374,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-frame"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cairo-rs",
  "futures",
@@ -3419,7 +3419,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-gamma"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "libc 1.0.0-alpha.5",
@@ -3433,7 +3433,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-i18n"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "fluent-syntax",
  "i18n-embed",
@@ -3444,7 +3444,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-idle"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "libc 1.0.0-alpha.5",
  "tokio",
@@ -3456,7 +3456,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-image"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "image",
  "lutgen",
@@ -3468,7 +3468,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-lockscreen"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "bindgen 0.69.5",
  "gtk4",
@@ -3491,14 +3491,14 @@ dependencies = [
 
 [[package]]
 name = "okshell-logging"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "tracing-subscriber",
 ]
 
 [[package]]
 name = "okshell-matugen"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -3511,7 +3511,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-notification-popups"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "gtk4",
  "gtk4-layer-shell",
@@ -3529,7 +3529,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-osd"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "gtk4",
  "gtk4-layer-shell",
@@ -3547,7 +3547,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-polkit"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -3562,7 +3562,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-screenshot"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -3586,7 +3586,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-services"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "tokio",
@@ -3610,7 +3610,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-session"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "futures",
  "gtk4-layer-shell",
@@ -3627,7 +3627,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-settings"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "dirs",
  "fontconfig",
@@ -3644,14 +3644,14 @@ dependencies = [
 
 [[package]]
 name = "okshell-sounds"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "rodio",
 ]
 
 [[package]]
 name = "okshell-style"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "grass",
@@ -3670,7 +3670,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-utils"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "futures",
@@ -3703,7 +3703,7 @@ dependencies = [
 
 [[package]]
 name = "okshell-wallpaper"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "gtk4",
  "gtk4-layer-shell",
@@ -3720,7 +3720,7 @@ dependencies = [
 
 [[package]]
 name = "okshellctl"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3732,7 +3732,7 @@ dependencies = [
 
 [[package]]
 name = "okshellshare"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "clap",
