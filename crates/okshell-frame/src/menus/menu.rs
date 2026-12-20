@@ -51,6 +51,8 @@ pub(crate) struct MenuModel {
     outer_gap: i32,
     inner_gap: i32,
     bar_visibility: BarVisibility,
+    /// Whether the menu is open, so rebuilt widgets can be told.
+    revealed: bool,
     _effects: EffectScope,
 }
 
@@ -324,6 +326,7 @@ impl Component for MenuModel {
             outer_gap: 0,
             inner_gap: 0,
             bar_visibility: BarVisibility::default(),
+            revealed: false,
             _effects: effects,
         };
 
@@ -341,6 +344,7 @@ impl Component for MenuModel {
     ) {
         match message {
             MenuInput::RevealChanged(visible) => {
+                self.revealed = visible;
                 // Let widgets that care (including ones inside containers) know.
                 notify_reveal(&self.widget_controllers, visible);
             }
@@ -351,6 +355,11 @@ impl Component for MenuModel {
                     let controller = build_widget(&item, gtk::Orientation::Vertical, &sender);
                     widgets.widget_container.append(&controller.root_widget());
                     self.widget_controllers.push(controller);
+                }
+                // A config change rebuilt the widgets while the menu may be
+                // open. New widgets assume it's closed, so tell them.
+                if self.revealed {
+                    notify_reveal(&self.widget_controllers, true);
                 }
             }
             MenuInput::SetMinimumWidth(width) => {

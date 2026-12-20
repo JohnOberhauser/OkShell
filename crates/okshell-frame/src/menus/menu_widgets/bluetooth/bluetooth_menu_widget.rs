@@ -7,17 +7,21 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
 };
+use crate::menus::menu_widgets::bluetooth::discovery::{acquire_discovery, release_discovery};
 use okshell_config::schema::menus::BluetoothMenuWidgetConfig;
 use okshell_i18n::t;
-use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
     set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher,
 };
 use relm4::gtk::prelude::WidgetExt;
-use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use relm4::{
+    Component, ComponentController, ComponentParts, ComponentSender, Controller, Sender, gtk,
+};
 
 pub(crate) struct BluetoothMenuWidgetModel {
     always_expanded: bool,
+    /// This widget holds a discovery acquire that it must release.
+    discovering: bool,
     revealer_row:
         Controller<RevealerRowModel<RevealerRowLabelModel, BluetoothRevealedContentModel>>,
 }
@@ -96,6 +100,7 @@ impl Component for BluetoothMenuWidgetModel {
 
         let model = BluetoothMenuWidgetModel {
             always_expanded: params.config.always_expanded,
+            discovering: false,
             revealer_row,
         };
 
@@ -113,20 +118,20 @@ impl Component for BluetoothMenuWidgetModel {
     ) {
         match message {
             BluetoothMenuWidgetInput::RevealerRowRevealed => {
-                let bluetooth = bluetooth_service();
-                tokio::spawn(async move {
-                    let _ = bluetooth.start_discovery().await;
-                });
+                if !self.discovering {
+                    self.discovering = true;
+                    acquire_discovery();
+                }
                 self.revealer_row
                     .model()
                     .revealed_content
                     .emit(BluetoothRevealedContentInput::Revealed);
             }
             BluetoothMenuWidgetInput::RevealerRowHidden => {
-                let bluetooth = bluetooth_service();
-                tokio::spawn(async move {
-                    let _ = bluetooth.stop_discovery().await;
-                });
+                if self.discovering {
+                    self.discovering = false;
+                    release_discovery();
+                }
                 self.revealer_row
                     .model()
                     .revealed_content
@@ -155,6 +160,14 @@ impl Component for BluetoothMenuWidgetModel {
                 set_bluetooth_icon(&self.revealer_row.widgets().action_icon_image);
                 set_bluetooth_label(&self.revealer_row.model().content.widgets().label);
             }
+        }
+    }
+
+    fn shutdown(&mut self, _widgets: &mut Self::Widgets, _output: Sender<Self::Output>) {
+        // Removed or rebuilt while open: give back our hold on discovery.
+        if self.discovering {
+            self.discovering = false;
+            release_discovery();
         }
     }
 }
