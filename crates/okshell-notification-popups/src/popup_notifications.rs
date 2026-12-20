@@ -1,4 +1,4 @@
-use gtk4::glib::timeout_add_local_once;
+use gtk4::glib::{self, timeout_add_local_once};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_common::box_with_resize::BoxWithResize;
 use okshell_common::dynamic_box::dynamic_box::{
@@ -220,7 +220,21 @@ pub struct PopupNotificationsModel {
     window_margins: i32,
     max_popups: usize,
     groups: GroupTracker,
+    hover: HoverState,
     _effects: EffectScope,
+}
+
+/// Keeps a popup up while the mouse is over it. wayle can only pause a
+/// popup's timer and later resume what was left, so the timer is paused for
+/// good on hover, and on leave a fresh full-length timer of our own takes over.
+#[derive(Debug, Default)]
+struct HoverState {
+    /// The popup under the mouse.
+    hovered: Option<GroupKey>,
+    /// Notifications whose wayle timer is paused.
+    paused: HashSet<u32>,
+    /// Our timers for paused notifications whose popup the mouse has left.
+    timers: HashMap<u32, glib::SourceId>,
 }
 
 #[derive(Debug)]
@@ -230,6 +244,10 @@ pub enum PopupNotificationsInput {
     MaxPopupsEffect(u32),
     /// A popup's close button was used: clear the rest of its notifications.
     PopupDismissed(GroupKey),
+    PopupHovered(GroupKey),
+    PopupUnhovered(GroupKey),
+    /// The timer started when the mouse left a popup ran out.
+    HoverTimerExpired(u32),
 }
 
 #[derive(Debug)]
@@ -304,6 +322,19 @@ impl Component for PopupNotificationsModel {
             create: Box::new(move |group| {
                 let popup_sender = popup_sender.clone();
                 let key = group.key.clone();
+
+                let motion = gtk::EventControllerMotion::new();
+                let hover_sender = popup_sender.clone();
+                let hover_key = key.clone();
+                motion.connect_enter(move |_, _, _| {
+                    hover_sender.input(PopupNotificationsInput::PopupHovered(hover_key.clone()));
+                });
+                let hover_sender = popup_sender.clone();
+                let hover_key = key.clone();
+                motion.connect_leave(move |_| {
+                    hover_sender.input(PopupNotificationsInput::PopupUnhovered(hover_key.clone()));
+                });
+
                 let notification_controller = NotificationModel::builder()
                     .launch(NotificationInit {
                         notification: group.notification.clone(),
@@ -315,6 +346,7 @@ impl Component for PopupNotificationsModel {
                         }
                     });
                 notification_controller.emit(NotificationInput::SetMoreCount(group.more));
+                notification_controller.widget().add_controller(motion);
 
                 Box::new(notification_controller) as Box<dyn GenericWidgetController>
             }),
@@ -384,6 +416,7 @@ impl Component for PopupNotificationsModel {
                 .max_popups()
                 .get_untracked() as usize,
             groups: GroupTracker::default(),
+            hover: HoverState::default(),
             _effects: effects,
         };
 
@@ -406,10 +439,52 @@ impl Component for PopupNotificationsModel {
         &mut self,
         _widgets: &mut Self::Widgets,
         message: Self::Input,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
         root: &Self::Root,
     ) {
         match message {
+            PopupNotificationsInput::PopupHovered(key) => {
+                self.hover.hovered = Some(key.clone());
+                let popups = notification_service().popups.get();
+                for id in self.groups.live_ids(&key, &popups) {
+                    if let Some(timer) = self.hover.timers.remove(&id) {
+                        timer.remove();
+                    }
+                }
+                self.pause_hovered(&popups);
+            }
+            PopupNotificationsInput::PopupUnhovered(key) => {
+                if self.hover.hovered.as_ref() == Some(&key) {
+                    self.hover.hovered = None;
+                }
+                let service = notification_service();
+                let popups = service.popups.get();
+                let default_ms = service.popup_duration.get();
+                for id in self.groups.live_ids(&key, &popups) {
+                    if !self.hover.paused.contains(&id) || self.hover.timers.contains_key(&id) {
+                        continue;
+                    }
+                    let Some(duration) = popups
+                        .iter()
+                        .find(|popup| popup.id == id)
+                        .and_then(|popup| popup_timeout(popup, default_ms))
+                    else {
+                        continue;
+                    };
+                    let sender = sender.clone();
+                    let timer = glib::timeout_add_local_once(duration, move || {
+                        sender.input(PopupNotificationsInput::HoverTimerExpired(id));
+                    });
+                    self.hover.timers.insert(id, timer);
+                }
+            }
+            PopupNotificationsInput::HoverTimerExpired(id) => {
+                // The source has run, so it's dropped here, not removed.
+                if self.hover.timers.remove(&id).is_some() {
+                    self.hover.paused.remove(&id);
+                    notification_service().dismiss_popup(id);
+                }
+            }
             PopupNotificationsInput::PositionChanged(pos) => {
                 set_position(pos, root);
             }
@@ -468,8 +543,49 @@ impl Component for PopupNotificationsModel {
 }
 
 impl PopupNotificationsModel {
+    /// Pauses wayle's timer for every notification in the popup under the
+    /// mouse that isn't paused yet.
+    fn pause_hovered(&mut self, popups: &[Arc<Notification>]) {
+        let Some(key) = self.hover.hovered.clone() else {
+            return;
+        };
+        let service = notification_service();
+        for id in self.groups.live_ids(&key, popups) {
+            if self.hover.paused.insert(id) {
+                service.inhibit_popup(id);
+            }
+        }
+    }
+
     fn show_popups(&mut self, notifications: &[Arc<Notification>]) {
         let groups = group_popups(notifications, self.max_popups, &mut self.groups);
+
+        // Forget notifications that are gone, and pause any that just joined
+        // the popup under the mouse.
+        let live: HashSet<u32> = notifications.iter().map(|popup| popup.id).collect();
+        self.hover.paused.retain(|id| live.contains(id));
+        let gone: Vec<u32> = self
+            .hover
+            .timers
+            .keys()
+            .filter(|id| !live.contains(id))
+            .copied()
+            .collect();
+        for id in gone {
+            if let Some(timer) = self.hover.timers.remove(&id) {
+                timer.remove();
+            }
+        }
+        if self
+            .hover
+            .hovered
+            .as_ref()
+            .is_some_and(|key| !groups.iter().any(|group| group.key == *key))
+        {
+            self.hover.hovered = None;
+        }
+        self.pause_hovered(notifications);
+
         self.dynamic_box_controller
             .emit(DynamicBoxInput::SetItems(groups));
     }
@@ -497,6 +613,17 @@ fn update_input_region(window: &gtk::Window, content: &gtk::Widget) {
 
 /// Anchors to the top and bottom edges, so the window is always the full height
 /// of the monitor, and to the side the popups go on.
+/// How long a popup stays up, the way wayle works it out: the popup duration,
+/// or the notification's own timeout if that's shorter. `None` if it stays
+/// until dismissed.
+fn popup_timeout(notification: &Notification, default_ms: u32) -> Option<Duration> {
+    match notification.expire_timeout.get() {
+        Some(0) => None,
+        Some(ms) => Some(Duration::from_millis(default_ms.min(ms) as u64)),
+        None => Some(Duration::from_millis(default_ms as u64)),
+    }
+}
+
 fn set_position(position: NotificationPosition, root: &gtk::Window) {
     match position {
         NotificationPosition::Left => {
