@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_menu_widget::{
     BluetoothMenuWidgetInput, BluetoothMenuWidgetModel,
 };
+use crate::menus::menu_widgets::clipboard::clipboard::{ClipboardInput, ClipboardModel};
 use crate::menus::menu_widgets::container::{ContainerInput, ContainerModel};
 use crate::menus::menu_widgets::network::network_menu_widget::{
     NetworkMenuWidgetInput, NetworkMenuWidgetModel,
@@ -70,6 +71,7 @@ fn notify_one(controller: &(dyn GenericWidgetController + 'static), visible: boo
         AudioInMenuWidgetModel,
         AudioInMenuWidgetInput::ParentRevealChanged
     );
+    forward!(ClipboardModel, ClipboardInput::ParentRevealChanged);
     forward!(NotificationsModel, NotificationsInput::ParentRevealChanged);
     forward!(
         PowerProfileMenuWidgetModel,

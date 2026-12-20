@@ -1,12 +1,41 @@
 use okshell_clipboard::{ClipboardEntry, EntryPreview, clipboard_service};
 use relm4::{
     Component, ComponentParts, ComponentSender, RelmWidgetExt,
-    gtk::{self, glib, prelude::*},
+    gtk::{self, gdk, glib, prelude::*},
 };
+use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub(crate) struct ClipboardItemModel {
-    entry: ClipboardEntry,
+    entry: Arc<ClipboardEntry>,
+}
+
+pub(crate) struct ClipboardItemInit {
+    pub(crate) entry: Arc<ClipboardEntry>,
+    /// The image preview, built once by the caller with [`preview_texture`] and
+    /// cached, so rows scrolling in and out don't re-upload it.
+    pub(crate) texture: Option<gdk::Texture>,
+}
+
+/// The texture for an image entry's preview, or `None` for other entries.
+pub(crate) fn preview_texture(entry: &ClipboardEntry) -> Option<gdk::Texture> {
+    let EntryPreview::Image {
+        rgba,
+        width,
+        height,
+    } = &entry.preview
+    else {
+        return None;
+    };
+    let bytes = glib::Bytes::from(rgba);
+    let texture = gdk::MemoryTexture::new(
+        *width as i32,
+        *height as i32,
+        gdk::MemoryFormat::R8g8b8a8,
+        &bytes,
+        (*width * 4) as usize,
+    );
+    Some(texture.upcast())
 }
 
 #[derive(Debug)]
@@ -26,7 +55,7 @@ impl Component for ClipboardItemModel {
     type CommandOutput = ClipboardItemCommandOutput;
     type Input = ClipboardItemInput;
     type Output = ClipboardItemOutput;
-    type Init = ClipboardEntry;
+    type Init = ClipboardItemInit;
 
     view! {
         #[root]
@@ -87,7 +116,9 @@ impl Component for ClipboardItemModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = ClipboardItemModel { entry: params };
+        let model = ClipboardItemModel {
+            entry: params.entry,
+        };
         let widgets = view_output!();
 
         // Build the preview content based on entry type.
@@ -105,20 +136,10 @@ impl Component for ClipboardItemModel {
                 label.add_css_class("label-small-bold");
                 widgets.preview_box.append(&label);
             }
-            EntryPreview::Image {
-                rgba,
-                width,
-                height,
-            } => {
-                let bytes = glib::Bytes::from(rgba);
-                let texture = gtk::gdk::MemoryTexture::new(
-                    *width as i32,
-                    *height as i32,
-                    gtk::gdk::MemoryFormat::R8g8b8a8,
-                    &bytes,
-                    (*width * 4) as usize,
-                );
-                let picture = gtk::Picture::for_paintable(&texture);
+            EntryPreview::Image { .. } => {
+                let texture = params.texture.or_else(|| preview_texture(&model.entry));
+                let picture = gtk::Picture::new();
+                picture.set_paintable(texture.as_ref());
                 picture.set_content_fit(gtk::ContentFit::Cover);
                 picture.set_hexpand(true);
 

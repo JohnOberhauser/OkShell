@@ -1,18 +1,34 @@
-use crate::menus::menu_widgets::clipboard::clipboard_item::ClipboardItemModel;
-use okshell_clipboard::{ClipboardEntry, ClipboardHistory, clipboard_service};
-use okshell_common::dynamic_box::dynamic_box::{
-    DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
+use crate::menus::menu_widgets::clipboard::clipboard_item::{
+    ClipboardItemInit, ClipboardItemModel, preview_texture,
 };
+use okshell_clipboard::{ClipboardEntry, ClipboardHistory, clipboard_service};
+use okshell_common::animated_list::{AnimatedList, AnimatedListInit};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_i18n::t;
-use relm4::gtk::RevealerTransitionType;
+use relm4::gtk::gdk;
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
 use tokio::sync::broadcast;
 use tracing::{error, warn};
 
+/// Space between the header and the content below it.
+const HEADER_GAP: i32 = 12;
+
+/// Space above each row; the first row's makes up the rest of `HEADER_GAP`.
+const ROW_SPACING: i32 = 10;
+
+/// Image previews by entry id. Rows are built and dropped as they scroll, so
+/// this keeps each image from being converted and uploaded again every time.
+type TextureCache = Rc<RefCell<HashMap<u64, gdk::Texture>>>;
+
 pub(crate) struct ClipboardModel {
-    dynamic_box: Controller<DynamicBoxModel<ClipboardEntry, u64>>,
+    /// Virtualized, so image-heavy histories only build the rows on screen.
+    list: AnimatedList<Arc<ClipboardEntry>, u64>,
+    textures: TextureCache,
     history: ClipboardHistory,
     delete_button_visible: bool,
 }
@@ -21,6 +37,8 @@ pub(crate) struct ClipboardModel {
 pub(crate) enum ClipboardInput {
     Refresh,
     DeleteAllClicked,
+    /// The menu holding this widget was shown or hidden.
+    ParentRevealChanged(bool),
 }
 
 #[derive(Debug)]
@@ -45,7 +63,8 @@ impl Component for ClipboardModel {
         gtk::Box {
             add_css_class: "clipboard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            // Gaps are margins below: the list's share of the header gap lives
+            // inside each row, so it collapses with the row (see `AnimatedList`).
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
@@ -75,21 +94,12 @@ impl Component for ClipboardModel {
                 add_css_class: "label-medium",
                 #[watch]
                 set_visible: !model.delete_button_visible,
+                set_margin_top: HEADER_GAP,
                 set_label: &t!("common-empty"),
             },
 
-            #[name = "scrolled_window"]
-            gtk::ScrolledWindow {
-                set_vscrollbar_policy: gtk::PolicyType::Automatic,
-                set_hscrollbar_policy: gtk::PolicyType::Never,
-                set_propagate_natural_height: true,
-                set_propagate_natural_width: false,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-
-                    model.dynamic_box.widget().clone() {}
-                },
+            model.list.widget().clone() -> gtk::ScrolledWindow {
+                set_margin_top: HEADER_GAP - ROW_SPACING,
             },
         }
     }
@@ -131,44 +141,34 @@ impl Component for ClipboardModel {
             }
         });
 
-        let factory = DynamicBoxFactory::<ClipboardEntry, u64> {
-            id: Box::new(|item| item.id),
-            create: Box::new(move |item| {
-                let controller: Controller<ClipboardItemModel> =
-                    ClipboardItemModel::builder().launch(item.clone()).detach();
+        let textures: TextureCache = Rc::default();
+        let row_textures = textures.clone();
+        let list = AnimatedList::new(AnimatedListInit {
+            key: Box::new(|entry: &Arc<ClipboardEntry>| entry.id),
+            // An entry's content never changes under the same id.
+            unchanged: Box::new(|a, b| a.id == b.id),
+            create: Box::new(move |entry| {
+                let texture = cached_texture(&row_textures, entry);
+                let controller: Controller<ClipboardItemModel> = ClipboardItemModel::builder()
+                    .launch(ClipboardItemInit {
+                        entry: entry.clone(),
+                        texture,
+                    })
+                    .detach();
                 Box::new(controller) as Box<dyn GenericWidgetController>
             }),
-            update: None,
-        };
-
-        let dynamic: Controller<DynamicBoxModel<ClipboardEntry, u64>> = DynamicBoxModel::builder()
-            .launch(DynamicBoxInit {
-                factory,
-                orientation: gtk::Orientation::Vertical,
-                spacing: 10,
-                transition_type: RevealerTransitionType::SlideDown,
-                transition_duration_ms: 200,
-                reverse: false,
-                retain_entries: false,
-                allow_drag_and_drop: false,
-            })
-            .detach();
+            row_spacing: ROW_SPACING,
+            transition_duration_ms: 200,
+        });
 
         let model = ClipboardModel {
-            dynamic_box: dynamic,
+            list,
+            textures,
             history,
             delete_button_visible: false,
         };
 
         let widgets = view_output!();
-
-        if let Some(viewport) = widgets
-            .scrolled_window
-            .child()
-            .and_downcast::<gtk::Viewport>()
-        {
-            viewport.set_scroll_to_focus(false);
-        }
 
         ComponentParts { model, widgets }
     }
@@ -182,19 +182,37 @@ impl Component for ClipboardModel {
     ) {
         match message {
             ClipboardInput::Refresh => {
-                let items = self.history.entries();
+                let items: Vec<Arc<ClipboardEntry>> =
+                    self.history.entries().into_iter().map(Arc::new).collect();
                 self.delete_button_visible = !items.is_empty();
-                self.dynamic_box
-                    .sender()
-                    .send(DynamicBoxInput::SetItems(items))
-                    .unwrap();
+
+                // Forget previews of entries that are gone.
+                let live: HashSet<u64> = items.iter().map(|e| e.id).collect();
+                self.textures.borrow_mut().retain(|id, _| live.contains(id));
+
+                self.list.set_items(&items);
             }
             ClipboardInput::DeleteAllClicked => {
                 clipboard_service().clear_history();
                 let _ = sender.output(ClipboardOutput::CloseMenu);
             }
+            ClipboardInput::ParentRevealChanged(revealed) => {
+                // Newest entries are at the top, so open on them.
+                if revealed {
+                    self.list.scroll_to_top();
+                }
+            }
         }
 
         self.update_view(widgets, sender);
     }
+}
+
+fn cached_texture(cache: &TextureCache, entry: &ClipboardEntry) -> Option<gdk::Texture> {
+    if let Some(texture) = cache.borrow().get(&entry.id) {
+        return Some(texture.clone());
+    }
+    let texture = preview_texture(entry)?;
+    cache.borrow_mut().insert(entry.id, texture.clone());
+    Some(texture)
 }

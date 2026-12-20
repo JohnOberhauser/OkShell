@@ -1,0 +1,33 @@
+// AnimatedList (okshell-common): the virtualized lists in the notification
+// and clipboard menus. Rows are plain containers, so drop the default list
+// styling.
+.animated-list {
+  background: none;
+}
+
+// Spacing between rows is a margin set from Rust inside each row's revealer,
+// so it animates with the row. Don't add margins here: they'd jump on removal.
+.animated-list > row {
+  background: none;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+
+.animated-list > row:hover,
+.animated-list > row:selected,
+.animated-list > row:focus-within {
+  background: none;
+}
+
+// Fade that goes with a row's slide in/out (same timing as the dynamic box).
+// Rows are visible by default, so rows scrolling into view don't fade.
+.animated-list-row {
+  opacity: 1;
+  transition: opacity 200ms ease-in 50ms;
+}
+
+.animated-list-row.hidden {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
