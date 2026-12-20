@@ -129,12 +129,16 @@ impl Component for NotificationsModel {
             // A replaced notification keeps its id but is a new object.
             unchanged: Box::new(Arc::ptr_eq),
             create: Box::new(move |n| {
+                let row_sender = row_sender.clone();
                 let controller = NotificationModel::builder()
                     .launch(NotificationInit {
                         notification: n.clone(),
                     })
-                    .forward(row_sender.output_sender(), |msg| match msg {
-                        NotificationOutput::ActionActivated => NotificationsOutput::CloseMenu,
+                    .connect_receiver(move |_, msg| match msg {
+                        NotificationOutput::ActionActivated => {
+                            let _ = row_sender.output(NotificationsOutput::CloseMenu);
+                        }
+                        NotificationOutput::Dismissed(_) => {}
                     });
                 Box::new(controller) as Box<dyn GenericWidgetController>
             }),

@@ -14,6 +14,7 @@ use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
 pub(crate) struct NotificationSettingsModel {
     position: NotificationPosition,
     window_margins: i32,
+    max_popups: u32,
     blocked_apps: Vec<String>,
     add_filter_dialog: Option<Controller<TextEntryDialogModel>>,
     _effects: EffectScope,
@@ -23,12 +24,14 @@ pub(crate) struct NotificationSettingsModel {
 pub(crate) enum NotificationSettingsInput {
     PositionChanged(NotificationPosition),
     WindowMarginChanged(i32),
+    MaxPopupsChanged(u32),
     AddFilterClicked,
     FilterChosen(String),
     RemoveFilterClicked(String),
     DialogCanceled,
     PositionEffect(NotificationPosition),
     WindowMarginEffect(i32),
+    MaxPopupsEffect(u32),
     BlockedAppsEffect(Vec<String>),
 }
 
@@ -161,6 +164,44 @@ impl Component for NotificationSettingsModel {
                                     } @window_margin_handler,
                                 },
                             },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("notifications-max-popups"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("notifications-max-popups-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (1.0, 20.0),
+                                    set_increments: (1.0, 5.0),
+                                    #[watch]
+                                    #[block_signal(max_popups_handler)]
+                                    set_value: model.max_popups as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(NotificationSettingsInput::MaxPopupsChanged(s.value() as u32));
+                                    } @max_popups_handler,
+                                },
+                            },
                         },
                     },
 
@@ -240,6 +281,12 @@ impl Component for NotificationSettingsModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let value = config_manager().config().notifications().max_popups().get();
+            sender_clone.input(NotificationSettingsInput::MaxPopupsEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let value = config_manager()
                 .config()
                 .notifications()
@@ -258,6 +305,11 @@ impl Component for NotificationSettingsModel {
                 .config()
                 .notifications()
                 .popup_window_margins()
+                .get_untracked(),
+            max_popups: config_manager()
+                .config()
+                .notifications()
+                .max_popups()
                 .get_untracked(),
             blocked_apps: config_manager()
                 .config()
@@ -297,6 +349,12 @@ impl Component for NotificationSettingsModel {
                 self.window_margins = margin;
                 config_manager().update_config(|config| {
                     config.notifications.popup_window_margins = margin;
+                });
+            }
+            NotificationSettingsInput::MaxPopupsChanged(max) => {
+                self.max_popups = max;
+                config_manager().update_config(|config| {
+                    config.notifications.max_popups = max;
                 });
             }
             NotificationSettingsInput::AddFilterClicked => {
@@ -339,6 +397,9 @@ impl Component for NotificationSettingsModel {
             }
             NotificationSettingsInput::WindowMarginEffect(margin) => {
                 self.window_margins = margin;
+            }
+            NotificationSettingsInput::MaxPopupsEffect(max) => {
+                self.max_popups = max;
             }
             NotificationSettingsInput::BlockedAppsEffect(patterns) => {
                 self.blocked_apps = patterns;

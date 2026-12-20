@@ -26,6 +26,9 @@ static TIME_FORMAT_12: once_cell::sync::Lazy<Vec<time::format_description::Forma
 pub struct NotificationModel {
     notification: Arc<Notification>,
     time: String,
+    format_24_h: bool,
+    /// Other notifications this one stands in for (grouped popups).
+    more: usize,
     _effects: EffectScope,
 }
 
@@ -33,11 +36,17 @@ pub struct NotificationModel {
 pub enum NotificationInput {
     CloseClicked,
     ChangeTimeFormat(bool),
+    /// Shows "+N more" for notifications grouped under this one; 0 hides it.
+    SetMoreCount(usize),
+    /// Shows a different notification in this widget, in place.
+    SetNotification(Arc<Notification>),
 }
 
 #[derive(Debug)]
 pub enum NotificationOutput {
     ActionActivated,
+    /// The close button dismissed this notification.
+    Dismissed(Arc<Notification>),
 }
 
 pub struct NotificationInit {
@@ -67,6 +76,7 @@ impl Component for NotificationModel {
 
                 gtk::Label {
                     add_css_class: "label-small-bold-variant",
+                    #[watch]
                     set_label: model.notification.app_name.get().unwrap_or("".to_string()).as_str(),
                     set_hexpand: true,
                     set_xalign: 0.0,
@@ -99,6 +109,7 @@ impl Component for NotificationModel {
 
             gtk::Label {
                 add_css_class: "label-medium-bold",
+                #[watch]
                 set_label: model.notification.summary.get().as_str(),
                 set_xalign: 0.0,
                 set_wrap: true,
@@ -109,12 +120,22 @@ impl Component for NotificationModel {
 
             gtk::Label {
                 add_css_class: "label-small",
+                #[watch]
                 set_label: model.notification.body.get().unwrap_or("".to_string()).as_str(),
                 set_xalign: 0.0,
                 set_wrap: true,
                 set_wrap_mode: pango::WrapMode::WordChar,
                 set_width_chars: 20,
                 set_max_width_chars: 40,
+            },
+
+            gtk::Label {
+                add_css_class: "label-small-bold-variant",
+                set_xalign: 0.0,
+                #[watch]
+                set_visible: model.more > 0,
+                #[watch]
+                set_label: &t!("notification-more", count = model.more),
             },
 
             #[name = "actions_container"]
@@ -138,24 +159,6 @@ impl Component for NotificationModel {
             .clock_format_24_h()
             .get_untracked();
 
-        let time: String;
-
-        let timestamp = params.notification.timestamp.get();
-
-        let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
-
-        let odt = OffsetDateTime::from_unix_timestamp(timestamp.timestamp())
-            .unwrap()
-            .replace_nanosecond(timestamp.timestamp_subsec_nanos())
-            .unwrap()
-            .to_offset(local_offset);
-
-        if format_24_h {
-            time = odt.format(&TIME_FORMAT_24).unwrap();
-        } else {
-            time = odt.format(&TIME_FORMAT_12).unwrap();
-        }
-
         let mut effects = EffectScope::new();
 
         let sender_clone = sender.clone();
@@ -166,14 +169,62 @@ impl Component for NotificationModel {
         });
 
         let model = NotificationModel {
+            time: format_time(&params.notification, format_24_h),
             notification: params.notification,
-            time,
+            format_24_h,
+            more: 0,
             _effects: effects,
         };
 
         let widgets = view_output!();
 
-        let actions = model.notification.actions.get();
+        model.build_actions(&widgets.actions_container, &sender);
+
+        ComponentParts { model, widgets }
+    }
+
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match message {
+            NotificationInput::CloseClicked => {
+                let notification = self.notification.clone();
+                notification.dismiss();
+                let _ = sender.output(NotificationOutput::Dismissed(notification));
+            }
+            NotificationInput::SetMoreCount(more) => {
+                self.more = more;
+            }
+            NotificationInput::SetNotification(notification) => {
+                if !Arc::ptr_eq(&self.notification, &notification) {
+                    self.notification = notification;
+                    self.time = format_time(&self.notification, self.format_24_h);
+                    self.build_actions(&widgets.actions_container, &sender);
+                }
+            }
+            NotificationInput::ChangeTimeFormat(format_24_h) => {
+                self.format_24_h = format_24_h;
+                self.time = format_time(&self.notification, format_24_h);
+            }
+        }
+
+        self.update_view(widgets, sender);
+    }
+}
+
+impl NotificationModel {
+    /// Fills `container` with a button for each of the notification's actions,
+    /// replacing any already there.
+    fn build_actions(&self, container: &gtk::Box, sender: &ComponentSender<Self>) {
+        while let Some(child) = container.first_child() {
+            container.remove(&child);
+        }
+
+        let actions = self.notification.actions.get();
         let has_other_actions = actions.iter().any(|a| a.id != "default");
 
         for action in actions.iter() {
@@ -191,7 +242,7 @@ impl Component for NotificationModel {
             let btn = gtk::Button::with_label(&label);
             btn.add_css_class("ok-button-primary");
 
-            let notification = model.notification.clone();
+            let notification = self.notification.clone();
             let key = action.id.clone();
             let sender_clone = sender.clone();
             btn.connect_clicked(move |_| {
@@ -204,43 +255,24 @@ impl Component for NotificationModel {
                 });
             });
 
-            widgets.actions_container.append(&btn);
+            container.append(&btn);
         }
-
-        ComponentParts { model, widgets }
     }
+}
 
-    fn update_with_view(
-        &mut self,
-        widgets: &mut Self::Widgets,
-        message: Self::Input,
-        sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        match message {
-            NotificationInput::CloseClicked => {
-                let notification = self.notification.clone();
-                notification.dismiss();
-            }
-            NotificationInput::ChangeTimeFormat(format_24_h) => {
-                let timestamp = self.notification.timestamp.get();
+fn format_time(notification: &Notification, format_24_h: bool) -> String {
+    let timestamp = notification.timestamp.get();
+    let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
 
-                let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+    let odt = OffsetDateTime::from_unix_timestamp(timestamp.timestamp())
+        .unwrap()
+        .replace_nanosecond(timestamp.timestamp_subsec_nanos())
+        .unwrap()
+        .to_offset(local_offset);
 
-                let odt = OffsetDateTime::from_unix_timestamp(timestamp.timestamp())
-                    .unwrap()
-                    .replace_nanosecond(timestamp.timestamp_subsec_nanos())
-                    .unwrap()
-                    .to_offset(local_offset);
-
-                if format_24_h {
-                    self.time = odt.format(&TIME_FORMAT_24).unwrap();
-                } else {
-                    self.time = odt.format(&TIME_FORMAT_12).unwrap();
-                }
-            }
-        }
-
-        self.update_view(widgets, sender);
+    if format_24_h {
+        odt.format(&TIME_FORMAT_24).unwrap()
+    } else {
+        odt.format(&TIME_FORMAT_12).unwrap()
     }
 }

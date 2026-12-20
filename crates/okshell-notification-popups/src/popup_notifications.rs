@@ -3,8 +3,12 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
-use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
-use okshell_common::notification::{NotificationInit, NotificationModel};
+use okshell_common::dynamic_box::generic_widget_controller::{
+    GenericWidgetController, GenericWidgetControllerExtSafe,
+};
+use okshell_common::notification::{
+    NotificationInit, NotificationInput, NotificationModel, NotificationOutput,
+};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
@@ -15,13 +19,154 @@ use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{GtkWindowExt, OrientableExt, WidgetExt};
 use relm4::gtk::{RevealerTransitionType, gdk};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use wayle_notification::core::notification::Notification;
+use wayle_notification::types::Urgency;
+
+/// One popup on screen: the newest notification from an app, standing in for
+/// that app's older popups.
+#[derive(Debug, Clone)]
+struct PopupGroup {
+    key: GroupKey,
+    /// The newest notification in the group, which the popup shows.
+    notification: Arc<Notification>,
+    /// How many older popups from the same app it stands in for.
+    more: usize,
+}
+
+/// What popups are grouped by: the app's name, or nothing for apps that don't
+/// give one and for important popups, which always get their own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum GroupKey {
+    App(String),
+    Single(u32),
+}
+
+fn group_key(notification: &Notification) -> GroupKey {
+    if is_important(notification) {
+        return GroupKey::Single(notification.id);
+    }
+    match notification.app_name.get() {
+        Some(name) if !name.is_empty() => GroupKey::App(name),
+        _ => GroupKey::Single(notification.id),
+    }
+}
+
+/// Popups that stay until dismissed (`expire_timeout` of 0), and critical ones,
+/// which the spec says shouldn't expire either.
+fn is_important(notification: &Notification) -> bool {
+    notification.expire_timeout.get() == Some(0)
+        || matches!(notification.urgency.get(), Urgency::Critical)
+}
+
+/// What's remembered about each open group between updates.
+#[derive(Debug, Default)]
+struct GroupTracker {
+    groups: HashMap<GroupKey, GroupHistory>,
+    /// Hands out `opened` numbers, so later groups sort above earlier ones.
+    next_opened: u64,
+}
+
+#[derive(Debug)]
+struct GroupHistory {
+    /// Every notification the group has had, for a "+N more" count that never
+    /// drops as older popups time out.
+    ids: HashSet<u32>,
+    /// When the group opened. Groups are shown in this order, newest on top,
+    /// so a popup stays in its place when its app sends another notification.
+    opened: u64,
+}
+
+/// Groups `popups` (newest first) by app and keeps `max` groups: important ones
+/// first, since a sticky popup that didn't fit would never be seen and never
+/// leave, then the most recently active of the rest. The groups kept are shown
+/// newest-opened on top. A group's history is dropped once none of its popups
+/// are left.
+fn group_popups(
+    popups: &[Arc<Notification>],
+    max: usize,
+    tracker: &mut GroupTracker,
+) -> Vec<PopupGroup> {
+    let mut groups: Vec<PopupGroup> = Vec::new();
+    for notification in popups {
+        let key = group_key(notification);
+        if !groups.iter().any(|group| group.key == key) {
+            groups.push(PopupGroup {
+                key: key.clone(),
+                notification: notification.clone(),
+                more: 0,
+            });
+        }
+    }
+
+    tracker
+        .groups
+        .retain(|key, _| groups.iter().any(|group| group.key == *key));
+    // Oldest first, so a group's older members are counted toward it before
+    // the newest, and groups that open together keep arrival order.
+    for notification in popups.iter().rev() {
+        let key = group_key(notification);
+        let next_opened = &mut tracker.next_opened;
+        let history = tracker.groups.entry(key).or_insert_with(|| {
+            *next_opened += 1;
+            GroupHistory {
+                ids: HashSet::new(),
+                opened: *next_opened,
+            }
+        });
+        history.ids.insert(notification.id);
+    }
+    for group in groups.iter_mut() {
+        group.more = tracker
+            .groups
+            .get(&group.key)
+            .map_or(0, |history| history.ids.len().saturating_sub(1));
+    }
+
+    let mut important_left = groups
+        .iter()
+        .filter(|group| is_important(&group.notification))
+        .count()
+        .min(max);
+    let mut others_left = max - important_left;
+    let mut shown: Vec<PopupGroup> = groups
+        .into_iter()
+        .filter(|group| {
+            let left = if is_important(&group.notification) {
+                &mut important_left
+            } else {
+                &mut others_left
+            };
+            let keep = *left > 0;
+            *left = left.saturating_sub(1);
+            keep
+        })
+        .collect();
+    shown.sort_by_key(|group| {
+        std::cmp::Reverse(tracker.groups.get(&group.key).map_or(0, |h| h.opened))
+    });
+    shown
+}
+
+/// Closing a group's popup dismisses the notification it shows; this clears
+/// the rest of the group's popups too, leaving them in the history.
+fn dismiss_group(dismissed: &Notification) {
+    let key = group_key(dismissed);
+    let service = notification_service();
+    for popup in service.popups.get() {
+        if group_key(&popup) == key {
+            service.dismiss_popup(popup.id);
+        }
+    }
+}
 
 pub struct PopupNotificationsModel {
-    dynamic_box_controller: Controller<DynamicBoxModel<Arc<Notification>, u32>>,
+    dynamic_box_controller: Controller<DynamicBoxModel<PopupGroup, GroupKey>>,
     window_margins: i32,
+    max_popups: usize,
+    groups: GroupTracker,
     _effects: EffectScope,
 }
 
@@ -29,6 +174,7 @@ pub struct PopupNotificationsModel {
 pub enum PopupNotificationsInput {
     PositionChanged(NotificationPosition),
     WindowMarginEffect(i32),
+    MaxPopupsEffect(u32),
 }
 
 #[derive(Debug)]
@@ -91,21 +237,39 @@ impl Component for PopupNotificationsModel {
             PopupNotificationsCommandOutput::NotificationsChanged
         });
 
-        let notifications_dynamic_box_factory = DynamicBoxFactory::<Arc<Notification>, u32> {
-            id: Box::new(|item| item.id),
-            create: Box::new(move |item| {
-                let notification = item.clone();
+        // Keyed by group, so a new notification from an app that already has a
+        // popup updates that popup in place instead of replacing it.
+        let notifications_dynamic_box_factory = DynamicBoxFactory::<PopupGroup, GroupKey> {
+            id: Box::new(|group| group.key.clone()),
+            create: Box::new(move |group| {
                 let notification_controller = NotificationModel::builder()
-                    .launch(NotificationInit { notification })
-                    .detach();
+                    .launch(NotificationInit {
+                        notification: group.notification.clone(),
+                    })
+                    .connect_receiver(|_, msg| {
+                        if let NotificationOutput::Dismissed(notification) = msg {
+                            dismiss_group(&notification);
+                        }
+                    });
+                notification_controller.emit(NotificationInput::SetMoreCount(group.more));
 
                 Box::new(notification_controller) as Box<dyn GenericWidgetController>
             }),
-            update: None,
+            update: Some(Box::new(|controller, group| {
+                if let Some(controller) = controller
+                    .as_ref()
+                    .downcast_ref::<Controller<NotificationModel>>()
+                {
+                    controller.emit(NotificationInput::SetNotification(
+                        group.notification.clone(),
+                    ));
+                    controller.emit(NotificationInput::SetMoreCount(group.more));
+                }
+            })),
         };
 
         let notifications_dynamic_box_controller: Controller<
-            DynamicBoxModel<Arc<Notification>, u32>,
+            DynamicBoxModel<PopupGroup, GroupKey>,
         > = DynamicBoxModel::builder()
             .launch(DynamicBoxInit {
                 factory: notifications_dynamic_box_factory,
@@ -138,6 +302,12 @@ impl Component for PopupNotificationsModel {
             sender_clone.input(PopupNotificationsInput::WindowMarginEffect(value))
         });
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().notifications().max_popups().get();
+            sender_clone.input(PopupNotificationsInput::MaxPopupsEffect(value))
+        });
+
         let model = PopupNotificationsModel {
             dynamic_box_controller: notifications_dynamic_box_controller,
             window_margins: config_manager()
@@ -145,6 +315,12 @@ impl Component for PopupNotificationsModel {
                 .notifications()
                 .popup_window_margins()
                 .get_untracked(),
+            max_popups: config_manager()
+                .config()
+                .notifications()
+                .max_popups()
+                .get_untracked() as usize,
+            groups: GroupTracker::default(),
             _effects: effects,
         };
 
@@ -170,6 +346,10 @@ impl Component for PopupNotificationsModel {
                 root.set_margin(Edge::Left, margin);
                 root.set_margin(Edge::Right, margin);
             }
+            PopupNotificationsInput::MaxPopupsEffect(max) => {
+                self.max_popups = max.max(1) as usize;
+                self.show_popups(&notification_service().popups.get());
+            }
         }
     }
 
@@ -184,8 +364,7 @@ impl Component for PopupNotificationsModel {
             PopupNotificationsCommandOutput::NotificationsChanged => {
                 let notifications = notification_service().popups.get();
                 let empty = notifications.is_empty();
-                self.dynamic_box_controller
-                    .emit(DynamicBoxInput::SetItems(notifications));
+                self.show_popups(&notifications);
 
                 if empty {
                     let root_clone = root.clone();
@@ -204,6 +383,14 @@ impl Component for PopupNotificationsModel {
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl PopupNotificationsModel {
+    fn show_popups(&mut self, notifications: &[Arc<Notification>]) {
+        let groups = group_popups(notifications, self.max_popups, &mut self.groups);
+        self.dynamic_box_controller
+            .emit(DynamicBoxInput::SetItems(groups));
     }
 }
 

@@ -311,6 +311,8 @@ notifications-position = Position
 notifications-position-description = Where popup notifications appear.
 notifications-margin = Margin
 notifications-margin-description = Space around the popups, in pixels.
+notifications-max-popups = Maximum popups
+notifications-max-popups-description = The most popups shown at once. Popups from the same app are grouped into one.
 notifications-blocked-apps-section = Blocked apps
 notifications-blocked-apps-description = Notifications from apps whose name matches a pattern are blocked. Use * to match any text, for example discord* or *updater.
 notifications-no-apps-blocked = No apps blocked
@@ -710,3 +712,5 @@ polkit-authentication-failed = Authentication failed. Try again.
 wallpaper-grid-empty = No wallpapers available
 # Button for a notification's default action.
 notification-action-open = Open
+# Shown on a popup that stands in for several notifications from the same app.
+notification-more = +{ $count } more
