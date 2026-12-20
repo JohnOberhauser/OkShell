@@ -66,6 +66,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         let _ = IdleInhibitor::global().init().await;
     });
 
+    tokio_rt().spawn(okshell_removable_disks::run_removable_disks_service());
+
     Effect::new(move |_| {
         let theme = config_manager
             .config()

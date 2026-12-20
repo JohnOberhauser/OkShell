@@ -32,6 +32,7 @@ use crate::bars::bar_widgets::reboot::{RebootInit, RebootModel};
 use crate::bars::bar_widgets::recording_indicator::{
     RecordingIndicatorInit, RecordingIndicatorModel,
 };
+use crate::bars::bar_widgets::removable_disks::{RemovableDisksInit, RemovableDisksModel};
 use crate::bars::bar_widgets::screenshot::{ScreenshotInit, ScreenshotModel, ScreenshotOutput};
 use crate::bars::bar_widgets::shutdown::{ShutdownInit, ShutdownModel};
 use crate::bars::bar_widgets::system_tray::{SystemTrayInit, SystemTrayModel};
@@ -792,6 +793,11 @@ impl BarModel {
             BarWidget::RecordingIndicator => Box::new(
                 RecordingIndicatorModel::builder()
                     .launch(RecordingIndicatorInit { orientation })
+                    .detach(),
+            ),
+            BarWidget::RemovableDisks => Box::new(
+                RemovableDisksModel::builder()
+                    .launch(RemovableDisksInit { orientation })
                     .detach(),
             ),
             BarWidget::Screenshot => Box::new(

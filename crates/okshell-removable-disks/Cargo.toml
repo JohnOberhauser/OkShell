@@ -1,0 +1,19 @@
+[package]
+name = "okshell-removable-disks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "OkShell removable disks: UDisks2 mounting, notifications and automount."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+futures.workspace = true
+notify-rust.workspace = true
+okshell-config.workspace = true
+okshell-i18n.workspace = true
+reactive_graph.workspace = true
+relm4.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true

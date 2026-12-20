@@ -22,6 +22,7 @@ okshell-lockscreen.workspace = true
 okshell-notification-popups.workspace = true
 okshell-osd.workspace = true
 okshell-polkit.workspace = true
+okshell-removable-disks.workspace = true
 okshell-services.workspace = true
 okshell-session.workspace = true
 okshell-settings.workspace = true

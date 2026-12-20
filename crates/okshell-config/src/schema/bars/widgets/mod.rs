@@ -43,6 +43,7 @@ widget_enum! {
         QuickSettings(QuickSettingsConfig) => "bar-widget-quick-settings",
         Reboot => "bar-widget-reboot",
         RecordingIndicator => "bar-widget-recording-indicator",
+        RemovableDisks => "bar-widget-removable-disks",
         Screenshot => "bar-widget-screenshot",
         Shutdown => "bar-widget-shutdown",
         Tray => "bar-widget-tray",

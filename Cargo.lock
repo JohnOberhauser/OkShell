@@ -3355,6 +3355,7 @@ dependencies = [
  "okshell-notification-popups",
  "okshell-osd",
  "okshell-polkit",
+ "okshell-removable-disks",
  "okshell-services",
  "okshell-session",
  "okshell-settings",
@@ -3389,6 +3390,7 @@ dependencies = [
  "okshell-i18n",
  "okshell-idle",
  "okshell-matugen",
+ "okshell-removable-disks",
  "okshell-screenshot",
  "okshell-services",
  "okshell-session",
@@ -3554,6 +3556,21 @@ dependencies = [
  "gtk4-layer-shell",
  "nix 0.32.0",
  "okshell-i18n",
+ "relm4",
+ "tokio",
+ "tracing",
+ "zbus 6.7.0",
+]
+
+[[package]]
+name = "okshell-removable-disks"
+version = "0.21.0"
+dependencies = [
+ "futures",
+ "notify-rust",
+ "okshell-config",
+ "okshell-i18n",
+ "reactive_graph",
  "relm4",
  "tokio",
  "tracing",

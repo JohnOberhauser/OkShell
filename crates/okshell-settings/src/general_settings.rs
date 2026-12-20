@@ -10,7 +10,8 @@ use okshell_config::errors::{
 use okshell_config::schema::common::OrdF64;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::{
-    General, GeneralStoreFields, LocationQueryConfig, LocationQueryType, TemperatureUnitConfig,
+    General, GeneralStoreFields, LocationQueryConfig, LocationQueryType, RemovableDisks,
+    TemperatureUnitConfig,
 };
 use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
@@ -38,6 +39,7 @@ pub(crate) struct GeneralSettingsModel {
     weather_unit_types: gtk::StringList,
     active_weather_unit_type: TemperatureUnitConfig,
     save_dirs: SaveDirs,
+    removable_disks: RemovableDisks,
     _effects: EffectScope,
 }
 
@@ -69,12 +71,23 @@ pub(crate) enum GeneralSettingsInput {
     SaveDirsEffect(SaveDirs),
     ChangeSaveDirClicked(SaveDirKind),
     ResetSaveDirClicked(SaveDirKind),
+    RemovableDiskToggled(RemovableDiskOption, bool),
+    RemovableDisksEffect(RemovableDisks),
 }
 
 #[derive(Debug)]
 pub(crate) enum GeneralSettingsOutput {}
 
 pub(crate) struct GeneralSettingsInit {}
+
+/// Which removable disk switch was flipped.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum RemovableDiskOption {
+    Automount,
+    NotifyAdded,
+    NotifyMounted,
+    NotifyUnmounted,
+}
 
 /// Which save-folder setting a row edits.
 #[derive(Debug, Clone, Copy)]
@@ -551,6 +564,171 @@ impl Component for GeneralSettingsModel {
                             },
                         },
                     },
+
+                    // ── Removable disks ─────────────────────────────────
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: &t!("general-removable-disks-section"),
+                            set_halign: gtk::Align::Start,
+                        },
+
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-automount"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("general-automount-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(automount_handler)]
+                                    set_active: model.removable_disks.automount,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(GeneralSettingsInput::RemovableDiskToggled(RemovableDiskOption::Automount, enabled));
+                                        glib::Propagation::Proceed
+                                    } @automount_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-notify-disk-added"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("general-notify-disk-added-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(notify_added_handler)]
+                                    set_active: model.removable_disks.notify_on_added,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(GeneralSettingsInput::RemovableDiskToggled(RemovableDiskOption::NotifyAdded, enabled));
+                                        glib::Propagation::Proceed
+                                    } @notify_added_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-notify-disk-mounted"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("general-notify-disk-mounted-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(notify_mounted_handler)]
+                                    set_active: model.removable_disks.notify_on_mounted,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(GeneralSettingsInput::RemovableDiskToggled(RemovableDiskOption::NotifyMounted, enabled));
+                                        glib::Propagation::Proceed
+                                    } @notify_mounted_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("general-notify-disk-unmounted"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("general-notify-disk-unmounted-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(notify_unmounted_handler)]
+                                    set_active: model.removable_disks.notify_on_unmounted,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(GeneralSettingsInput::RemovableDiskToggled(RemovableDiskOption::NotifyUnmounted, enabled));
+                                        glib::Propagation::Proceed
+                                    } @notify_unmounted_handler,
+                                },
+                            },
+                        },
+                    },
                 },
             },
         }
@@ -606,6 +784,12 @@ impl Component for GeneralSettingsModel {
             ));
         });
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let removable_disks = config_manager().config().general().removable_disks().get();
+            sender_clone.input(GeneralSettingsInput::RemovableDisksEffect(removable_disks));
+        });
+
         let location_query_types = LocationQueryType::all()
             .iter()
             .map(|p| p.label())
@@ -643,6 +827,11 @@ impl Component for GeneralSettingsModel {
                 .temperature_unit()
                 .get_untracked(),
             save_dirs: SaveDirs::from_general(&config_manager().config().general().get_untracked()),
+            removable_disks: config_manager()
+                .config()
+                .general()
+                .removable_disks()
+                .get_untracked(),
             _effects: effects,
         };
 
@@ -803,6 +992,21 @@ impl Component for GeneralSettingsModel {
             }
             GeneralSettingsInput::TimeFormat24HEffect(format) => {
                 self.time_format_24_h = format;
+            }
+            GeneralSettingsInput::RemovableDiskToggled(option, enabled) => {
+                config_manager().update_config(|config| {
+                    let disks = &mut config.general.removable_disks;
+                    let field = match option {
+                        RemovableDiskOption::Automount => &mut disks.automount,
+                        RemovableDiskOption::NotifyAdded => &mut disks.notify_on_added,
+                        RemovableDiskOption::NotifyMounted => &mut disks.notify_on_mounted,
+                        RemovableDiskOption::NotifyUnmounted => &mut disks.notify_on_unmounted,
+                    };
+                    *field = enabled;
+                });
+            }
+            GeneralSettingsInput::RemovableDisksEffect(removable_disks) => {
+                self.removable_disks = removable_disks;
             }
             GeneralSettingsInput::LocationQueryTypeSelected(query_type) => {
                 let config_manager = config_manager();

@@ -25,6 +25,7 @@ pub(crate) mod power_profile;
 pub(crate) mod quick_settings;
 pub(crate) mod reboot;
 pub(crate) mod recording_indicator;
+pub(crate) mod removable_disks;
 pub(crate) mod screenshot;
 pub(crate) mod shutdown;
 pub(crate) mod system_tray;

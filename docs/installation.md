@@ -27,6 +27,7 @@ networkmanager \
 pam \
 pipewire-alsa \
 power-profiles-daemon \
+udisks2 \
 upower \
 wf-recorder
 ```

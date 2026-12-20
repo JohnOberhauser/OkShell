@@ -55,6 +55,15 @@ general-city = City
 general-units = Units
 general-units-description = Units for temperatures and other weather values.
 general-captures-section = Screenshots & recordings
+general-removable-disks-section = Removable disks
+general-automount = Mount automatically
+general-automount-description = Mount removable disks as soon as they are plugged in.
+general-notify-disk-added = Notify when connected
+general-notify-disk-added-description = Show a notification when a removable disk is plugged in.
+general-notify-disk-mounted = Notify when mounted
+general-notify-disk-mounted-description = Show a notification with a button to open the disk in your file manager.
+general-notify-disk-unmounted = Notify when unmounted
+general-notify-disk-unmounted-description = Show a notification when a removable disk can be safely removed.
 general-screenshot-folder = Screenshot folder
 general-recording-folder = Recording folder
 general-choose-screenshot-folder = Choose screenshot folder
@@ -362,6 +371,26 @@ layout-master = Master
 layout-scrolling = Scrolling
 layout-monocle = Monocle
 
+## Bar: Removable disks
+
+# Section heading for one disk in the removable disks menu, e.g. "SANDISK (32.0 GB)".
+removable-disk-heading = { $label } ({ $size })
+removable-disk-mount = Mount
+removable-disk-unmount = Unmount
+removable-disk-open = Open in file manager
+# Shown in place of the actions while a mount or unmount is in progress.
+removable-disk-working = Working…
+removable-disk-mount-failed = Could not mount { $label }
+removable-disk-unmount-failed = Could not unmount { $label }
+removable-disk-open-failed = Could not open { $label }
+removable-disk-added-summary = Removable disk connected
+# e.g. "SANDISK (32.0 GB)"
+removable-disk-added-body = { $label } ({ $size })
+removable-disk-mounted-summary = Removable disk mounted
+removable-disk-mounted-body = { $label } is mounted at { $path }
+removable-disk-unmounted-summary = Removable disk unmounted
+removable-disk-unmounted-body = { $label } can now be safely removed.
+
 ## App launcher menu
 
 app-launcher-hide = Hide
@@ -552,6 +581,7 @@ bar-widget-power-profile = Power Profile
 bar-widget-quick-settings = Quick Settings
 bar-widget-reboot = Reboot
 bar-widget-recording-indicator = Recording Indicator
+bar-widget-removable-disks = Removable Disks
 bar-widget-screenshot = Screenshot
 bar-widget-shutdown = Shutdown
 bar-widget-tray = Tray

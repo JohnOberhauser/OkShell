@@ -21,6 +21,7 @@ okshell-gamma.workspace = true
 okshell-i18n.workspace = true
 okshell-idle.workspace = true
 okshell-matugen.workspace = true
+okshell-removable-disks.workspace = true
 okshell-screenshot.workspace = true
 okshell-services.workspace = true
 okshell-session.workspace = true

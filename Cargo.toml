@@ -20,6 +20,7 @@ members = [
     "crates/okshell-notification-popups",
     "crates/okshell-osd",
     "crates/okshell-polkit",
+    "crates/okshell-removable-disks",
     "crates/okshell-screenshot",
     "crates/okshell-services",
     "crates/okshell-session",
@@ -86,6 +87,7 @@ okshell-matugen = { path = "crates/okshell-matugen" }
 okshell-notification-popups = { path = "crates/okshell-notification-popups" }
 okshell-osd = { path = "crates/okshell-osd" }
 okshell-polkit = { path = "crates/okshell-polkit" }
+okshell-removable-disks = { path = "crates/okshell-removable-disks" }
 okshell-screenshot = { path = "crates/okshell-screenshot" }
 okshell-services = { path = "crates/okshell-services" }
 okshell-session = { path = "crates/okshell-session" }

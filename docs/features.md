@@ -35,6 +35,7 @@ Power Profile
 Quick Settings  
 Reboot  
 Recording Indicator  
+Removable Disks  
 Screenshot  
 Shutdown  
 Tray  
