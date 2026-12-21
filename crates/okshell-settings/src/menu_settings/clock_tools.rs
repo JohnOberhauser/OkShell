@@ -1,15 +1,18 @@
-use okshell_config::schema::menus::ClockToolsConfig;
+use crate::menu_settings::world_clock_list::{WorldClockListModel, WorldClockListOutput};
+use okshell_config::schema::menus::{ClockToolsConfig, WorldClockConfig};
 use okshell_i18n::t;
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
 #[derive(Debug)]
 pub struct ClockToolsConfigModel {
     config: ClockToolsConfig,
+    world_clocks: Controller<WorldClockListModel>,
 }
 
 #[derive(Debug)]
 pub enum ClockToolsConfigInput {
+    WorldClocksChanged(Vec<WorldClockConfig>),
     FocusChanged(u32),
     ShortBreakChanged(u32),
     LongBreakChanged(u32),
@@ -34,6 +37,10 @@ impl Component for ClockToolsConfigModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
 
+            model.world_clocks.widget().clone() {
+                set_margin_bottom: 16,
+            },
+
             gtk::Label {
                 set_css_classes: &["label-large-bold", "settings-section-title"],
                 set_label: &t!("pomodoro-section"),
@@ -53,7 +60,18 @@ impl Component for ClockToolsConfigModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = ClockToolsConfigModel { config };
+        let world_clocks = WorldClockListModel::builder()
+            .launch(config.world_clocks.clone())
+            .forward(sender.input_sender(), |output| match output {
+                WorldClockListOutput::Changed(clocks) => {
+                    ClockToolsConfigInput::WorldClocksChanged(clocks)
+                }
+            });
+
+        let model = ClockToolsConfigModel {
+            config,
+            world_clocks,
+        };
 
         let widgets = view_output!();
 
@@ -106,6 +124,7 @@ impl Component for ClockToolsConfigModel {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
+            ClockToolsConfigInput::WorldClocksChanged(clocks) => self.config.world_clocks = clocks,
             ClockToolsConfigInput::FocusChanged(v) => self.config.focus_minutes = v,
             ClockToolsConfigInput::ShortBreakChanged(v) => self.config.short_break_minutes = v,
             ClockToolsConfigInput::LongBreakChanged(v) => self.config.long_break_minutes = v,

@@ -10,3 +10,6 @@ mod menu_widget_row;
 mod quick_actions_list;
 mod quick_actions_row;
 mod spacer;
+mod timezones;
+mod world_clock_list;
+mod world_clock_row;

@@ -271,3 +271,19 @@
         }
     }
 }
+
+// The timezone picker for world clocks.
+.settings-timezone-list {
+    background: none;
+
+    row {
+        padding: 6px 12px;
+        border-radius: var(--radius-widget);
+        background: none;
+
+        &:hover,
+        &:focus-visible {
+            background-color: var(--surface-container-high);
+        }
+    }
+}

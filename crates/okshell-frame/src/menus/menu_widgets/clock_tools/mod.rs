@@ -6,3 +6,4 @@ pub(crate) mod stopwatch_page;
 pub(crate) mod ticker;
 pub(crate) mod time_spin;
 pub(crate) mod timer_page;
+pub(crate) mod world_clock;

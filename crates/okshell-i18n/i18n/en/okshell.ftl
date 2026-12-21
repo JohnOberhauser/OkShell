@@ -688,6 +688,22 @@ clock-tools-minutes = Minutes
 clock-tools-seconds = Seconds
 # Button that starts a timer of this length, e.g. "5m".
 clock-tools-preset-minutes = { $minutes }m
+
+world-clock-same-time = Same time
+# How far a world clock is ahead of or behind the local time, e.g. "+5h 30m".
+world-clock-hours = { $sign }{ $hours }h
+world-clock-hours-minutes = { $sign }{ $hours }h { $minutes }m
+world-clock-tomorrow = Tomorrow
+world-clock-yesterday = Yesterday
+# When it is another day there, e.g. "Tomorrow, +15h".
+world-clock-day-difference = { $day }, { $difference }
+world-clock-unknown = Unknown timezone
+# Settings of the widget.
+world-clocks-section = World clocks
+world-clock-add = Add city
+world-clock-name = Name
+world-clock-no-timezones = No timezone data was found on this system.
+
 # Notification shown when the timer runs out.
 timer-finished = Timer finished
 timer-finished-missed = It ran out while the computer was asleep or OkShell was closed.

@@ -1,9 +1,11 @@
 use super::ticker::Ticker;
+use super::world_clock::WorldClock;
 use crate::menus::menu_widgets::clock::{TIME_FORMAT_12, TIME_FORMAT_24};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
+use okshell_config::schema::menus::WorldClockConfig;
 use reactive_graph::traits::Get;
 use relm4::gtk::{self, prelude::*};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
@@ -14,6 +16,7 @@ use time::OffsetDateTime;
 pub(crate) struct ClockPageModel {
     format_24_h: bool,
     time_label: String,
+    world_clocks: Vec<WorldClock>,
     ticker: Ticker,
     _effects: EffectScope,
 }
@@ -28,7 +31,9 @@ pub(crate) enum ClockPageInput {
 #[derive(Debug)]
 pub(crate) enum ClockPageOutput {}
 
-pub(crate) struct ClockPageInit {}
+pub(crate) struct ClockPageInit {
+    pub world_clocks: Vec<WorldClockConfig>,
+}
 
 #[relm4::component(pub)]
 impl SimpleComponent for ClockPageModel {
@@ -40,6 +45,7 @@ impl SimpleComponent for ClockPageModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: 12,
             set_hexpand: true,
             set_valign: gtk::Align::Center,
             connect_map[sender] => move |_| {
@@ -55,11 +61,24 @@ impl SimpleComponent for ClockPageModel {
                 #[watch]
                 set_label: model.time_label.as_str(),
             },
+
+            gtk::ScrolledWindow {
+                set_hscrollbar_policy: gtk::PolicyType::Never,
+                set_propagate_natural_height: true,
+                set_max_content_height: 140,
+                set_visible: !params.world_clocks.is_empty(),
+
+                #[name = "world_clock_rows"]
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 8,
+                },
+            },
         }
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -74,14 +93,21 @@ impl SimpleComponent for ClockPageModel {
             sender_clone.input(ClockPageInput::FormatEffect(format_24_h));
         });
 
-        let model = ClockPageModel {
+        let mut model = ClockPageModel {
             format_24_h: true,
             time_label: String::new(),
+            world_clocks: Vec::new(),
             ticker: Ticker::default(),
             _effects: effects,
         };
 
         let widgets = view_output!();
+
+        model.world_clocks = params
+            .world_clocks
+            .iter()
+            .map(|config| WorldClock::new(config, &widgets.world_clock_rows))
+            .collect();
 
         ComponentParts { model, widgets }
     }
@@ -107,5 +133,8 @@ impl SimpleComponent for ClockPageModel {
             &*TIME_FORMAT_12
         };
         self.time_label = now.format(time_format).unwrap();
+        for clock in &self.world_clocks {
+            clock.update(self.format_24_h);
+        }
     }
 }

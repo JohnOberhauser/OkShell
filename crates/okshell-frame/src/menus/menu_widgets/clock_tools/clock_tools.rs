@@ -95,13 +95,18 @@ impl Component for ClockToolsModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let clock_page = ClockPageModel::builder().launch(ClockPageInit {}).detach();
+        let config = params.config;
+
+        let clock_page = ClockPageModel::builder()
+            .launch(ClockPageInit {
+                world_clocks: config.world_clocks,
+            })
+            .detach();
         let alarm_page = AlarmPageModel::builder().launch(AlarmPageInit {}).detach();
         let timer_page = TimerPageModel::builder().launch(TimerPageInit {}).detach();
         let stopwatch_page = StopwatchPageModel::builder()
             .launch(StopwatchPageInit {})
             .detach();
-        let config = params.config;
         let pomodoro_page = PomodoroPageModel::builder()
             .launch(PomodoroPageInit {
                 settings: PomodoroSettings {
