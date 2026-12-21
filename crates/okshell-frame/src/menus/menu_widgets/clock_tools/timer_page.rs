@@ -16,6 +16,7 @@ const PRESET_MINUTES: [i64; 5] = [1, 5, 10, 15, 30];
 pub(crate) struct TimerPageModel {
     timer: Timer,
     remaining_ms: i64,
+    overdue_ms: i64,
     mapped: bool,
     ticker: Ticker,
     _effects: EffectScope,
@@ -29,6 +30,7 @@ pub(crate) enum TimerPageInput {
     PresetClicked(i64),
     PauseResumeClicked,
     ResetClicked,
+    RestartClicked,
     TimerEffect(Timer),
 }
 
@@ -160,11 +162,62 @@ impl Component for TimerPageModel {
                 },
             },
 
+            add_named[Some("finished")] = &gtk::Box {
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: 12,
+                set_valign: gtk::Align::Center,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Label {
+                        add_css_class: "label-medium-bold",
+                        set_label: &t!("timer-times-up"),
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-xxxl-bold",
+                        add_css_class: "clock-tools-time",
+                        #[watch]
+                        set_label: &format_overdue(model.overdue_ms),
+                    },
+                },
+
+                gtk::Box {
+                    set_halign: gtk::Align::Center,
+                    set_spacing: 8,
+
+                    gtk::Button {
+                        add_css_class: "ok-button-surface",
+                        connect_clicked[sender] => move |_| {
+                            sender.input(TimerPageInput::RestartClicked);
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: &t!("timer-restart"),
+                        },
+                    },
+
+                    gtk::Button {
+                        add_css_class: "ok-button-primary",
+                        connect_clicked[sender] => move |_| {
+                            sender.input(TimerPageInput::ResetClicked);
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold-primary",
+                            set_label: &t!("alarm-dismiss"),
+                        },
+                    },
+                },
+            },
+
             #[watch]
-            set_visible_child_name: if model.timer.status == TimerStatus::Idle {
-                "setup"
-            } else {
-                "active"
+            set_visible_child_name: match model.timer.status {
+                TimerStatus::Idle => "setup",
+                TimerStatus::Running { .. } | TimerStatus::Paused { .. } => "active",
+                TimerStatus::Finished { .. } => "finished",
             },
         }
     }
@@ -184,6 +237,7 @@ impl Component for TimerPageModel {
         let timer = timers_state().get_untracked().timer;
         let model = TimerPageModel {
             remaining_ms: timer.remaining_ms(now_ms()),
+            overdue_ms: timer.overdue_ms(now_ms()),
             timer,
             mapped: false,
             ticker: Ticker::default(),
@@ -232,6 +286,7 @@ impl Component for TimerPageModel {
                 _ => pause_timer(),
             },
             TimerPageInput::ResetClicked => reset_timer(),
+            TimerPageInput::RestartClicked => start_timer(self.timer.duration_ms),
             TimerPageInput::TimerEffect(timer) => {
                 // Only when it changes, to not overwrite a time being entered.
                 if timer.duration_ms != self.timer.duration_ms {
@@ -241,12 +296,14 @@ impl Component for TimerPageModel {
             }
         }
 
-        self.remaining_ms = self.timer.remaining_ms(now_ms());
+        let now = now_ms();
+        self.remaining_ms = self.timer.remaining_ms(now);
+        self.overdue_ms = self.timer.overdue_ms(now);
 
-        let running = matches!(self.timer.status, TimerStatus::Running { .. });
+        let counting = self.timer.is_running() || self.timer.is_finished();
         let tick_sender = sender.clone();
         self.ticker.set_active(
-            self.mapped && running,
+            self.mapped && counting,
             Duration::from_millis(200),
             move || tick_sender.input(TimerPageInput::Tick),
         );
@@ -280,9 +337,21 @@ pub(super) fn format_countdown(ms: i64) -> String {
     }
 }
 
+/// Time since the timer ended, counting up from -00:00 in whole seconds.
+fn format_overdue(ms: i64) -> String {
+    format!("-{}", format_countdown(ms / 1000 * 1000))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::format_countdown;
+    use super::{format_countdown, format_overdue};
+
+    #[test]
+    fn overdue_rounds_down() {
+        assert_eq!(format_overdue(999), "-00:00");
+        assert_eq!(format_overdue(42_500), "-00:42");
+        assert_eq!(format_overdue(3_601_000), "-1:00:01");
+    }
 
     #[test]
     fn countdown_rounds_up() {

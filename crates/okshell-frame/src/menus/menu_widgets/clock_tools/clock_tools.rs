@@ -26,7 +26,7 @@ const TOOLS: [ClockTool; 5] = [
 pub(crate) struct ClockToolsModel {
     tool: ClockTool,
     is_revealed: bool,
-    is_ringing: bool,
+    ringing_tool: Option<ClockTool>,
     tabs: Vec<Tab>,
     _clock_page: Controller<ClockPageModel>,
     _alarm_page: Controller<AlarmPageModel>,
@@ -130,7 +130,7 @@ impl Component for ClockToolsModel {
         let model = ClockToolsModel {
             tool: timers_state().get_untracked().tool_to_show(),
             is_revealed: false,
-            is_ringing: false,
+            ringing_tool: None,
             tabs,
             _clock_page: clock_page,
             _alarm_page: alarm_page,
@@ -183,11 +183,13 @@ impl Component for ClockToolsModel {
                 set_last_tool(tool);
             }
             ClockToolsInput::TimersEffect => {
-                let is_ringing = timers_state().with_untracked(|s| s.alarms.ringing.is_some());
-                if is_ringing && !self.is_ringing {
-                    self.tool = ClockTool::Alarm;
+                let ringing_tool = timers_state().with_untracked(|s| s.ringing_tool());
+                if ringing_tool != self.ringing_tool
+                    && let Some(tool) = ringing_tool
+                {
+                    self.tool = tool;
                 }
-                self.is_ringing = is_ringing;
+                self.ringing_tool = ringing_tool;
             }
         }
 

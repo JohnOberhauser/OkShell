@@ -15,17 +15,28 @@ use tracing::error;
 
 use crate::alarm::{AlarmTime, Alarms, SNOOZE_MINUTES};
 use crate::pomodoro::PomodoroPhase;
-use crate::service::{dismiss_alarm, snooze_alarm, timers_state};
+use crate::service::{dismiss_alarm, reset_timer, snooze_alarm, start_timer, timers_state};
+use crate::state::{Timer, TimerStatus, TimersState};
 
-struct RingingAlert {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Alarm,
+    Timer,
+}
+
+/// A notification that stays up until the alarm or timer is dismissed.
+struct Alert {
+    source: Source,
+    /// Tells one ringing of the source from the next.
     since_ms: i64,
-    _sound: AlarmSound,
     /// Known once the notification server has answered.
     notification_id: Option<u32>,
 }
 
 thread_local! {
-    static RINGING: RefCell<Option<RingingAlert>> = const { RefCell::new(None) };
+    static ALERTS: RefCell<Vec<Alert>> = const { RefCell::new(Vec::new()) };
+    /// Shared, so an alarm and a timer don't play over each other.
+    static SOUND: RefCell<Option<AlarmSound>> = const { RefCell::new(None) };
 }
 
 pub fn format_alarm_time(time: AlarmTime, format_24_h: bool) -> String {
@@ -38,16 +49,9 @@ pub fn format_alarm_time(time: AlarmTime, format_24_h: bool) -> String {
     }
 }
 
-pub(crate) fn timer_finished(missed: bool) {
-    if !missed {
-        okshell_sounds::play_timer();
-    }
-    let body = if missed {
-        t!("timer-finished-missed")
-    } else {
-        String::new()
-    };
-    notify(t!("timer-finished"), body);
+/// The timer ran out while nobody could have heard it.
+pub(crate) fn timer_missed() {
+    notify(t!("timer-finished"), t!("timer-finished-missed"));
 }
 
 /// `phase` is the one that comes after the phase that just ended.
@@ -74,75 +78,149 @@ pub(crate) fn alarm_missed(time: AlarmTime) {
     );
 }
 
-/// Plays the sound and shows a notification to stop it from, until
-/// [`sync_ringing`] sees that the alarm no longer rings.
+/// Shows a notification to snooze or dismiss the alarm from. The sound is up to
+/// [`sync_ringing`].
 pub(crate) fn alarm_ringing(alarms: &Alarms) {
     let (Some(ringing), Some(time)) = (&alarms.ringing, alarms.ringing_time()) else {
         return;
     };
-    let since_ms = ringing.since_ms;
-    RINGING.replace(Some(RingingAlert {
-        since_ms,
-        _sound: okshell_sounds::play_alarm(),
-        notification_id: None,
-    }));
+    show_alert(
+        Source::Alarm,
+        ringing.since_ms,
+        t!("alarm-ringing"),
+        configured_time(time),
+        ("snooze", t!("alarm-snooze", minutes = SNOOZE_MINUTES)),
+        |snooze| {
+            if snooze {
+                snooze_alarm();
+            } else {
+                dismiss_alarm();
+            }
+        },
+    );
+}
 
-    let body = configured_time(time);
+/// The same for a timer that ran out, to restart or dismiss it from.
+pub(crate) fn timer_ringing(timer: &Timer) {
+    let TimerStatus::Finished { ended_at_ms, .. } = timer.status else {
+        return;
+    };
+    let duration_ms = timer.duration_ms;
+    show_alert(
+        Source::Timer,
+        ended_at_ms,
+        t!("timer-finished"),
+        String::new(),
+        ("restart", t!("timer-restart")),
+        move |restart| {
+            if restart {
+                start_timer(duration_ms);
+            } else {
+                reset_timer();
+            }
+        },
+    );
+}
+
+/// Shows a notification with `action` and a dismiss button. `on_response` is
+/// called on the main thread with whether `action` was chosen; closing the
+/// notification counts as dismissing.
+fn show_alert(
+    source: Source,
+    since_ms: i64,
+    summary: String,
+    body: String,
+    action: (&'static str, String),
+    on_response: impl FnOnce(bool) + Send + 'static,
+) {
+    ALERTS.with_borrow_mut(|alerts| {
+        alerts.push(Alert {
+            source,
+            since_ms,
+            notification_id: None,
+        });
+    });
+
     std::thread::spawn(move || {
+        let (action_id, action_label) = action;
         let handle = Notification::new()
-            .summary(&t!("alarm-ringing"))
+            .summary(&summary)
             .body(&body)
             .appname("okshell")
             .urgency(Urgency::Critical)
             .timeout(Timeout::Never)
-            .action("snooze", &t!("alarm-snooze", minutes = SNOOZE_MINUTES))
+            .action(action_id, &action_label)
             .action("dismiss", &t!("alarm-dismiss"))
             .show();
         let handle = match handle {
             Ok(handle) => handle,
             Err(e) => {
-                error!("Failed to show the alarm notification: {e}");
+                error!("Failed to show a notification: {e}");
                 return;
             }
         };
 
         let id = handle.id();
-        glib::MainContext::default().invoke(move || notification_shown(since_ms, id));
+        glib::MainContext::default().invoke(move || notification_shown(source, since_ms, id));
 
-        handle.wait_for_action(|action| {
-            let snooze = action == "snooze";
-            glib::MainContext::default().invoke(move || {
-                // Closing also ends up here, when the alarm was stopped from
-                // the widget. By then another one may be ringing.
-                if !is_ringing(since_ms) {
-                    return;
-                }
-                if snooze {
-                    snooze_alarm();
-                } else {
-                    dismiss_alarm();
-                }
-            });
+        let mut response = None;
+        handle.wait_for_action(|id: &str| response = Some(id == action_id));
+        // Nothing if the connection was lost, which must not dismiss it.
+        let Some(chosen) = response else {
+            return;
+        };
+        glib::MainContext::default().invoke(move || {
+            // Closing also ends up here when it was dismissed from the widget.
+            // By then it may be ringing again.
+            if is_current(source, since_ms) {
+                on_response(chosen);
+            }
         });
     });
 }
 
-/// Stops the sound and closes the notification if the alarm they are for no
-/// longer rings.
-pub(crate) fn sync_ringing(alarms: &Alarms) {
-    let since_ms = alarms.ringing.as_ref().map(|r| r.since_ms);
-    let stopped = RINGING.with_borrow_mut(|alert| alert.take_if(|a| Some(a.since_ms) != since_ms));
-    if let Some(id) = stopped.and_then(|alert| alert.notification_id) {
+/// Starts or stops the sound, and closes notifications that are no longer
+/// needed.
+pub(crate) fn sync_ringing(state: &TimersState) {
+    let ringing = state.ringing_tool().is_some();
+    SOUND.with_borrow_mut(|sound| {
+        if !ringing {
+            *sound = None;
+        } else if sound.is_none() {
+            *sound = Some(okshell_sounds::play_alarm());
+        }
+    });
+
+    let alarm = state.alarms.ringing.as_ref().map(|r| r.since_ms);
+    // The timer's stays up after the sound has stopped.
+    let timer = match state.timer.status {
+        TimerStatus::Finished { ended_at_ms, .. } => Some(ended_at_ms),
+        _ => None,
+    };
+    let outdated: Vec<Alert> = ALERTS.with_borrow_mut(|alerts| {
+        alerts
+            .extract_if(.., |alert| {
+                let current = match alert.source {
+                    Source::Alarm => alarm,
+                    Source::Timer => timer,
+                };
+                current != Some(alert.since_ms)
+            })
+            .collect()
+    });
+    for id in outdated.iter().filter_map(|alert| alert.notification_id) {
         close_notification(id);
     }
 }
 
-fn notification_shown(since_ms: i64, id: u32) {
-    let still_ringing = RINGING.with_borrow_mut(|alert| {
-        let alert = alert.as_mut().filter(|a| a.since_ms == since_ms);
+fn notification_shown(source: Source, since_ms: i64, id: u32) {
+    let still_needed = ALERTS.with_borrow_mut(|alerts| {
+        let alert = alerts
+            .iter_mut()
+            .find(|a| a.source == source && a.since_ms == since_ms);
         alert.map(|a| a.notification_id = Some(id)).is_some()
     });
-    if !still_ringing {
+    if !still_needed {
         close_notification(id);
     }
 }
@@ -154,8 +232,12 @@ fn close_notification(id: u32) {
     }
 }
 
-fn is_ringing(since_ms: i64) -> bool {
-    RINGING.with_borrow(|alert| alert.as_ref().is_some_and(|a| a.since_ms == since_ms))
+fn is_current(source: Source, since_ms: i64) -> bool {
+    ALERTS.with_borrow(|alerts| {
+        alerts
+            .iter()
+            .any(|a| a.source == source && a.since_ms == since_ms)
+    })
 }
 
 fn configured_time(time: AlarmTime) -> String {

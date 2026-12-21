@@ -38,6 +38,13 @@ pub fn timers_state() -> ArcRwSignal<TimersState> {
 /// Picks up what was running when the shell last closed. Call once at
 /// startup, on the GTK main thread like everything else in this module.
 pub fn start() {
+    STATE.with_untracked(|s| {
+        alerts::sync_ringing(s);
+        // It was ringing when the shell closed.
+        if s.timer.is_ringing() {
+            alerts::timer_ringing(&s.timer);
+        }
+    });
     schedule_check();
 }
 
@@ -133,7 +140,7 @@ fn change(f: impl FnOnce(&mut TimersState)) {
     if let Err(e) = save(&STATE.get_untracked()) {
         error!("Failed to save timers: {e}");
     }
-    STATE.with_untracked(|s| alerts::sync_ringing(&s.alarms));
+    STATE.with_untracked(|s| alerts::sync_ringing(s));
     schedule_check();
 }
 
@@ -142,7 +149,7 @@ fn change(f: impl FnOnce(&mut TimersState)) {
 fn check_interval(state: &TimersState) -> Option<Duration> {
     let counting = state.timer.is_running()
         || state.pomodoro.timer.is_running()
-        || state.alarms.ringing.is_some();
+        || state.ringing_tool().is_some();
     if counting {
         Some(COUNTDOWN_CHECK_INTERVAL)
     } else if state.alarms.list.iter().any(|a| a.is_on()) {
@@ -174,7 +181,7 @@ fn check_due() {
     let before = STATE.get_untracked();
     let mut state = before.clone();
 
-    let timer = state.timer.finish_if_due(now);
+    let timer = state.timer.advance(now, MISSED_AFTER_MS);
     let phase = state.pomodoro.advance(now);
     let alarms = state
         .alarms
@@ -185,8 +192,12 @@ fn check_due() {
         change(|s| *s = state.clone());
     }
 
-    if let Some(late_ms) = timer {
-        alerts::timer_finished(late_ms > MISSED_AFTER_MS);
+    if timer.is_some() {
+        if state.timer.is_ringing() {
+            alerts::timer_ringing(&state.timer);
+        } else {
+            alerts::timer_missed();
+        }
     }
     if let Some(late_ms) = phase {
         alerts::pomodoro_phase_started(state.pomodoro.phase, late_ms > MISSED_AFTER_MS);

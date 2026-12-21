@@ -2,8 +2,9 @@ use relm4::gtk::glib;
 use serde::{Deserialize, Serialize};
 
 pub const SNOOZE_MINUTES: i64 = 10;
-/// An alarm nobody reacts to stops after this long and counts as missed.
-const RING_LIMIT_MS: i64 = 5 * 60_000;
+/// Stop ringing after this long if nobody reacts. An alarm then counts as
+/// missed.
+pub(crate) const RING_LIMIT_MS: i64 = 5 * 60_000;
 const HOUR_MS: i64 = 3_600_000;
 
 /// What the user sets for an alarm.

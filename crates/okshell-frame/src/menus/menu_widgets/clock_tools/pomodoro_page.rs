@@ -121,7 +121,9 @@ impl SimpleComponent for PomodoroPageModel {
                         add_css_class: "label-medium-bold-primary",
                         #[watch]
                         set_label: &match model.pomodoro.timer.status {
-                            TimerStatus::Idle => t!("clock-tools-start"),
+                            TimerStatus::Idle | TimerStatus::Finished { .. } => {
+                                t!("clock-tools-start")
+                            }
                             TimerStatus::Running { .. } => t!("clock-tools-pause"),
                             TimerStatus::Paused { .. } => t!("clock-tools-resume"),
                         },
@@ -178,7 +180,7 @@ impl SimpleComponent for PomodoroPageModel {
             PomodoroPageInput::Tick => {}
             PomodoroPageInput::MappedChanged(mapped) => self.mapped = mapped,
             PomodoroPageInput::StartPauseClicked => match self.pomodoro.timer.status {
-                TimerStatus::Idle => start_pomodoro(self.settings),
+                TimerStatus::Idle | TimerStatus::Finished { .. } => start_pomodoro(self.settings),
                 TimerStatus::Running { .. } => pause_pomodoro(),
                 TimerStatus::Paused { .. } => resume_pomodoro(),
             },

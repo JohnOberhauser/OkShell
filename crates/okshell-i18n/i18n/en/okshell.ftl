@@ -707,6 +707,9 @@ world-clock-no-timezones = No timezone data was found on this system.
 # Notification shown when the timer runs out.
 timer-finished = Timer finished
 timer-finished-missed = It ran out while the computer was asleep or OkShell was closed.
+# On the timer page and its notification, once the timer has run out.
+timer-times-up = Time's up
+timer-restart = Restart
 
 alarm-add = Add alarm
 alarm-none = No alarms

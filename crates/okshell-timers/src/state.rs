@@ -4,7 +4,7 @@
 //! Running tools store wall clock times (Unix milliseconds) instead of a
 //! counter, so they stay right across suspend and shell restarts.
 
-use crate::alarm::Alarms;
+use crate::alarm::{Alarms, RING_LIMIT_MS};
 use crate::pomodoro::Pomodoro;
 use serde::{Deserialize, Serialize};
 
@@ -36,22 +36,33 @@ pub struct TimersState {
 
 impl TimersState {
     /// Whether something is going on with the tool. For alarms that is ringing
-    /// or being snoozed, not just being set.
+    /// or being snoozed, not just being set. A timer that ended counts until it
+    /// is dismissed.
     pub fn is_running(&self, tool: ClockTool) -> bool {
         match tool {
             ClockTool::Clock => false,
             ClockTool::Alarm => self.alarms.is_active(),
-            ClockTool::Timer => self.timer.is_running(),
+            ClockTool::Timer => self.timer.is_running() || self.timer.is_finished(),
             ClockTool::Stopwatch => self.stopwatch.is_running(),
             ClockTool::Pomodoro => self.pomodoro.timer.is_running(),
         }
     }
 
-    /// The tool to show when a menu opens: a ringing alarm, or else a running
+    pub fn ringing_tool(&self) -> Option<ClockTool> {
+        if self.alarms.ringing.is_some() {
+            Some(ClockTool::Alarm)
+        } else if self.timer.is_ringing() {
+            Some(ClockTool::Timer)
+        } else {
+            None
+        }
+    }
+
+    /// The tool to show when a menu opens: a ringing one, or else a running
     /// tool if there is any, preferring the last used, otherwise the last used.
     pub fn tool_to_show(&self) -> ClockTool {
-        if self.alarms.ringing.is_some() {
-            return ClockTool::Alarm;
+        if let Some(tool) = self.ringing_tool() {
+            return tool;
         }
         [
             self.last_tool,
@@ -76,6 +87,11 @@ pub enum TimerStatus {
     Paused {
         remaining_ms: i64,
     },
+    /// Ran out and not dismissed yet.
+    Finished {
+        ended_at_ms: i64,
+        ringing: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +113,14 @@ impl Default for Timer {
 impl Timer {
     pub fn is_running(&self) -> bool {
         matches!(self.status, TimerStatus::Running { .. })
+    }
+
+    pub fn is_finished(&self) -> bool {
+        matches!(self.status, TimerStatus::Finished { .. })
+    }
+
+    pub fn is_ringing(&self) -> bool {
+        matches!(self.status, TimerStatus::Finished { ringing: true, .. })
     }
 
     pub(crate) fn start(&mut self, duration_ms: i64, now_ms: i64) {
@@ -130,10 +154,38 @@ impl Timer {
     pub(crate) fn finish_if_due(&mut self, now_ms: i64) -> Option<i64> {
         match self.status {
             TimerStatus::Running { ends_at_ms } if ends_at_ms <= now_ms => {
-                self.status = TimerStatus::Idle;
+                self.status = TimerStatus::Finished {
+                    ended_at_ms: ends_at_ms,
+                    ringing: false,
+                };
                 Some(now_ms - ends_at_ms)
             }
             _ => None,
+        }
+    }
+
+    /// Ends the timer if its time is up, and rings unless that was more than
+    /// `missed_after_ms` ago. Returns how long ago it ended when it just did.
+    pub(crate) fn advance(&mut self, now_ms: i64, missed_after_ms: i64) -> Option<i64> {
+        let ended = self.finish_if_due(now_ms);
+        if let TimerStatus::Finished {
+            ended_at_ms,
+            ringing,
+        } = &mut self.status
+        {
+            match ended {
+                Some(late_ms) => *ringing = late_ms <= missed_after_ms,
+                None => *ringing &= now_ms - *ended_at_ms < RING_LIMIT_MS,
+            }
+        }
+        ended
+    }
+
+    /// How long ago it ended, while it has not been dismissed.
+    pub fn overdue_ms(&self, now_ms: i64) -> i64 {
+        match self.status {
+            TimerStatus::Finished { ended_at_ms, .. } => (now_ms - ended_at_ms).max(0),
+            _ => 0,
         }
     }
 
@@ -142,6 +194,7 @@ impl Timer {
             TimerStatus::Idle => self.duration_ms,
             TimerStatus::Running { ends_at_ms } => ends_at_ms - now_ms,
             TimerStatus::Paused { remaining_ms } => remaining_ms,
+            TimerStatus::Finished { .. } => 0,
         };
         // The clock can be set back while the timer runs.
         remaining.clamp(0, self.duration_ms.max(0))
@@ -215,8 +268,46 @@ mod tests {
         assert_eq!(timer.finish_if_due(59_999), None);
         assert_eq!(timer.finish_if_due(61_000), Some(1_000));
         assert_eq!(timer.finish_if_due(62_000), None);
-        assert_eq!(timer.status, TimerStatus::Idle);
+        assert!(timer.is_finished());
         assert_eq!(timer.duration_ms, 60_000);
+        timer.reset();
+        assert_eq!(timer.status, TimerStatus::Idle);
+    }
+
+    #[test]
+    fn finished_timer_rings_until_the_limit_but_stays_finished() {
+        let mut timer = Timer::default();
+        timer.start(60_000, 0);
+        assert_eq!(timer.advance(60_100, 60_000), Some(100));
+        assert!(timer.is_ringing());
+        assert_eq!(timer.advance(60_000 + RING_LIMIT_MS - 1, 60_000), None);
+        assert!(timer.is_ringing());
+        assert_eq!(timer.advance(60_000 + RING_LIMIT_MS, 60_000), None);
+        assert!(!timer.is_ringing() && timer.is_finished());
+        assert_eq!(timer.overdue_ms(1_060_000), 1_000_000);
+    }
+
+    #[test]
+    fn missed_timer_does_not_ring() {
+        let mut timer = Timer::default();
+        timer.start(60_000, 0);
+        assert_eq!(timer.advance(200_000, 60_000), Some(140_000));
+        assert!(timer.is_finished() && !timer.is_ringing());
+        assert_eq!(timer.advance(201_000, 60_000), None);
+        assert!(!timer.is_ringing());
+    }
+
+    #[test]
+    fn ringing_tool_is_shown_first() {
+        let mut state = TimersState {
+            last_tool: ClockTool::Stopwatch,
+            ..Default::default()
+        };
+        state.stopwatch.start(0);
+        state.timer.start(1_000, 0);
+        assert_eq!(state.tool_to_show(), ClockTool::Stopwatch);
+        state.timer.advance(1_000, 60_000);
+        assert_eq!(state.tool_to_show(), ClockTool::Timer);
     }
 
     #[test]
