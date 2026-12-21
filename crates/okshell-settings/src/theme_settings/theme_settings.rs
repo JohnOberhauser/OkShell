@@ -1,5 +1,7 @@
 use crate::settings_navigator::SettingsNavigator;
+use crate::theme_settings::custom_theme_edit::editable_theme;
 use crate::theme_settings::theme_colors::{ThemeColorsInit, ThemeColorsModel};
+use crate::theme_settings::theme_editor::{ThemeEditorInit, ThemeEditorModel};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
@@ -7,13 +9,14 @@ use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::common::{ContrastFilterStrength, ThemeFilterStrength};
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{
-    FontStoreFields, IconsStoreFields, MatugenContrast, MatugenMode, MatugenPreference,
-    MatugenStoreFields, MatugenType, SizingStoreFields, ThemeAttributesStoreFields,
-    ThemeStoreFields, Themes, WindowOpacity,
+    CustomTheme, CustomThemeId, FontStoreFields, IconsStoreFields, MatugenContrast, MatugenMode,
+    MatugenPreference, MatugenStoreFields, MatugenType, SizingStoreFields,
+    ThemeAttributesStoreFields, ThemeStoreFields, Themes, WindowOpacity,
 };
 use okshell_i18n::t;
 use okshell_matugen::static_theme_mapping::theme_definition;
 use okshell_style::user_css::style_utils::list_available_styles;
+use reactive_graph::graph::untrack;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::glib::types::StaticType;
@@ -21,7 +24,7 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, ListModelExt, OrientableE
 use relm4::prelude::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use tracing::error;
 
 /// Height of the theme card grid; it scrolls past this. Roughly 2–3 rows of cards.
@@ -59,7 +62,9 @@ pub(crate) struct ThemeSettingsModel {
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
     /// The theme of each card, in order.
     themes: Vec<Themes>,
-    duplicate_failed: bool,
+    create_failed: bool,
+    /// Mistakes in theme files, one per line.
+    theme_problems: String,
     current_theme: Themes,
     _effects: EffectScope,
 }
@@ -80,7 +85,9 @@ pub(crate) enum ThemeSettingsInput {
     ThemeSelected(Themes),
     /// Opens the page for reassigning the current theme's colors.
     OpenColors,
-    /// Saves the current theme as a new custom theme and selects it.
+    /// Creates a custom theme from a small neutral one.
+    New,
+    /// Creates a custom theme that looks like the current one.
     Duplicate,
     ResetNavigation,
     CssFileSelected(Option<String>),
@@ -106,6 +113,7 @@ pub(crate) enum ThemeSettingsInput {
     ThemeEffect(Themes),
     OverridesEffect,
     CustomThemesEffect,
+    ThemeProblemsEffect(String),
     PrimaryFontEffect(String),
     SecondaryFontEffect(String),
     TertiaryFontEffect(String),
@@ -211,16 +219,22 @@ impl Component for ThemeSettingsModel {
 
                                     gtk::Label {
                                         set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: &t!("theme-customize-colors"),
+                                        #[watch]
+                                        set_label: &match &model.current_theme {
+                                            Themes::Custom(_) => t!("theme-editor-title"),
+                                            _ => t!("theme-customize-colors"),
+                                        },
                                         set_halign: gtk::Align::Start,
                                     },
                                     gtk::Label {
                                         set_css_classes: &["label-small", "settings-row-subtitle"],
                                         #[watch]
-                                        set_label: &if theme_definition(&model.current_theme).is_some() {
-                                            t!("theme-customize-colors-description")
-                                        } else {
-                                            t!("theme-customize-colors-unavailable")
+                                        set_label: &match &model.current_theme {
+                                            Themes::Custom(_) => t!("theme-editor-description"),
+                                            theme if theme_definition(theme).is_some() => {
+                                                t!("theme-customize-colors-description")
+                                            }
+                                            _ => t!("theme-customize-colors-unavailable"),
                                         },
                                         set_halign: gtk::Align::Start,
                                         set_xalign: 0.0,
@@ -248,13 +262,17 @@ impl Component for ThemeSettingsModel {
 
                                 gtk::Label {
                                     set_css_classes: &["label-medium", "settings-row-title"],
-                                    set_label: &t!("theme-duplicate"),
+                                    set_label: &t!("theme-create"),
                                     set_halign: gtk::Align::Start,
                                 },
                                 gtk::Label {
                                     set_css_classes: &["label-small", "settings-row-subtitle"],
                                     #[watch]
-                                    set_label: &model.duplicate_description(),
+                                    set_label: &if model.create_failed {
+                                        t!("theme-create-failed")
+                                    } else {
+                                        t!("theme-create-description")
+                                    },
                                     set_halign: gtk::Align::Start,
                                     set_xalign: 0.0,
                                     set_wrap: true,
@@ -264,7 +282,15 @@ impl Component for ThemeSettingsModel {
 
                             gtk::Button {
                                 set_css_classes: &["label-medium", "ok-button-surface-container-low"],
-                                set_label: &t!("theme-duplicate-button"),
+                                set_label: &t!("theme-create-new"),
+                                set_valign: gtk::Align::Center,
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(ThemeSettingsInput::New);
+                                },
+                            },
+                            gtk::Button {
+                                set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                set_label: &t!("common-duplicate"),
                                 set_valign: gtk::Align::Center,
                                 #[watch]
                                 set_sensitive: theme_definition(&model.current_theme).is_some(),
@@ -273,6 +299,18 @@ impl Component for ThemeSettingsModel {
                                 },
                             },
                         },
+                    },
+
+                    gtk::Label {
+                        set_css_classes: &["label-small", "settings-error"],
+                        #[watch]
+                        set_visible: !model.theme_problems.is_empty(),
+                        #[watch]
+                        set_label: &model.theme_problems,
+                        set_halign: gtk::Align::Start,
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                     },
                 },
 
@@ -1312,6 +1350,21 @@ impl Component for ThemeSettingsModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let problems = custom_themes()
+                .problems()
+                .iter()
+                .flat_map(|(id, problems)| {
+                    problems
+                        .iter()
+                        .map(move |problem| format!("{}.yaml: {problem}", id.as_str()))
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            sender_clone.input(ThemeSettingsInput::ThemeProblemsEffect(problems));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let config = config_manager().config();
             let value = config.theme().attributes().font().primary().get();
             sender_clone.input(ThemeSettingsInput::PrimaryFontEffect(value));
@@ -1481,7 +1534,8 @@ impl Component for ThemeSettingsModel {
                 .get(),
             theme_cards: None,
             themes: Vec::new(),
-            duplicate_failed: false,
+            create_failed: false,
+            theme_problems: String::new(),
             current_theme: config_manager().config().theme().theme().get_untracked(),
             _effects: effects,
         };
@@ -1593,14 +1647,21 @@ impl Component for ThemeSettingsModel {
             ThemeSettingsInput::ThemeSelected(theme) => {
                 self.select_theme(theme);
             }
-            ThemeSettingsInput::Duplicate => match duplicate_theme(&self.current_theme) {
-                Ok(theme) => self.select_theme(theme),
-                Err(e) => {
-                    error!("failed to duplicate the theme: {e}");
-                    self.duplicate_failed = true;
-                }
-            },
+            ThemeSettingsInput::New => {
+                let theme = CustomTheme::starter(t!("theme-new-name"));
+                self.edit_new_theme(custom_themes().create(theme));
+            }
+            ThemeSettingsInput::Duplicate => {
+                self.edit_new_theme(duplicate_theme(&self.current_theme));
+            }
+            ThemeSettingsInput::ThemeProblemsEffect(problems) => {
+                self.theme_problems = problems;
+            }
             ThemeSettingsInput::OpenColors => {
+                if let Themes::Custom(id) = &self.current_theme {
+                    self.open_editor(id);
+                    return;
+                }
                 let page = ThemeColorsModel::builder()
                     .launch(ThemeColorsInit {
                         theme: self.current_theme.clone(),
@@ -1622,8 +1683,10 @@ impl Component for ThemeSettingsModel {
                 }
             }
             ThemeSettingsInput::CustomThemesEffect => {
-                // The color pages list the palette as it was when they opened.
-                if matches!(self.current_theme, Themes::Custom(_)) {
+                // The editor follows changes to its theme, but not its removal.
+                if matches!(self.current_theme, Themes::Custom(_))
+                    && theme_definition(&self.current_theme).is_none()
+                {
                     self.navigator.pop_to_root();
                 }
                 if self.themes != Themes::available() {
@@ -1760,7 +1823,7 @@ impl ThemeSettingsModel {
         if let Some(theme_cards) = &self.theme_cards {
             theme_cards.broadcast(ThemeCardInput::SelectionChanged(theme.clone()));
         }
-        self.duplicate_failed = false;
+        self.create_failed = false;
         self.current_theme = theme;
     }
 
@@ -1776,22 +1839,38 @@ impl ThemeSettingsModel {
         }
     }
 
-    fn duplicate_description(&self) -> String {
-        if self.duplicate_failed {
-            return t!("theme-duplicate-failed");
+    /// Selects a theme that was just created and opens it in the editor.
+    fn edit_new_theme(&mut self, created: io::Result<CustomThemeId>) {
+        match created {
+            Ok(id) => {
+                self.select_theme(Themes::Custom(id.clone()));
+                self.open_editor(&id);
+            }
+            Err(e) => {
+                error!("failed to create a theme: {e}");
+                self.create_failed = true;
+            }
         }
-        match &self.current_theme {
-            Themes::Custom(id) => t!(
-                "theme-duplicate-custom-description",
-                path = display_path(&custom_themes().path(id))
-            ),
-            _ => t!("theme-duplicate-description"),
-        }
+    }
+
+    fn open_editor(&self, id: &CustomThemeId) {
+        let Some(theme) = untrack(|| editable_theme(id)) else {
+            return;
+        };
+        let page = ThemeEditorModel::builder()
+            .launch(ThemeEditorInit {
+                id: id.clone(),
+                theme,
+                navigator: self.navigator.clone(),
+            })
+            .detach();
+        self.navigator
+            .push_controller(&t!("theme-editor-title"), None, page);
     }
 }
 
 /// Saves `theme`, with the user's color changes, as a new custom theme.
-fn duplicate_theme(theme: &Themes) -> io::Result<Themes> {
+fn duplicate_theme(theme: &Themes) -> io::Result<CustomThemeId> {
     let overrides = config_manager()
         .config()
         .theme()
@@ -1801,15 +1880,7 @@ fn duplicate_theme(theme: &Themes) -> io::Result<Themes> {
         .ok_or_else(|| io::Error::other(format!("{theme:?} has no fixed colors")))?
         .with_overrides(overrides.for_theme(theme))
         .to_custom(t!("theme-duplicate-name", name = theme.label()));
-    Ok(Themes::Custom(custom_themes().create(copy)?))
-}
-
-/// `path` with the home directory shortened to `~`.
-fn display_path(path: &Path) -> String {
-    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(Path::to_path_buf)) {
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
-    }
+    custom_themes().create(copy)
 }
 
 fn available_shell_icon_themes() -> Vec<String> {

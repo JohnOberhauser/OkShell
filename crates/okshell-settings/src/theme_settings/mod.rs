@@ -1,4 +1,10 @@
+mod color_link_row;
+mod color_plane;
 mod color_swatch;
+mod custom_theme_edit;
+mod palette_color_editor;
 mod theme_color_picker;
 mod theme_colors;
+mod theme_editor;
 pub mod theme_settings;
+mod theme_slot_picker;

@@ -4,14 +4,17 @@ You can make your own color schemes. Each one is a YAML file in `~/.config/okshe
 
 ## Creating a theme
 
-The easiest way is to start from a theme you like:
+1. Go to `Settings` -> `Theme`.
+2. Under `Make your own`, click `New` to start from a small neutral theme, or `Duplicate` to start from a copy of the
+   selected one, including any colors you customized.
+3. Change its name, its palette, and which color is used where.
 
-1. Go to `Settings` -> `Theme` and select it.
-2. Click `Duplicate`. This saves a copy, including any colors you customized, and selects it.
-3. Edit the file. The path is shown next to the `Duplicate` button.
+Every change is saved and applied right away. To come back later, select the theme and click `Edit color scheme`.
 
-Changes show up when you save the file.
 Your themes are listed with the built-in ones, and you can share them by sharing the file.
+
+You can also edit the file by hand. Changes show up when you save it.
+Editing a theme in settings rewrites its file, so comments in it are lost.
 
 ## File format
 
@@ -57,6 +60,6 @@ theme:
 
 ## If something is wrong
 
-Problems with theme files are written to the log.
+Problems with theme files are shown on the `Theme` page in settings, and written to the log.
 Colors that can't be used are skipped.
 If the file can't be read at all, OkShell keeps using the last version that worked, or the default colors after a restart.

@@ -84,6 +84,10 @@
     color: var(--on-surface-variant);
 }
 
+.settings-error {
+    color: var(--error);
+}
+
 // Widget lists: every widget row gets a divider, since the "Add widget" row
 // always follows inside the same group.
 .settings-widget-list > .settings-row {

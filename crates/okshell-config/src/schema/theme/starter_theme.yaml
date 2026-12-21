@@ -1,0 +1,33 @@
+palette:
+  BACKGROUND: "#17181C"
+  TEXT: "#E6E7EB"
+  SUBTLE_TEXT: "#B4B7C0"
+  BORDER: "#7C808C"
+  SUBTLE_BORDER: "#4A4D57"
+  RED: "#EF7A7F"
+  ORANGE: "#EFA06B"
+  YELLOW: "#E8C872"
+  GREEN: "#8FCB8B"
+  CYAN: "#78C9C9"
+  BLUE: "#7FB0F5"
+  PURPLE: "#B79CF2"
+  BROWN: "#C49A78"
+roles:
+  primary: BLUE
+  secondary: PURPLE
+  tertiary: CYAN
+  error: RED
+  surface: BACKGROUND
+  on_surface: TEXT
+  on_surface_variant: SUBTLE_TEXT
+  outline: BORDER
+  outline_variant: SUBTLE_BORDER
+base16:
+  red: RED
+  orange: ORANGE
+  yellow: YELLOW
+  green: GREEN
+  cyan: CYAN
+  blue: BLUE
+  purple: PURPLE
+  brown: BROWN

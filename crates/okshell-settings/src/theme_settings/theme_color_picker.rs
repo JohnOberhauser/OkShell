@@ -120,24 +120,24 @@ impl Component for ThemeColorPickerModel {
                     .update_config(|config| config.theme.overrides.set(theme, role, name));
             }
             ThemeColorPickerInput::ColorEffect(color) => {
-                self.rows.broadcast(color.current);
+                self.rows.broadcast(Some(color.current));
             }
         }
     }
 }
 
 #[derive(Debug)]
-struct ColorRowModel {
-    color: PaletteColor,
-    is_default: bool,
-    is_selected: bool,
+pub(super) struct ColorRowModel {
+    pub(super) color: PaletteColor,
+    pub(super) is_default: bool,
+    pub(super) is_selected: bool,
 }
 
-#[relm4::factory]
+#[relm4::factory(pub(super))]
 impl FactoryComponent for ColorRowModel {
     type Init = ColorRowModel;
     /// The color that is now selected.
-    type Input = PaletteColor;
+    type Input = Option<PaletteColor>;
     type Output = PaletteColor;
     type CommandOutput = ();
     type ParentWidget = gtk::Box;
@@ -203,6 +203,6 @@ impl FactoryComponent for ColorRowModel {
     }
 
     fn update(&mut self, selected: Self::Input, _sender: FactorySender<Self>) {
-        self.is_selected = self.color == selected;
+        self.is_selected = selected.as_ref() == Some(&self.color);
     }
 }

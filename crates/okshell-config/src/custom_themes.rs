@@ -13,7 +13,7 @@ use reactive_graph::prelude::{Get, GetUntracked, Set};
 use reactive_graph::signal::ArcRwSignal;
 use tracing::{error, info, warn};
 
-use crate::config_utils::is_relevant_config_event;
+use crate::config_utils::{is_relevant_config_event, persist_config_layer};
 use crate::paths::themes_dir;
 use crate::schema::theme::{CustomTheme, CustomThemeId, Themes};
 
@@ -21,19 +21,27 @@ use crate::schema::theme::{CustomTheme, CustomThemeId, Themes};
 const DEBOUNCE: Duration = Duration::from_millis(200);
 
 type ThemeMap = BTreeMap<CustomThemeId, CustomTheme>;
+/// What is wrong with each theme file that isn't fine.
+type ProblemMap = BTreeMap<CustomThemeId, Vec<String>>;
 
 pub struct CustomThemes {
     themes: ArcRwSignal<Arc<ThemeMap>>,
-    /// Held while loading, so an older read can't replace a newer one.
+    problems: ArcRwSignal<Arc<ProblemMap>>,
+    /// Held while loading, so an older read can't replace a newer one, and while
+    /// saving.
     loading: Mutex<()>,
 }
 
 static CUSTOM_THEMES: OnceLock<CustomThemes> = OnceLock::new();
 
 pub fn custom_themes() -> &'static CustomThemes {
-    CUSTOM_THEMES.get_or_init(|| CustomThemes {
-        themes: ArcRwSignal::new(Arc::new(load_themes(&themes_dir(), &ThemeMap::new()))),
-        loading: Mutex::new(()),
+    CUSTOM_THEMES.get_or_init(|| {
+        let (themes, problems) = load_themes(&themes_dir(), &ThemeMap::new());
+        CustomThemes {
+            themes: ArcRwSignal::new(Arc::new(themes)),
+            problems: ArcRwSignal::new(Arc::new(problems)),
+            loading: Mutex::new(()),
+        }
     })
 }
 
@@ -57,6 +65,11 @@ impl CustomThemes {
         }
     }
 
+    /// Problems found in theme files, for showing to the user. Tracked by effects.
+    pub fn problems(&self) -> Arc<ProblemMap> {
+        self.problems.get()
+    }
+
     pub fn path(&self, id: &CustomThemeId) -> PathBuf {
         theme_path(&themes_dir(), id)
     }
@@ -69,10 +82,34 @@ impl CustomThemes {
         Ok(id)
     }
 
-    fn reload(&self) {
+    /// Changes a theme's file. Starts from what is in the file now, and fails
+    /// rather than overwrite one that can't be read.
+    pub fn update(
+        &self,
+        id: &CustomThemeId,
+        change: impl FnOnce(&mut CustomTheme),
+    ) -> io::Result<()> {
+        {
+            let _loading = self.loading.lock().unwrap_or_else(|e| e.into_inner());
+            update_theme(&self.path(id), change)?;
+        }
+        self.reload();
+        Ok(())
+    }
+
+    /// Deletes a theme's file. The theme stays loaded until the next `reload`, so
+    /// that callers can switch to another one first.
+    pub fn delete(&self, id: &CustomThemeId) -> io::Result<()> {
+        fs::remove_file(self.path(id))
+    }
+
+    pub fn reload(&self) {
         let _loading = self.loading.lock().unwrap_or_else(|e| e.into_inner());
         let current = self.get_untracked();
-        let themes = load_themes(&themes_dir(), &current);
+        let (themes, problems) = load_themes(&themes_dir(), &current);
+        if problems != *self.problems.get_untracked() {
+            self.problems.set(Arc::new(problems));
+        }
         if themes != *current {
             self.themes.set(Arc::new(themes));
             info!("Custom themes reloaded");
@@ -130,10 +167,11 @@ fn theme_path(dir: &Path, id: &CustomThemeId) -> PathBuf {
 
 /// Loads every theme in `dir`. A file that no longer loads keeps its version from
 /// `previous`, so a mistake while editing doesn't drop the theme.
-fn load_themes(dir: &Path, previous: &ThemeMap) -> ThemeMap {
+fn load_themes(dir: &Path, previous: &ThemeMap) -> (ThemeMap, ProblemMap) {
     let mut themes = ThemeMap::new();
+    let mut all_problems = ProblemMap::new();
     let Ok(entries) = fs::read_dir(dir) else {
-        return themes;
+        return (themes, all_problems);
     };
 
     for path in entries.flatten().map(|entry| entry.path()) {
@@ -150,20 +188,37 @@ fn load_themes(dir: &Path, previous: &ThemeMap) -> ThemeMap {
             .and_then(|yaml| CustomTheme::parse(&yaml));
         match parsed {
             Ok((theme, problems)) => {
-                for problem in problems {
+                for problem in &problems {
                     warn!("{}: {problem}", path.display());
+                }
+                if !problems.is_empty() {
+                    all_problems.insert(id.clone(), problems);
                 }
                 themes.insert(id, theme);
             }
             Err(e) => {
                 error!("{}: {e}", path.display());
                 if let Some(theme) = previous.get(&id) {
-                    themes.insert(id, theme.clone());
+                    themes.insert(id.clone(), theme.clone());
                 }
+                all_problems.insert(id, vec![e]);
             }
         }
     }
-    themes
+    (themes, all_problems)
+}
+
+fn update_theme(path: &Path, change: impl FnOnce(&mut CustomTheme)) -> io::Result<()> {
+    let yaml = fs::read_to_string(path)?;
+    let (mut theme, _) = CustomTheme::parse(&yaml).map_err(io::Error::other)?;
+    let before = theme.clone();
+    change(&mut theme);
+    if theme == before {
+        return Ok(());
+    }
+    // Follow symlinks, so themes kept in a dotfiles repository stay links.
+    persist_config_layer(&theme, &fs::canonicalize(path)?)
+        .map_err(|e| io::Error::other(e.to_string()))
 }
 
 fn create_theme(dir: &Path, mut theme: CustomTheme) -> io::Result<CustomThemeId> {
@@ -236,15 +291,18 @@ mod tests {
         let file = dir.0.join("mine.yaml");
         fs::write(&file, YAML).unwrap();
         fs::write(dir.0.join("notes.txt"), "not a theme").unwrap();
-        let loaded = load_themes(&dir.0, &ThemeMap::new());
+        let (loaded, problems) = load_themes(&dir.0, &ThemeMap::new());
         assert_eq!(loaded.len(), 1);
+        assert!(problems.is_empty());
 
         fs::write(&file, "palette: [").unwrap();
-        assert_eq!(load_themes(&dir.0, &loaded), loaded);
-        assert!(load_themes(&dir.0, &ThemeMap::new()).is_empty());
+        let (kept, problems) = load_themes(&dir.0, &loaded);
+        assert_eq!(kept, loaded);
+        assert_eq!(problems.len(), 1);
+        assert!(load_themes(&dir.0, &ThemeMap::new()).0.is_empty());
 
         fs::remove_file(&file).unwrap();
-        assert!(load_themes(&dir.0, &loaded).is_empty());
+        assert!(load_themes(&dir.0, &loaded).0.is_empty());
     }
 
     #[test]
@@ -258,8 +316,26 @@ mod tests {
         assert_eq!(first.as_str(), "rosé-copy");
         assert_eq!(second.as_str(), "rosé-copy-2");
 
-        let loaded = load_themes(&dir.0, &ThemeMap::new());
+        let (loaded, _) = load_themes(&dir.0, &ThemeMap::new());
         assert_eq!(loaded[&first], theme);
         assert_eq!(loaded[&second].name.as_deref(), Some("Rosé: copy! 2"));
+    }
+
+    #[test]
+    fn updating_keeps_links_and_never_overwrites_a_broken_file() {
+        let dir = TestDir::new("update");
+        let target = dir.0.join("dotfiles.yaml");
+        let link = dir.0.join("mine.yaml");
+        fs::write(&target, YAML).unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        update_theme(&link, |theme| theme.name = Some("Renamed".to_string())).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        let (theme, _) = CustomTheme::parse(&fs::read_to_string(&target).unwrap()).unwrap();
+        assert_eq!(theme.name.as_deref(), Some("Renamed"));
+
+        fs::write(&target, "palette: [").unwrap();
+        assert!(update_theme(&link, |theme| theme.name = None).is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "palette: [");
     }
 }

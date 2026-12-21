@@ -103,14 +103,49 @@ theme-color-scheme-section = Color scheme
 theme-customize-colors = Customize colors
 theme-customize-colors-description = Choose which of this scheme's colors are used where.
 theme-customize-colors-unavailable = Default and Wallpaper have no fixed set of colors to choose from.
-theme-duplicate = Make your own
-theme-duplicate-description = Save a copy of this scheme as a file you can edit, in ~/.config/okshell/themes/.
-# $path is the theme's file, e.g. "~/.config/okshell/themes/dracula-copy.yaml".
-theme-duplicate-custom-description = Edit { $path } to change this scheme. Changes show up when you save.
-theme-duplicate-failed = The copy couldn't be saved. See the log for details.
-theme-duplicate-button = Duplicate
+theme-create = Make your own
+theme-create-description = Start a new scheme, or a copy of the selected one.
+theme-create-failed = The new scheme couldn't be saved. See the log for details.
+theme-create-new = New
+# The name a new color scheme starts with.
+theme-new-name = My scheme
 # The name of a duplicated color scheme. $name is the original's name.
 theme-duplicate-name = { $name } copy
+theme-editor-title = Edit color scheme
+theme-editor-description = Change this scheme's colors and where they are used.
+theme-editor-name = Name
+# $path is the scheme's file, e.g. "~/.config/okshell/themes/dracula-copy.yaml".
+theme-editor-file = Saved in { $path }
+theme-editor-save-failed = The change couldn't be saved: { $error }
+theme-editor-palette = Palette
+theme-editor-palette-note = Wallpapers and app icons are tinted with the whole palette, including colors that aren't used below.
+theme-editor-add-color = Add color
+theme-editor-edit-color = Edit color
+theme-editor-hex = Hex
+theme-editor-invalid-hex = Enter a color as six hex digits, like #1E1E2E.
+theme-editor-name-empty = Enter a name for the color.
+theme-editor-name-taken = Another color already has this name.
+theme-editor-unused = Not used
+theme-editor-delete-color = Delete color
+# $uses lists what uses the color, e.g. "Primary, Blue".
+theme-editor-delete-color-used = Used by { $uses }. To delete this color, choose another one for these first.
+theme-editor-roles = Roles
+theme-editor-base16 = Base16 colors
+theme-editor-base16-note = For terminals and other programs themed by Matugen.
+theme-editor-delete = Delete scheme
+theme-editor-delete-confirm = Delete this scheme and its file?
+theme-editor-delete-failed = The scheme couldn't be deleted: { $error }
+theme-container-tint = Container tint
+theme-container-tint-description = Gives cards and panels the hue of another color. Useful when the surface has none, like pure black.
+theme-container-tint-none = Same as surface
+theme-hue-red = Red
+theme-hue-orange = Orange
+theme-hue-yellow = Yellow
+theme-hue-green = Green
+theme-hue-cyan = Cyan
+theme-hue-blue = Blue
+theme-hue-purple = Purple
+theme-hue-brown = Brown
 theme-colors-note = All other colors, such as containers and text on buttons, are worked out from these.
 theme-colors-reset-all = Reset all
 theme-colors-default = Default
