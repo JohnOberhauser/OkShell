@@ -43,12 +43,12 @@ impl Component for NetworkUsageConfigModel {
 
                     gtk::Label {
                         set_css_classes: &["label-medium", "settings-row-title"],
-                        set_label: &t!("bar-network-usage-max-speed"),
+                        set_label: &t!("network-usage-max-speed"),
                         set_halign: gtk::Align::Start,
                     },
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-row-subtitle"],
-                        set_label: &t!("bar-network-usage-max-speed-description"),
+                        set_label: &t!("network-usage-max-speed-description"),
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,

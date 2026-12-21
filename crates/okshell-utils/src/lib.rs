@@ -15,6 +15,7 @@ pub mod launch;
 pub mod logout;
 pub mod media;
 pub mod network;
+pub mod network_usage;
 pub mod notifications;
 pub mod power_profile;
 pub mod reboot;

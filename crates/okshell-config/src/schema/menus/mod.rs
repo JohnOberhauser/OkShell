@@ -10,6 +10,7 @@ use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::schema::bars::NetworkUsageConfig;
 use crate::schema::common::Position;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
@@ -86,6 +87,8 @@ impl Default for Menus {
                     MenuWidget::MemoryUsage,
                     MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::DiskUsage,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],
                 minimum_width: 410,
             },

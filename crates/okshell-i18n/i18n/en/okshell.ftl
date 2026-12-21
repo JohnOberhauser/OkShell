@@ -237,10 +237,10 @@ bar-workspaces-use-letters-description = Show a, b, c… instead of 1, 2, 3…
 bar-quick-settings-icon = Icon
 bar-quick-settings-icon-description = Shown on the quick settings button in the bar.
 
-## Bar page: network usage widget
+## Network usage widget (bar and menu)
 
-bar-network-usage-max-speed = Maximum speed
-bar-network-usage-max-speed-description = Speed at which an arc is full, in Mbit/s. The scale is logarithmic, so slow traffic still shows.
+network-usage-max-speed = Maximum speed
+network-usage-max-speed-description = Speed at which the indicator is full, in Mbit/s. The scale is logarithmic, so slow traffic still shows.
 
 ## Bar page: notifications widget
 
@@ -525,6 +525,9 @@ sysinfo-total = Total:
 sysinfo-used = Used:
 sysinfo-free = Free:
 sysinfo-memory = Memory
+sysinfo-network = Network
+sysinfo-download = Download:
+sysinfo-upload = Upload:
 
 ## Theme picker menu widget
 
@@ -622,6 +625,7 @@ menu-widget-divider = Divider
 menu-widget-media-player = Media Player
 menu-widget-memory-usage = Memory Usage
 menu-widget-network = Network
+menu-widget-network-usage = Network Usage
 menu-widget-notifications = Notifications
 menu-widget-power-profiles = Power Profiles
 menu-widget-quick-actions = Quick Actions

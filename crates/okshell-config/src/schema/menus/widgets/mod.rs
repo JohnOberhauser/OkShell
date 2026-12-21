@@ -20,6 +20,7 @@ use reactive_stores::Store;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::schema::bars::NetworkUsageConfig;
 use crate::schema::common::{impl_patch_field, widget_enum};
 
 widget_enum! {
@@ -39,6 +40,7 @@ widget_enum! {
         MediaPlayer => "menu-widget-media-player",
         MemoryUsage => "menu-widget-memory-usage",
         Network(NetworkMenuWidgetConfig) => "menu-widget-network",
+        NetworkUsage(NetworkUsageConfig) => "menu-widget-network-usage",
         Notifications => "menu-widget-notifications",
         PowerProfiles(PowerProfilesMenuWidgetConfig) => "menu-widget-power-profiles",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",

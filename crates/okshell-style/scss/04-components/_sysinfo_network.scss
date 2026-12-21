@@ -1,0 +1,40 @@
+.network-usage-menu-widget levelbar trough {
+    min-height: 8px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+}
+
+.network-usage-menu-widget levelbar block {
+    min-height: 8px;
+    min-width: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+}
+
+.network-usage-menu-widget levelbar.network-download-bar trough {
+    background-color: var(--primary-container);
+}
+
+.network-usage-menu-widget levelbar.network-download-bar block.filled {
+    background-color: var(--primary);
+}
+
+.network-usage-menu-widget levelbar.network-upload-bar trough {
+    background-color: var(--tertiary-container);
+}
+
+.network-usage-menu-widget levelbar.network-upload-bar block.filled {
+    background-color: var(--tertiary);
+}
+
+.network-usage-menu-widget levelbar block.empty {
+    background-color: transparent;
+}
+
+.network-usage-menu-widget {
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 8px;
+}

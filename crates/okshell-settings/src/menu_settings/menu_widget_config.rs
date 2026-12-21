@@ -1,6 +1,9 @@
 //! Opens the config page for menu widgets that have settings. Containers hold
 //! their own widget list, so this recurses as deep as the config nests.
 
+use crate::bar_settings::network_usage_config::{
+    NetworkUsageConfigModel, NetworkUsageConfigOutput,
+};
 use crate::menu_settings::always_expanded::{
     AlwaysExpandedConfigModel, AlwaysExpandedConfigOutput,
 };
@@ -24,6 +27,7 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::Spacer(_)
             | MenuWidget::QuickActions(_)
             | MenuWidget::Network(_)
+            | MenuWidget::NetworkUsage(_)
             | MenuWidget::Bluetooth(_)
             | MenuWidget::AudioOutput(_)
             | MenuWidget::AudioInput(_)
@@ -144,6 +148,15 @@ pub(crate) fn open_config_page<M: 'static>(
                             always_expanded,
                         }))
                     }
+                }),
+        ),
+        MenuWidget::NetworkUsage(config) => navigator.push_controller(
+            title,
+            subtitle,
+            NetworkUsageConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    NetworkUsageConfigOutput::Changed(c) => on_change(MenuWidget::NetworkUsage(c)),
                 }),
         ),
         _ => return None,
