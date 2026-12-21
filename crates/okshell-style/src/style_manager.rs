@@ -12,7 +12,7 @@ use okshell_config::schema::theme::{
 };
 use okshell_matugen::json_struct::{Font, MatugenTheme, MatugenThemeCustomOnly, OkShell, Sizing};
 use okshell_matugen::matugen::{apply_matugen_from_image_queued, apply_matugen_from_theme_queued};
-use okshell_matugen::static_theme_mapping::static_theme;
+use okshell_matugen::static_theme_mapping::{static_theme, warn_unknown_colors};
 use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::{CssProvider, STYLE_PROVIDER_PRIORITY_USER, gdk};
@@ -110,7 +110,8 @@ impl Component for StyleManagerModel {
         let sender_clone = sender.clone();
         Effect::new(move || {
             let config = config_manager().config();
-            let theme = config.theme().theme().get();
+            let theme = config.clone().theme().theme().get();
+            let _ = config.theme().overrides().get();
             sender_clone.input(ReloadTheme(theme));
         });
 
@@ -152,7 +153,15 @@ impl Component for StyleManagerModel {
                 let _ = sender.output(QueueFrameRedraw);
             }
             ReloadTheme(theme) => {
-                if let Some(static_theme) = static_theme(&theme, Some(build_okshell_matugen())) {
+                let overrides = config_manager()
+                    .config()
+                    .theme()
+                    .overrides()
+                    .get_untracked();
+                warn_unknown_colors(&theme, &overrides);
+                if let Some(static_theme) =
+                    static_theme(&theme, &overrides, Some(build_okshell_matugen()))
+                {
                     sender.input(SetMatugenCssWithStaticTheme(static_theme));
                 } else {
                     if theme == Themes::Default {

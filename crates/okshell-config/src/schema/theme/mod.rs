@@ -1,11 +1,13 @@
 mod attributes;
 mod icons;
 mod matugen;
+mod overrides;
 mod themes;
 
 pub use attributes::*;
 pub use icons::*;
 pub use matugen::*;
+pub use overrides::*;
 pub use themes::*;
 
 use reactive_stores::{Patch, Store};
@@ -17,6 +19,7 @@ use serde::{Deserialize, Serialize};
 pub struct Theme {
     pub icons: Icons,
     pub theme: Themes,
+    pub overrides: ThemeOverrides,
     pub matugen: Matugen,
     pub css_file: String,
     pub attributes: ThemeAttributes,
@@ -27,6 +30,7 @@ impl Default for Theme {
         Self {
             icons: Icons::default(),
             theme: Themes::Default,
+            overrides: ThemeOverrides::default(),
             matugen: Matugen::default(),
             css_file: String::new(),
             attributes: ThemeAttributes::default(),

@@ -34,7 +34,12 @@ impl ThemeFilter {
     }
 
     fn matches(self, theme: &Themes) -> bool {
-        let is_dark = static_theme(theme, None).map(|t| t.is_dark_mode);
+        let overrides = config_manager()
+            .config()
+            .theme()
+            .overrides()
+            .get_untracked();
+        let is_dark = static_theme(theme, &overrides, None).map(|t| t.is_dark_mode);
         match (self, is_dark) {
             (ThemeFilter::All, _) => true,
             (ThemeFilter::Light, Some(false)) => true,
@@ -75,6 +80,7 @@ impl ThemePickerMenuWidgetModel {
 pub(crate) enum ThemePickerMenuWidgetInput {
     ThemeSelected(Themes),
     ThemeEffect(Themes),
+    OverridesEffect,
     ThemeFilterSelected(ThemeFilter),
 
     MatugenPreferenceSelected(MatugenPreference),
@@ -366,6 +372,12 @@ impl Component for ThemePickerMenuWidgetModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let _ = config_manager().config().theme().overrides().get();
+            sender_clone.input(ThemePickerMenuWidgetInput::OverridesEffect);
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let value = config_manager()
                 .config()
                 .theme()
@@ -512,6 +524,13 @@ impl Component for ThemePickerMenuWidgetModel {
             ThemePickerMenuWidgetInput::ThemeEffect(theme) => {
                 self.current_theme = theme;
                 self.sync_card_selection(theme);
+            }
+            ThemePickerMenuWidgetInput::OverridesEffect => {
+                if let Some(theme_cards) = &self.theme_cards {
+                    theme_cards.broadcast(ThemeCardInput::OverridesChanged);
+                }
+                // An override can turn a dark theme light, or back.
+                widgets.flow_box.invalidate_filter();
             }
             ThemePickerMenuWidgetInput::ThemeFilterSelected(filter) => {
                 self.active_theme_filter = filter;

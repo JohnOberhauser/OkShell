@@ -4,7 +4,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use image::{ImageBuffer, Rgb, RgbaImage};
 use lutgen::identity::correct_image;
 use okshell_config::schema::theme::Themes;
-use okshell_matugen::static_theme_mapping::static_theme;
 use relm4::gtk;
 use relm4::gtk::gdk_pixbuf::Pixbuf;
 use relm4::gtk::prelude::{Cast, GskRendererExt, SnapshotExt, TextureExt, TextureExtManual};
@@ -153,6 +152,14 @@ pub struct RemapResult {
     pub height: u32,
 }
 
+/// Replaces an image's own colors with shades of `tint`.
+#[derive(Debug, Clone, Copy)]
+pub struct Monochrome {
+    /// 0.0 leaves the image as it is, 1.0 removes all of its own color.
+    pub strength: f64,
+    pub tint: [u8; 3],
+}
+
 /// Apply a precomputed theme filter to an image file.
 ///
 /// Uses the embedded Hald CLUT for the given theme. Returns `None` if:
@@ -164,7 +171,7 @@ pub fn apply_theme_filter(
     theme: &Themes,
     strength: f64,
     contrast_adjustment: f64,
-    monochrome: f64,
+    monochrome: Option<Monochrome>,
     cancel: &AtomicBool,
 ) -> Option<RemapResult> {
     let clut_bytes = embedded_clut(theme)?;
@@ -178,14 +185,8 @@ pub fn apply_theme_filter(
     let mut img = decode_pixbuf_rgba(path)?;
     let (width, height) = img.dimensions();
 
-    if monochrome > 0.0 {
-        let tint = static_theme(theme, None)
-            .map(|t| {
-                let rgb = t.colors.on_surface.default.as_rgb();
-                [rgb.0, rgb.1, rgb.2]
-            })
-            .unwrap_or([255, 255, 255]);
-        apply_monochrome(img.as_mut(), tint, monochrome);
+    if let Some(Monochrome { strength, tint }) = monochrome {
+        apply_monochrome(img.as_mut(), tint, strength);
     }
 
     let original = if strength < 1.0 {

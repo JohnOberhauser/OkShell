@@ -1,5 +1,4 @@
-use crate::json_struct::{MatugenTheme, OkShell, Palettes};
-use crate::theme_roles::{Base16Hues, ThemeRoles, build_base16, build_colors, theme_palette};
+use crate::theme_roles::{Base16Hues, StaticTheme, ThemeRoles, theme_palette};
 
 theme_palette! {
     DARK0_HARD = "#1D2021",
@@ -65,14 +64,8 @@ const HUES: Base16Hues = Base16Hues {
     brown: FADED_RED,
 };
 
-pub fn gruvbox_light_medium(okshell: OkShell) -> MatugenTheme {
-    MatugenTheme {
-        okshell,
-        image: String::new(),
-        is_dark_mode: ROLES.is_dark_mode,
-        mode: if ROLES.is_dark_mode { "dark" } else { "light" }.to_string(),
-        base16: build_base16(&ROLES, &HUES),
-        palettes: Palettes::default(),
-        colors: build_colors(&ROLES),
-    }
-}
+pub const THEME: StaticTheme = StaticTheme {
+    roles: ROLES,
+    hues: HUES,
+    palette: palette::ALL,
+};

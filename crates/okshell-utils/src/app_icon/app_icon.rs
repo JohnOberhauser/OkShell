@@ -1,7 +1,11 @@
 use crate::app_icon::icon_index::IconIndex;
 use gio_unix::DesktopAppInfo;
-use okshell_config::schema::theme::Themes;
-use okshell_image::lut::{apply_theme_filter, embedded_clut, rgba_to_texture};
+use okshell_config::config_manager::config_manager;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_image::lut::{Monochrome, apply_theme_filter, embedded_clut, rgba_to_texture};
+use okshell_matugen::static_theme_mapping::static_theme;
+use reactive_graph::prelude::GetUntracked;
 use relm4::gtk;
 use relm4::gtk::prelude::{AppInfoExt, Cast, FileExt};
 use relm4::gtk::{gio, glib};
@@ -22,7 +26,7 @@ struct FilterParams {
     should_recolor: bool,
     color_theme: Themes,
     filter_strength: f64,
-    monochrome_strength: f64,
+    monochrome: Option<Monochrome>,
     contrast_strength: f64,
 }
 
@@ -37,11 +41,16 @@ pub fn set_icon(
     monochrome_strength: f64,
     contrast_strength: f64,
 ) {
+    let should_recolor = apply_filter && embedded_clut(color_theme).is_some();
+    let monochrome = (should_recolor && monochrome_strength > 0.0).then(|| Monochrome {
+        strength: monochrome_strength,
+        tint: text_color(color_theme),
+    });
     let filter = FilterParams {
-        should_recolor: apply_filter && embedded_clut(color_theme).is_some(),
+        should_recolor,
         color_theme: *color_theme,
         filter_strength,
-        monochrome_strength,
+        monochrome,
         contrast_strength,
     };
 
@@ -79,6 +88,22 @@ pub fn set_icon(
     );
 }
 
+/// The theme's text color, including the user's override. White for themes
+/// without fixed colors.
+fn text_color(theme: &Themes) -> [u8; 3] {
+    let overrides = config_manager()
+        .config()
+        .theme()
+        .overrides()
+        .get_untracked();
+    static_theme(theme, &overrides, None)
+        .map(|t| {
+            let rgb = t.colors.on_surface.default.as_rgb();
+            [rgb.0, rgb.1, rgb.2]
+        })
+        .unwrap_or([255, 255, 255])
+}
+
 fn load_icon(
     image: gtk::Image,
     theme: String,
@@ -112,7 +137,7 @@ fn load_icon(
                     &filter.color_theme,
                     filter.filter_strength,
                     filter.contrast_strength,
-                    filter.monochrome_strength,
+                    filter.monochrome,
                     &cancel,
                 )
                 .and_then(|r| rgba_to_texture(&r.buf, r.width, r.height))

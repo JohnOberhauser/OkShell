@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::schema::common::impl_patch_field;
 use okshell_i18n::t;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, Store, JsonSchema,
+)]
 pub enum Themes {
     Default,
     Wallpaper,

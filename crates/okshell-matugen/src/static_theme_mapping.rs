@@ -1,4 +1,4 @@
-use crate::json_struct::{MatugenTheme, OkShell};
+use crate::json_struct::{MatugenTheme, OkShell, Palettes};
 use crate::static_themes::{
     bauhaus, black_turq, blood_rust, boo, catppuccin_frappe, catppuccin_latte,
     catppuccin_macchiato, catppuccin_mocha, crimson_moonlight, cyberpunk, desert_power, deus,
@@ -12,145 +12,192 @@ use crate::static_themes::{
     solitude, space_duck, sunset_cloud, synthwave_84, tokyo_night, tokyo_night_light,
     tokyo_night_storm, varda,
 };
-use okshell_config::schema::theme::Themes;
+use crate::theme_roles::{StaticTheme, build_base16, build_colors};
+use okshell_config::schema::theme::{ThemeOverrides, Themes};
+use tracing::warn;
 
-pub fn static_theme(theme: &Themes, okshell: Option<OkShell>) -> Option<MatugenTheme> {
-    let okshell = okshell.unwrap_or_default();
-    match theme {
-        Themes::Default | Themes::Wallpaper => None,
-        Themes::Bauhaus => Some(bauhaus::bauhaus(okshell)),
-        Themes::BlackTurq => Some(black_turq::black_turq(okshell)),
-        Themes::BloodRust => Some(blood_rust::blood_rust(okshell)),
-        Themes::Boo => Some(boo::boo(okshell)),
-        Themes::CatppuccinFrappe => Some(catppuccin_frappe::catppuccin_frappe(okshell)),
-        Themes::CatppuccinLatte => Some(catppuccin_latte::catppuccin_latte(okshell)),
-        Themes::CatppuccinMacchiato => Some(catppuccin_macchiato::catppuccin_macchiato(okshell)),
-        Themes::CatppuccinMocha => Some(catppuccin_mocha::catppuccin_mocha(okshell)),
-        Themes::CrimsonMoonlight => Some(crimson_moonlight::crimson_moonlight(okshell)),
-        Themes::Cyberpunk => Some(cyberpunk::cyberpunk(okshell)),
-        Themes::DesertPower => Some(desert_power::desert_power(okshell)),
-        Themes::Deus => Some(deus::deus(okshell)),
-        Themes::Dracula => Some(dracula::dracula(okshell)),
-        Themes::Eldritch => Some(eldritch::eldritch(okshell)),
-        Themes::Ethereal => Some(ethereal::ethereal(okshell)),
-        Themes::EverforestDarkHard => Some(everforest_dark_hard::everforest_dark_hard(okshell)),
-        Themes::EverforestDarkMedium => {
-            Some(everforest_dark_medium::everforest_dark_medium(okshell))
+/// A static theme's colors, with the user's `overrides` for that theme applied.
+/// `None` for themes without fixed colors (default, wallpaper).
+pub fn static_theme(
+    theme: &Themes,
+    overrides: &ThemeOverrides,
+    okshell: Option<OkShell>,
+) -> Option<MatugenTheme> {
+    let definition = theme_definition(theme)?;
+    let roles = definition.roles_with(overrides.for_theme(theme));
+    Some(MatugenTheme {
+        okshell: okshell.unwrap_or_default(),
+        image: String::new(),
+        is_dark_mode: roles.is_dark_mode,
+        mode: if roles.is_dark_mode { "dark" } else { "light" }.to_string(),
+        base16: build_base16(&roles, &definition.hues),
+        palettes: Palettes::default(),
+        colors: build_colors(&roles),
+    })
+}
+
+/// Logs overrides of `theme` that name a color its palette doesn't have. Those
+/// roles keep their default color.
+pub fn warn_unknown_colors(theme: &Themes, overrides: &ThemeOverrides) {
+    let (Some(definition), Some(overrides)) = (theme_definition(theme), overrides.for_theme(theme))
+    else {
+        return;
+    };
+    for (role, name) in overrides {
+        if definition.palette_color(name).is_none() {
+            warn!("{theme:?} has no color named {name:?}; using the default for {role:?}");
         }
-        Themes::EverforestDarkSoft => Some(everforest_dark_soft::everforest_dark_soft(okshell)),
-        Themes::EverforestLightHard => Some(everforest_light_hard::everforest_light_hard(okshell)),
-        Themes::EverforestLightMedium => {
-            Some(everforest_light_medium::everforest_light_medium(okshell))
-        }
-        Themes::EverforestLightSoft => Some(everforest_light_soft::everforest_light_soft(okshell)),
-        Themes::ForestStream => Some(forest_stream::forest_stream(okshell)),
-        Themes::GruvboxDarkHard => Some(gruvbox_dark_hard::gruvbox_dark_hard(okshell)),
-        Themes::GruvboxDarkMedium => Some(gruvbox_dark_medium::gruvbox_dark_medium(okshell)),
-        Themes::GruvboxDarkSoft => Some(gruvbox_dark_soft::gruvbox_dark_soft(okshell)),
-        Themes::GruvboxLightHard => Some(gruvbox_light_hard::gruvbox_light_hard(okshell)),
-        Themes::GruvboxLightMedium => Some(gruvbox_light_medium::gruvbox_light_medium(okshell)),
-        Themes::GruvboxLightSoft => Some(gruvbox_light_soft::gruvbox_light_soft(okshell)),
-        Themes::Hackerman => Some(hackerman::hackerman(okshell)),
-        Themes::InkyPinky => Some(inky_pinky::inky_pinky(okshell)),
-        Themes::KanagawaDragon => Some(kanagawa_dragon::kanagawa_dragon(okshell)),
-        Themes::KanagawaLotus => Some(kanagawa_lotus::kanagawa_lotus(okshell)),
-        Themes::KanagawaWave => Some(kanagawa_wave::kanagawa_wave(okshell)),
-        Themes::LuciusDark => Some(lucius_dark::lucius_dark(okshell)),
-        Themes::LuciusLight => Some(lucius_light::lucius_light(okshell)),
-        Themes::Miasma => Some(miasma::miasma(okshell)),
-        Themes::MonokaiClassic => Some(monokai_classic::monokai_classic(okshell)),
-        Themes::Nightfox => Some(nightfox::nightfox(okshell)),
-        Themes::NordDark => Some(nord_dark::nord_dark(okshell)),
-        Themes::NordLight => Some(nord_light::nord_light(okshell)),
-        Themes::OceanicNext => Some(oceanic_next::oceanic_next(okshell)),
-        Themes::OneDark => Some(one_dark::one_dark(okshell)),
-        Themes::OsakaJade => Some(osaka_jade::osaka_jade(okshell)),
-        Themes::Poimandres => Some(poimandres::poimandres(okshell)),
-        Themes::Radioactive => Some(radioactive::radioactive(okshell)),
-        Themes::Retro82 => Some(retro_82::retro_82(okshell)),
-        Themes::RosePine => Some(rose_pine::rose_pine(okshell)),
-        Themes::RosePineDawn => Some(rose_pine_dawn::rose_pine_dawn(okshell)),
-        Themes::RosePineMoon => Some(rose_pine_moon::rose_pine_moon(okshell)),
-        Themes::Saga => Some(saga::saga(okshell)),
-        Themes::Seoul => Some(seoul::seoul(okshell)),
-        Themes::SolarizedDark => Some(solarized_dark::solarized_dark(okshell)),
-        Themes::SolarizedLight => Some(solarized_light::solarized_light(okshell)),
-        Themes::Solitude => Some(solitude::solitude(okshell)),
-        Themes::SpaceDuck => Some(space_duck::space_duck(okshell)),
-        Themes::SunsetCloud => Some(sunset_cloud::sunset_cloud(okshell)),
-        Themes::Synthwave84 => Some(synthwave_84::synthwave84(okshell)),
-        Themes::TokyoNight => Some(tokyo_night::tokyo_night(okshell)),
-        Themes::TokyoNightStorm => Some(tokyo_night_storm::tokyo_night_storm(okshell)),
-        Themes::TokyoNightLight => Some(tokyo_night_light::tokyo_night_light(okshell)),
-        Themes::Varda => Some(varda::varda(okshell)),
     }
 }
 
-/// A static theme's full hand-picked palette (every named color, including ones no role
-/// uses). `None` for themes without a fixed palette (default, wallpaper).
-pub fn static_palette(theme: &Themes) -> Option<&'static [&'static str]> {
-    match theme {
-        Themes::Default | Themes::Wallpaper => None,
-        Themes::Bauhaus => Some(bauhaus::full_palette()),
-        Themes::BlackTurq => Some(black_turq::full_palette()),
-        Themes::BloodRust => Some(blood_rust::full_palette()),
-        Themes::Boo => Some(boo::full_palette()),
-        Themes::CatppuccinFrappe => Some(catppuccin_frappe::full_palette()),
-        Themes::CatppuccinLatte => Some(catppuccin_latte::full_palette()),
-        Themes::CatppuccinMacchiato => Some(catppuccin_macchiato::full_palette()),
-        Themes::CatppuccinMocha => Some(catppuccin_mocha::full_palette()),
-        Themes::CrimsonMoonlight => Some(crimson_moonlight::full_palette()),
-        Themes::Cyberpunk => Some(cyberpunk::full_palette()),
-        Themes::DesertPower => Some(desert_power::full_palette()),
-        Themes::Deus => Some(deus::full_palette()),
-        Themes::Dracula => Some(dracula::full_palette()),
-        Themes::Eldritch => Some(eldritch::full_palette()),
-        Themes::Ethereal => Some(ethereal::full_palette()),
-        Themes::EverforestDarkHard => Some(everforest_dark_hard::full_palette()),
-        Themes::EverforestDarkMedium => Some(everforest_dark_medium::full_palette()),
-        Themes::EverforestDarkSoft => Some(everforest_dark_soft::full_palette()),
-        Themes::EverforestLightHard => Some(everforest_light_hard::full_palette()),
-        Themes::EverforestLightMedium => Some(everforest_light_medium::full_palette()),
-        Themes::EverforestLightSoft => Some(everforest_light_soft::full_palette()),
-        Themes::ForestStream => Some(forest_stream::full_palette()),
-        Themes::GruvboxDarkHard => Some(gruvbox_dark_hard::full_palette()),
-        Themes::GruvboxDarkMedium => Some(gruvbox_dark_medium::full_palette()),
-        Themes::GruvboxDarkSoft => Some(gruvbox_dark_soft::full_palette()),
-        Themes::GruvboxLightHard => Some(gruvbox_light_hard::full_palette()),
-        Themes::GruvboxLightMedium => Some(gruvbox_light_medium::full_palette()),
-        Themes::GruvboxLightSoft => Some(gruvbox_light_soft::full_palette()),
-        Themes::Hackerman => Some(hackerman::full_palette()),
-        Themes::InkyPinky => Some(inky_pinky::full_palette()),
-        Themes::KanagawaDragon => Some(kanagawa_dragon::full_palette()),
-        Themes::KanagawaLotus => Some(kanagawa_lotus::full_palette()),
-        Themes::KanagawaWave => Some(kanagawa_wave::full_palette()),
-        Themes::LuciusDark => Some(lucius_dark::full_palette()),
-        Themes::LuciusLight => Some(lucius_light::full_palette()),
-        Themes::Miasma => Some(miasma::full_palette()),
-        Themes::MonokaiClassic => Some(monokai_classic::full_palette()),
-        Themes::Nightfox => Some(nightfox::full_palette()),
-        Themes::NordDark => Some(nord_dark::full_palette()),
-        Themes::NordLight => Some(nord_light::full_palette()),
-        Themes::OceanicNext => Some(oceanic_next::full_palette()),
-        Themes::OneDark => Some(one_dark::full_palette()),
-        Themes::OsakaJade => Some(osaka_jade::full_palette()),
-        Themes::Poimandres => Some(poimandres::full_palette()),
-        Themes::Radioactive => Some(radioactive::full_palette()),
-        Themes::Retro82 => Some(retro_82::full_palette()),
-        Themes::RosePine => Some(rose_pine::full_palette()),
-        Themes::RosePineDawn => Some(rose_pine_dawn::full_palette()),
-        Themes::RosePineMoon => Some(rose_pine_moon::full_palette()),
-        Themes::Saga => Some(saga::full_palette()),
-        Themes::Seoul => Some(seoul::full_palette()),
-        Themes::SolarizedDark => Some(solarized_dark::full_palette()),
-        Themes::SolarizedLight => Some(solarized_light::full_palette()),
-        Themes::Solitude => Some(solitude::full_palette()),
-        Themes::SpaceDuck => Some(space_duck::full_palette()),
-        Themes::SunsetCloud => Some(sunset_cloud::full_palette()),
-        Themes::Synthwave84 => Some(synthwave_84::full_palette()),
-        Themes::TokyoNight => Some(tokyo_night::full_palette()),
-        Themes::TokyoNightStorm => Some(tokyo_night_storm::full_palette()),
-        Themes::TokyoNightLight => Some(tokyo_night_light::full_palette()),
-        Themes::Varda => Some(varda::full_palette()),
+/// A static theme's hand-picked roles and full palette. `None` for themes
+/// without fixed colors (default, wallpaper).
+pub fn theme_definition(theme: &Themes) -> Option<&'static StaticTheme> {
+    Some(match theme {
+        Themes::Default | Themes::Wallpaper => return None,
+        Themes::Bauhaus => &bauhaus::THEME,
+        Themes::BlackTurq => &black_turq::THEME,
+        Themes::BloodRust => &blood_rust::THEME,
+        Themes::Boo => &boo::THEME,
+        Themes::CatppuccinFrappe => &catppuccin_frappe::THEME,
+        Themes::CatppuccinLatte => &catppuccin_latte::THEME,
+        Themes::CatppuccinMacchiato => &catppuccin_macchiato::THEME,
+        Themes::CatppuccinMocha => &catppuccin_mocha::THEME,
+        Themes::CrimsonMoonlight => &crimson_moonlight::THEME,
+        Themes::Cyberpunk => &cyberpunk::THEME,
+        Themes::DesertPower => &desert_power::THEME,
+        Themes::Deus => &deus::THEME,
+        Themes::Dracula => &dracula::THEME,
+        Themes::Eldritch => &eldritch::THEME,
+        Themes::Ethereal => &ethereal::THEME,
+        Themes::EverforestDarkHard => &everforest_dark_hard::THEME,
+        Themes::EverforestDarkMedium => &everforest_dark_medium::THEME,
+        Themes::EverforestDarkSoft => &everforest_dark_soft::THEME,
+        Themes::EverforestLightHard => &everforest_light_hard::THEME,
+        Themes::EverforestLightMedium => &everforest_light_medium::THEME,
+        Themes::EverforestLightSoft => &everforest_light_soft::THEME,
+        Themes::ForestStream => &forest_stream::THEME,
+        Themes::GruvboxDarkHard => &gruvbox_dark_hard::THEME,
+        Themes::GruvboxDarkMedium => &gruvbox_dark_medium::THEME,
+        Themes::GruvboxDarkSoft => &gruvbox_dark_soft::THEME,
+        Themes::GruvboxLightHard => &gruvbox_light_hard::THEME,
+        Themes::GruvboxLightMedium => &gruvbox_light_medium::THEME,
+        Themes::GruvboxLightSoft => &gruvbox_light_soft::THEME,
+        Themes::Hackerman => &hackerman::THEME,
+        Themes::InkyPinky => &inky_pinky::THEME,
+        Themes::KanagawaDragon => &kanagawa_dragon::THEME,
+        Themes::KanagawaLotus => &kanagawa_lotus::THEME,
+        Themes::KanagawaWave => &kanagawa_wave::THEME,
+        Themes::LuciusDark => &lucius_dark::THEME,
+        Themes::LuciusLight => &lucius_light::THEME,
+        Themes::Miasma => &miasma::THEME,
+        Themes::MonokaiClassic => &monokai_classic::THEME,
+        Themes::Nightfox => &nightfox::THEME,
+        Themes::NordDark => &nord_dark::THEME,
+        Themes::NordLight => &nord_light::THEME,
+        Themes::OceanicNext => &oceanic_next::THEME,
+        Themes::OneDark => &one_dark::THEME,
+        Themes::OsakaJade => &osaka_jade::THEME,
+        Themes::Poimandres => &poimandres::THEME,
+        Themes::Radioactive => &radioactive::THEME,
+        Themes::Retro82 => &retro_82::THEME,
+        Themes::RosePine => &rose_pine::THEME,
+        Themes::RosePineDawn => &rose_pine_dawn::THEME,
+        Themes::RosePineMoon => &rose_pine_moon::THEME,
+        Themes::Saga => &saga::THEME,
+        Themes::Seoul => &seoul::THEME,
+        Themes::SolarizedDark => &solarized_dark::THEME,
+        Themes::SolarizedLight => &solarized_light::THEME,
+        Themes::Solitude => &solitude::THEME,
+        Themes::SpaceDuck => &space_duck::THEME,
+        Themes::SunsetCloud => &sunset_cloud::THEME,
+        Themes::Synthwave84 => &synthwave_84::THEME,
+        Themes::TokyoNight => &tokyo_night::THEME,
+        Themes::TokyoNightStorm => &tokyo_night_storm::THEME,
+        Themes::TokyoNightLight => &tokyo_night_light::THEME,
+        Themes::Varda => &varda::THEME,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use okshell_config::schema::theme::ThemeRole;
+
+    const MOCHA: Themes = Themes::CatppuccinMocha;
+
+    fn mocha(overrides: &[(ThemeRole, &str)]) -> MatugenTheme {
+        let mut all = ThemeOverrides::default();
+        for (role, name) in overrides {
+            all.set(MOCHA, *role, Some(name.to_string()));
+        }
+        static_theme(&MOCHA, &all, None).unwrap()
+    }
+
+    #[test]
+    fn every_default_role_color_is_in_the_palette() {
+        for theme in Themes::all() {
+            let Some(definition) = theme_definition(theme) else {
+                continue;
+            };
+            for role in ThemeRole::all() {
+                assert!(
+                    definition.default_color(*role).is_some(),
+                    "{theme:?} {role:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn override_changes_the_role_and_what_derives_from_it() {
+        let default = mocha(&[]);
+        let custom = mocha(&[(ThemeRole::Primary, "SKY")]);
+
+        assert_eq!(custom.colors.primary.default.color, "#89DCEB");
+        assert_ne!(
+            custom.colors.primary_container.default.color,
+            default.colors.primary_container.default.color
+        );
+        assert_eq!(
+            custom.colors.secondary.default.color,
+            default.colors.secondary.default.color
+        );
+    }
+
+    #[test]
+    fn override_only_affects_its_own_theme() {
+        let mut overrides = ThemeOverrides::default();
+        overrides.set(MOCHA, ThemeRole::Primary, Some("SKY".to_string()));
+        let primary = |overrides: &ThemeOverrides| {
+            static_theme(&Themes::CatppuccinLatte, overrides, None)
+                .unwrap()
+                .colors
+                .primary
+                .default
+                .color
+        };
+        assert_eq!(primary(&overrides), primary(&ThemeOverrides::default()));
+    }
+
+    #[test]
+    fn color_names_ignore_case_and_unknown_ones_fall_back() {
+        let primary = |name| {
+            mocha(&[(ThemeRole::Primary, name)])
+                .colors
+                .primary
+                .default
+                .color
+        };
+        assert_eq!(primary("sky"), "#89DCEB");
+        assert_eq!(primary("NOPE"), "#B4BEFE");
+    }
+
+    #[test]
+    fn swapping_surface_and_text_switches_to_light_mode() {
+        assert!(mocha(&[(ThemeRole::Surface, "MANTLE")]).is_dark_mode);
+        let swapped = mocha(&[(ThemeRole::Surface, "TEXT"), (ThemeRole::OnSurface, "BASE")]);
+        assert!(!swapped.is_dark_mode);
+        assert_eq!(swapped.mode, "light");
     }
 }

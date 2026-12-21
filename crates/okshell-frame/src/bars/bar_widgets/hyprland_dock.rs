@@ -181,6 +181,7 @@ impl Component for HyprlandDockModel {
                 .apply_theme_filter()
                 .get();
             let _ = config_manager().config().theme().theme().get();
+            let _ = config_manager().config().theme().overrides().get();
             let _ = config_manager()
                 .config()
                 .theme()

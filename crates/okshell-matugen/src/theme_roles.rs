@@ -12,8 +12,10 @@
 
 use crate::color_math::{mix, on_color, set_tone, shift_tone, tone_of};
 use crate::json_struct::{Base16, Colors, ThemedColor, color};
+use okshell_config::schema::theme::{RoleOverrides, ThemeRole};
 
 /// The colors a theme picks by hand. Everything else is derived from these.
+#[derive(Debug, Clone, Copy)]
 pub struct ThemeRoles {
     pub is_dark_mode: bool,
     /// Main background. Surfaces and inverse roles are derived from it.
@@ -35,6 +37,27 @@ pub struct ThemeRoles {
     /// hue and chroma at the usual container tones, instead of the surface's own hue.
     /// Useful when the surface has no hue of its own (e.g. pure black).
     pub container_tint: Option<&'static str>,
+}
+
+impl ThemeRoles {
+    pub fn get(&self, role: ThemeRole) -> &'static str {
+        let mut roles = *self;
+        roles.get_mut(role)
+    }
+
+    fn get_mut(&mut self, role: ThemeRole) -> &mut &'static str {
+        match role {
+            ThemeRole::Primary => &mut self.primary,
+            ThemeRole::Secondary => &mut self.secondary,
+            ThemeRole::Tertiary => &mut self.tertiary,
+            ThemeRole::Error => &mut self.error,
+            ThemeRole::Surface => &mut self.surface,
+            ThemeRole::OnSurface => &mut self.on_surface,
+            ThemeRole::OnSurfaceVariant => &mut self.on_surface_variant,
+            ThemeRole::Outline => &mut self.outline,
+            ThemeRole::OutlineVariant => &mut self.outline_variant,
+        }
+    }
 }
 
 /// The eight base16 hues (`base08`–`base0F`), picked by hand from the theme's palette.
@@ -264,8 +287,83 @@ pub fn build_base16(roles: &ThemeRoles, hues: &Base16Hues) -> Base16 {
 
 // ---- Palette ----------------------------------------------------------------
 
-/// Declares a theme's full palette as named constants, plus `palette::ALL` (every color,
-/// in declaration order) and a `full_palette()` accessor for tools like the CLUT generator.
+/// One named color of a theme's palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PaletteColor {
+    /// The name used in the config, e.g. `BRIGHT_RED`.
+    pub name: &'static str,
+    pub hex: &'static str,
+}
+
+impl PaletteColor {
+    /// The name shown in the UI, e.g. "Bright Red". Like theme names, color
+    /// names aren't translated.
+    pub fn label(&self) -> String {
+        self.name
+            .split('_')
+            .map(|word| {
+                let (first, rest) = word.split_at(word.len().min(1));
+                first.to_string() + &rest.to_lowercase()
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// Everything a static theme picks by hand.
+pub struct StaticTheme {
+    pub roles: ThemeRoles,
+    pub hues: Base16Hues,
+    /// Every named color, in declaration order, including ones no role uses.
+    pub palette: &'static [PaletteColor],
+}
+
+impl StaticTheme {
+    /// Looks up a palette color by its config name, ignoring case.
+    pub fn palette_color(&self, name: &str) -> Option<&'static PaletteColor> {
+        self.palette
+            .iter()
+            .find(|color| color.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The palette color `role` uses unless the user overrides it.
+    pub fn default_color(&self, role: ThemeRole) -> Option<&'static PaletteColor> {
+        let hex = self.roles.get(role);
+        self.palette.iter().find(|color| color.hex == hex)
+    }
+
+    /// The theme's roles with the user's overrides applied. Overrides naming an
+    /// unknown color are ignored.
+    pub fn roles_with(&self, overrides: Option<&RoleOverrides>) -> ThemeRoles {
+        let mut roles = self.roles;
+        let mut base_changed = false;
+
+        for (role, name) in overrides.into_iter().flatten() {
+            let Some(color) = self.palette_color(name) else {
+                continue;
+            };
+            *roles.get_mut(*role) = color.hex;
+            match role {
+                ThemeRole::Surface => {
+                    base_changed = true;
+                    // The tint was picked for the theme's own surface.
+                    roles.container_tint = None;
+                }
+                ThemeRole::OnSurface => base_changed = true,
+                _ => {}
+            }
+        }
+
+        // A light surface with dark text needs the light tones, and vice versa.
+        if base_changed {
+            roles.is_dark_mode = tone_of(roles.surface) < tone_of(roles.on_surface);
+        }
+        roles
+    }
+}
+
+/// Declares a theme's full palette as named constants, plus `palette::ALL` (every color
+/// with its name, in declaration order).
 ///
 /// ```ignore
 /// theme_palette! {
@@ -277,19 +375,31 @@ macro_rules! theme_palette {
     ($($name:ident = $hex:literal),* $(,)?) => {
         #[allow(dead_code)]
         mod palette {
+            use $crate::theme_roles::PaletteColor;
+
             $(pub const $name: &str = $hex;)*
 
-            pub const ALL: &[&str] = &[$($name),*];
+            pub const ALL: &[PaletteColor] = &[
+                $(PaletteColor { name: stringify!($name), hex: $name }),*
+            ];
         }
 
         #[allow(unused_imports)]
         use palette::*;
-
-        /// Every color in this theme's palette, including ones no role uses.
-        pub fn full_palette() -> &'static [&'static str] {
-            palette::ALL
-        }
     };
 }
 
 pub(crate) use theme_palette;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn palette_label_is_readable() {
+        let label = |name| PaletteColor { name, hex: "" }.label();
+        assert_eq!(label("SKY"), "Sky");
+        assert_eq!(label("BRIGHT_RED"), "Bright Red");
+        assert_eq!(label("LIGHT0_HARD"), "Light0 Hard");
+    }
+}

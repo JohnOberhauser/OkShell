@@ -12,5 +12,4 @@ relm4.workspace = true
 image.workspace = true
 lutgen.workspace = true
 okshell-config.workspace = true
-okshell-matugen.workspace = true
 tracing.workspace = true

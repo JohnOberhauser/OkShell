@@ -15,10 +15,12 @@ pub struct ThemeCardModel {
     pub colors: Option<[String; 7]>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum ThemeCardInput {
     Clicked,
     SelectionChanged(Themes),
+    /// The user reassigned theme colors; re-read this card's.
+    OverridesChanged,
 }
 
 #[derive(Debug)]
@@ -206,6 +208,14 @@ impl FactoryComponent for ThemeCardModel {
             ThemeCardInput::SelectionChanged(active_theme) => {
                 self.is_selected = self.theme == active_theme;
             }
+            ThemeCardInput::OverridesChanged => {
+                let colors = theme_swatch_colors(&self.theme);
+                if colors == self.colors {
+                    return;
+                }
+                self.colors = colors;
+                self.set_draw_funcs(widgets);
+            }
         }
         self.update_view(widgets, sender);
     }
@@ -256,7 +266,12 @@ impl ThemeCardModel {
 }
 
 fn theme_swatch_colors(theme: &Themes) -> Option<[String; 7]> {
-    let matugen_theme = static_theme(theme, None)?;
+    let overrides = config_manager()
+        .config()
+        .theme()
+        .overrides()
+        .get_untracked();
+    let matugen_theme = static_theme(theme, &overrides, None)?;
     Some([
         matugen_theme.colors.surface.default.color.clone(),
         matugen_theme.colors.on_surface.default.color.clone(),

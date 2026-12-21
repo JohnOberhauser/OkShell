@@ -5,7 +5,7 @@ use image::RgbImage;
 use lutgen::GenerateLut;
 use lutgen::interpolation::GaussianRemapper;
 use okshell_config::schema::theme::Themes;
-use okshell_matugen::static_theme_mapping::static_palette;
+use okshell_matugen::static_theme_mapping::theme_definition;
 
 const HALD_LEVEL: u8 = 8;
 const GAUSSIAN_SHAPE: f64 = 96.0;
@@ -15,10 +15,11 @@ const PRESERVE: bool = false;
 
 /// The theme's full hand-picked palette, as RGB triples.
 fn extract_palette(theme_variant: &Themes, name: &str) -> Vec<[u8; 3]> {
-    static_palette(theme_variant)
+    theme_definition(theme_variant)
         .unwrap_or_else(|| panic!("no static palette for {name}"))
+        .palette
         .iter()
-        .map(|hex| parse_hex(hex))
+        .map(|color| parse_hex(color.hex))
         .collect()
 }
 

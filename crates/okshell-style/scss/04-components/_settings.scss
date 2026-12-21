@@ -116,6 +116,22 @@
     image {
         color: var(--on-surface-variant);
     }
+
+    &:disabled {
+        label,
+        image {
+            color: unquote(
+                "color-mix(in srgb, var(--on-surface) 38%, transparent)"
+            );
+        }
+    }
+}
+
+// A theme palette color. The border keeps colors close to the card's own
+// background visible.
+.settings-color-swatch {
+    border: solid 1px var(--outline);
+    border-radius: var(--radius-widget);
 }
 
 // "Add widget" / "Add action" / "Add monitor". A MenuButton draws an inner

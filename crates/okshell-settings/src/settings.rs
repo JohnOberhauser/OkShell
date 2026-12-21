@@ -3,7 +3,9 @@ use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
 use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
-use crate::theme_settings::theme_settings::{ThemeSettingsInit, ThemeSettingsModel};
+use crate::theme_settings::theme_settings::{
+    ThemeSettingsInit, ThemeSettingsInput, ThemeSettingsModel,
+};
 use crate::wallpaper_settings::{WallpaperSettingsInit, WallpaperSettingsModel};
 use okshell_i18n::t;
 use relm4::gtk::prelude::*;
@@ -219,6 +221,10 @@ impl Component for SettingsWindowModel {
             SettingsWindowInput::SectionClicked("menus") => {
                 self.menu_settings_controller
                     .emit(MenuSettingsInput::ResetNavigation);
+            }
+            SettingsWindowInput::SectionClicked("theme") => {
+                self.theme_settings_controller
+                    .emit(ThemeSettingsInput::ResetNavigation);
             }
             SettingsWindowInput::SectionClicked(_) => {}
         }
