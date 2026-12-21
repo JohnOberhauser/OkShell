@@ -28,6 +28,7 @@ pub struct Menus {
     pub audio_output_menu: Menu,
     pub audio_input_menu: Menu,
     pub battery_menu: Menu,
+    pub media_menu: Menu,
     pub screenshare_menu: ScreenshareMenu,
     pub left_menu_expansion_type: VerticalMenuExpansion,
     pub right_menu_expansion_type: VerticalMenuExpansion,
@@ -163,6 +164,11 @@ impl Default for Menus {
                         always_expanded: true,
                     }),
                 ],
+                minimum_width: 410,
+            },
+            media_menu: Menu {
+                position: Position::BottomRight,
+                widgets: vec![MenuWidget::MediaPlayer],
                 minimum_width: 410,
             },
             screenshare_menu: ScreenshareMenu {

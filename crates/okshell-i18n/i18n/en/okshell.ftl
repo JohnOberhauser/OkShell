@@ -348,6 +348,7 @@ menus-bluetooth = Bluetooth
 menus-audio-output = Audio Output
 menus-audio-input = Audio Input
 menus-battery = Battery
+menus-media = Media
 # Title of a menu's settings page, e.g. "Clock menu".
 menus-menu-page-title = { $menu } menu
 
@@ -763,6 +764,7 @@ bar-widget-hypr-picker = HyprPicker
 bar-widget-lock = Lock
 bar-widget-logout = Logout
 bar-widget-media-controls = Media Controls
+bar-widget-media-info = Media Info
 bar-widget-memory-usage = Memory Usage
 bar-widget-network = Network
 bar-widget-network-usage = Network Usage
@@ -862,6 +864,17 @@ media-control-repeat = Repeat
 # Media controls bar widget settings
 bar-media-controls-section = Buttons
 bar-media-controls-add-button = Add button
+
+# Media info bar widget settings
+bar-media-info-show-artist = Show artist
+bar-media-info-min-length = Minimum length
+bar-media-info-min-length-description = In pixels, along the bar. Shorter text is centered.
+bar-media-info-max-length = Maximum length
+bar-media-info-max-length-description = In pixels, along the bar. Longer text scrolls. Never less than the minimum.
+bar-media-info-vertical-text-direction = Vertical text direction
+bar-media-info-vertical-text-direction-description = How the text reads on left and right bars.
+vertical-text-direction-top-to-bottom = Top to bottom
+vertical-text-direction-bottom-to-top = Bottom to top
 
 # Menu positions
 position-left = Left

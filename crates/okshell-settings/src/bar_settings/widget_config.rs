@@ -10,6 +10,7 @@ use crate::bar_settings::hyprland_workspaces_config::{
 use crate::bar_settings::media_controls_config::{
     MediaControlsConfigModel, MediaControlsConfigOutput,
 };
+use crate::bar_settings::media_info_config::{MediaInfoConfigModel, MediaInfoConfigOutput};
 use crate::bar_settings::network_usage_config::{
     NetworkUsageConfigModel, NetworkUsageConfigOutput,
 };
@@ -40,6 +41,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
             | BarWidget::AudioVisualizer(_)
             | BarWidget::HyprlandWorkspaces(_)
             | BarWidget::MediaControls(_)
+            | BarWidget::MediaInfo(_)
             | BarWidget::NetworkUsage(_)
             | BarWidget::Notifications(_)
             | BarWidget::QuickSettings(_)
@@ -83,6 +85,13 @@ pub(crate) fn build_config_page<M: 'static>(
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
                     MediaControlsConfigOutput::Changed(c) => on_change(BarWidget::MediaControls(c)),
+                }),
+        )),
+        BarWidget::MediaInfo(config) => Some(page(
+            MediaInfoConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    MediaInfoConfigOutput::Changed(c) => on_change(BarWidget::MediaInfo(c)),
                 }),
         )),
         BarWidget::NetworkUsage(config) => Some(page(

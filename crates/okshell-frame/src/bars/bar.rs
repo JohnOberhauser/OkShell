@@ -21,6 +21,7 @@ use crate::bars::bar_widgets::hyprland_workspaces::{
 use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::media_controls::{MediaControlsInit, MediaControlsModel};
+use crate::bars::bar_widgets::media_info::{MediaInfoInit, MediaInfoModel, MediaInfoOutput};
 use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel};
 use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel, NetworkOutput};
 use crate::bars::bar_widgets::network_usage::{NetworkUsageInit, NetworkUsageModel};
@@ -125,6 +126,7 @@ pub(crate) enum BarOutput {
     AudioOutputClicked,
     AudioInputClicked,
     BatteryClicked,
+    MediaClicked,
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
     VisibilityChanged(bool),
@@ -863,6 +865,16 @@ impl BarModel {
                         config: config.clone(),
                     })
                     .detach(),
+            ),
+            BarWidget::MediaInfo(config) => Box::new(
+                MediaInfoModel::builder()
+                    .launch(MediaInfoInit {
+                        orientation,
+                        config: config.clone(),
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        MediaInfoOutput::Clicked => BarOutput::MediaClicked,
+                    }),
             ),
             BarWidget::Tray(config) => Box::new(
                 SystemTrayModel::builder()

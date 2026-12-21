@@ -17,6 +17,8 @@ pub enum MenuCommands {
     Clipboard,
     /// Toggle the clock menu
     Clock,
+    /// Toggle the media menu
+    Media,
     /// Toggle the network menu
     Network,
     /// Toggle the notifications menu
@@ -68,6 +70,9 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::Battery => {
             bus_command("Battery").await?;
+        }
+        MenuCommands::Media => {
+            bus_command("Media").await?;
         }
         MenuCommands::CloseAll => {
             bus_command("CloseAllMenus").await?;

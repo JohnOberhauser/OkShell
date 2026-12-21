@@ -62,6 +62,7 @@ pub(crate) enum ShellInput {
     ToggleAudioOutputMenu(Option<String>),
     ToggleAudioInputMenu(Option<String>),
     ToggleBatteryMenu(Option<String>),
+    ToggleMediaMenu(Option<String>),
     CloseAllMenus,
     ToggleScreenshareMenu(Option<String>, tokio::sync::oneshot::Sender<String>, String),
     QueueFrameRedraw,
@@ -247,6 +248,11 @@ impl Component for Shell {
             ShellInput::ToggleBatteryMenu(monitor_name) => {
                 if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
                     frame.emit(FrameInput::ToggleBatteryMenu);
+                }
+            }
+            ShellInput::ToggleMediaMenu(monitor_name) => {
+                if let Some(frame) = resolve_frame(&self.window_groups, &monitor_name) {
+                    frame.emit(FrameInput::ToggleMediaMenu);
                 }
             }
             ShellInput::CloseAllMenus => {

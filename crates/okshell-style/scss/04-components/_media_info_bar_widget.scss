@@ -1,0 +1,18 @@
+// Two lines of text don't fit in the standard bar widget padding without
+// growing the bar, so trim the padding across the bar. Along the bar it stays
+// the same as other widgets. On left and right bars the text is turned
+// sideways, so "across the bar" is horizontal there.
+
+.bar-top .media-info-bar-widget .ok-bar-widget,
+.bar-bottom .media-info-bar-widget .ok-bar-widget {
+    > * {
+        padding: 4px 10px;
+    }
+}
+
+.bar-left .media-info-bar-widget .ok-bar-widget,
+.bar-right .media-info-bar-widget .ok-bar-widget {
+    > * {
+        padding: 10px 4px;
+    }
+}
