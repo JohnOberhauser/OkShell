@@ -131,6 +131,15 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                         app_sender.emit(ShellInput::ToggleAudioInputMenu(None));
                     }
                 }
+                IPCCommand::Battery => {
+                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
+                        app_sender.emit(ShellInput::ToggleBatteryMenu(Some(
+                            active_workspace.monitor.get(),
+                        )));
+                    } else {
+                        app_sender.emit(ShellInput::ToggleBatteryMenu(None));
+                    }
+                }
                 IPCCommand::CloseAllMenus => app_sender.emit(ShellInput::CloseAllMenus),
                 IPCCommand::VolumeUp => {
                     increase_output_volume().await;
@@ -292,6 +301,7 @@ enum IPCCommand {
     Bluetooth,
     AudioOutput,
     AudioInput,
+    Battery,
     CloseAllMenus,
     VolumeUp,
     VolumeDown,
@@ -361,6 +371,9 @@ impl IPCService {
     }
     async fn audio_input(&self) {
         let _ = self.tx.send(IPCCommand::AudioInput);
+    }
+    async fn battery(&self) {
+        let _ = self.tx.send(IPCCommand::Battery);
     }
     async fn close_all_menus(&self) {
         let _ = self.tx.send(IPCCommand::CloseAllMenus);

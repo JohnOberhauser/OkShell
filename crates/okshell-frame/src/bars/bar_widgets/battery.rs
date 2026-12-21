@@ -1,6 +1,6 @@
 use okshell_services::battery_service;
 use okshell_utils::battery::{get_battery_icon, get_charging_battery_icon, spawn_battery_watcher};
-use relm4::gtk::prelude::WidgetExt;
+use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use wayle_battery::types::DeviceState;
 
@@ -11,7 +11,9 @@ pub(crate) struct BatteryModel {}
 pub(crate) enum BatteryInput {}
 
 #[derive(Debug)]
-pub(crate) enum BatteryOutput {}
+pub(crate) enum BatteryOutput {
+    Clicked,
+}
 
 pub(crate) struct BatteryInit {}
 
@@ -30,10 +32,13 @@ impl Component for BatteryModel {
     view! {
         #[root]
         #[name = "root"]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["battery-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
+            connect_clicked[sender] => move |_| {
+                sender.output(BatteryOutput::Clicked).unwrap_or_default();
+            },
 
             #[name="image"]
             gtk::Image {

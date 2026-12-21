@@ -12,7 +12,7 @@ use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menus::{
     AudioInputMenuWidgetConfig, AudioOutputMenuWidgetConfig, BluetoothMenuWidgetConfig, MenuWidget,
-    NetworkMenuWidgetConfig, QuickActionsConfig, SpacerConfig,
+    NetworkMenuWidgetConfig, PowerProfilesMenuWidgetConfig, QuickActionsConfig, SpacerConfig,
 };
 use okshell_i18n::t;
 use relm4::{Component, Sender};
@@ -27,6 +27,7 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::Bluetooth(_)
             | MenuWidget::AudioOutput(_)
             | MenuWidget::AudioInput(_)
+            | MenuWidget::PowerProfiles(_)
     )
 }
 
@@ -127,6 +128,19 @@ pub(crate) fn open_config_page<M: 'static>(
                 .forward(sender, move |output| match output {
                     AlwaysExpandedConfigOutput::Changed(always_expanded) => {
                         on_change(MenuWidget::AudioInput(AudioInputMenuWidgetConfig {
+                            always_expanded,
+                        }))
+                    }
+                }),
+        ),
+        MenuWidget::PowerProfiles(config) => navigator.push_controller(
+            title,
+            subtitle,
+            AlwaysExpandedConfigModel::builder()
+                .launch(config.always_expanded)
+                .forward(sender, move |output| match output {
+                    AlwaysExpandedConfigOutput::Changed(always_expanded) => {
+                        on_change(MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig {
                             always_expanded,
                         }))
                     }

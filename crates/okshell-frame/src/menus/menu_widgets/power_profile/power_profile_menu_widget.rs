@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::power_profile::power_profile_revealed_content::{
     PowerProfileRevealedContentInit, PowerProfileRevealedContentInput,
     PowerProfileRevealedContentModel,
 };
+use okshell_config::schema::menus::PowerProfilesMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::power_profile_service;
 use okshell_utils::power_profile::{
@@ -18,6 +19,7 @@ use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Con
 use wayle_power_profiles::types::profile::PowerProfile;
 
 pub(crate) struct PowerProfileMenuWidgetModel {
+    always_expanded: bool,
     revealer_row:
         Controller<RevealerRowModel<RevealerRowLabelModel, PowerProfileRevealedContentModel>>,
 }
@@ -34,7 +36,9 @@ pub(crate) enum PowerProfileMenuWidgetInput {
 #[derive(Debug)]
 pub(crate) enum PowerProfileMenuWidgetOutput {}
 
-pub(crate) struct PowerProfileMenuWidgetInit {}
+pub(crate) struct PowerProfileMenuWidgetInit {
+    pub config: PowerProfilesMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum PowerProfileMenuWidgetCommandOutput {
@@ -58,7 +62,7 @@ impl Component for PowerProfileMenuWidgetModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -81,7 +85,7 @@ impl Component for PowerProfileMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "power-profile-balanced-symbolic".into(),
                     action_button_sensitive: false,
-                    always_revealed: false,
+                    always_revealed: params.config.always_expanded,
                     content: row_content,
                     revealed_content,
                 })
@@ -93,7 +97,10 @@ impl Component for PowerProfileMenuWidgetModel {
                     RevealerRowOutput::Hidden => PowerProfileMenuWidgetInput::RevealerRowHidden,
                 });
 
-        let model = PowerProfileMenuWidgetModel { revealer_row };
+        let model = PowerProfileMenuWidgetModel {
+            always_expanded: params.config.always_expanded,
+            revealer_row,
+        };
 
         let widgets = view_output!();
 
@@ -124,6 +131,8 @@ impl Component for PowerProfileMenuWidgetModel {
             PowerProfileMenuWidgetInput::ParentRevealChanged(revealed) => {
                 if !revealed {
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(false));
+                } else if self.always_expanded {
+                    self.revealer_row.emit(RevealerRowInput::SetRevealed(true));
                 }
             }
             PowerProfileMenuWidgetInput::UpdateProfile(profile) => {

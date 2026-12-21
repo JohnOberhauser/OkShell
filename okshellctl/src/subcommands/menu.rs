@@ -9,6 +9,8 @@ pub enum MenuCommands {
     AudioInput,
     /// Toggle the audio output menu
     AudioOutput,
+    /// Toggle the battery menu
+    Battery,
     /// Toggle the bluetooth menu
     Bluetooth,
     /// Toggle the clipboard menu
@@ -63,6 +65,9 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::AudioInput => {
             bus_command("AudioInput").await?;
+        }
+        MenuCommands::Battery => {
+            bus_command("Battery").await?;
         }
         MenuCommands::CloseAll => {
             bus_command("CloseAllMenus").await?;

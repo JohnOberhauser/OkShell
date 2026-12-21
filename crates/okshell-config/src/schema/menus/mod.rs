@@ -26,6 +26,7 @@ pub struct Menus {
     pub bluetooth_menu: Menu,
     pub audio_output_menu: Menu,
     pub audio_input_menu: Menu,
+    pub battery_menu: Menu,
     pub screenshare_menu: ScreenshareMenu,
     pub left_menu_expansion_type: VerticalMenuExpansion,
     pub right_menu_expansion_type: VerticalMenuExpansion,
@@ -59,7 +60,7 @@ impl Default for Menus {
                     MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
                     MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig::default()),
                     MenuWidget::AudioInput(AudioInputMenuWidgetConfig::default()),
-                    MenuWidget::PowerProfiles,
+                    MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig::default()),
                     MenuWidget::MediaPlayer,
                     MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::QuickActions(QuickActionsConfig {
@@ -140,6 +141,13 @@ impl Default for Menus {
             audio_input_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::AudioInput(AudioInputMenuWidgetConfig {
+                    always_expanded: true,
+                })],
+                minimum_width: 410,
+            },
+            battery_menu: Menu {
+                position: Position::TopRight,
+                widgets: vec![MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig {
                     always_expanded: true,
                 })],
                 minimum_width: 410,

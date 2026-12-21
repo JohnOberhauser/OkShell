@@ -37,6 +37,7 @@ const NETWORK_MENU: &str = "network";
 const BLUETOOTH_MENU: &str = "bluetooth";
 const AUDIO_OUTPUT_MENU: &str = "audio_output";
 const AUDIO_INPUT_MENU: &str = "audio_input";
+const BATTERY_MENU: &str = "battery";
 const SCREENSHARE_MENU: &str = "screenshare";
 
 pub struct Frame {
@@ -70,6 +71,7 @@ pub struct Frame {
     bluetooth_menu: Controller<MenuModel>,
     audio_output_menu: Controller<MenuModel>,
     audio_input_menu: Controller<MenuModel>,
+    battery_menu: Controller<MenuModel>,
     screenshare_menu: Controller<MenuModel>,
     bar_visibility: BarVisibility,
     _effects: EffectScope,
@@ -94,6 +96,7 @@ pub enum FrameInput {
     ToggleBluetoothMenu,
     ToggleAudioOutputMenu,
     ToggleAudioInputMenu,
+    ToggleBatteryMenu,
     CloseMenus,
     ToggleScreenshareMenu(tokio::sync::oneshot::Sender<String>, String),
     BarToggleTop,
@@ -122,6 +125,7 @@ pub struct MenuPositions {
     bluetooth: Position,
     audio_output: Position,
     audio_input: Position,
+    battery: Position,
     screenshare: Position,
 }
 
@@ -537,6 +541,7 @@ impl Component for Frame {
         let bluetooth_menu = Self::build_menu(&sender, MenuType::Bluetooth);
         let audio_output_menu = Self::build_menu(&sender, MenuType::AudioOutput);
         let audio_input_menu = Self::build_menu(&sender, MenuType::AudioInput);
+        let battery_menu = Self::build_menu(&sender, MenuType::Battery);
         let screenshare_menu = Self::build_menu(&sender, MenuType::HyprlandScreenshare);
 
         let mut effects = EffectScope::new();
@@ -589,6 +594,7 @@ impl Component for Frame {
                 bluetooth: menus.clone().bluetooth_menu().position().get(),
                 audio_output: menus.clone().audio_output_menu().position().get(),
                 audio_input: menus.clone().audio_input_menu().position().get(),
+                battery: menus.clone().battery_menu().position().get(),
                 screenshare: menus.clone().screenshare_menu().position().get(),
             }));
         });
@@ -671,6 +677,7 @@ impl Component for Frame {
             bluetooth_menu,
             audio_output_menu,
             audio_input_menu,
+            battery_menu,
             screenshare_menu,
             bar_visibility: BarVisibility::default(),
             _effects: effects,
@@ -749,6 +756,9 @@ impl Component for Frame {
             }
             FrameInput::ToggleAudioInputMenu => {
                 self.toggle_menu(AUDIO_INPUT_MENU, widgets);
+            }
+            FrameInput::ToggleBatteryMenu => {
+                self.toggle_menu(BATTERY_MENU, widgets);
             }
             FrameInput::ToggleScreenshareMenu(reply, payload) => {
                 self.screenshare_menu
@@ -1020,11 +1030,11 @@ impl Component for Frame {
 }
 
 impl Frame {
-    fn menus(&self) -> [&Controller<MenuModel>; 12] {
+    fn menus(&self) -> [&Controller<MenuModel>; 13] {
         self.named_menus().map(|(_, menu)| menu)
     }
 
-    fn named_menus(&self) -> [(&'static str, &Controller<MenuModel>); 12] {
+    fn named_menus(&self) -> [(&'static str, &Controller<MenuModel>); 13] {
         [
             (CLOCK_MENU, &self.clock_menu),
             (CLIPBOARD_MENU, &self.clipboard_menu),
@@ -1037,6 +1047,7 @@ impl Frame {
             (BLUETOOTH_MENU, &self.bluetooth_menu),
             (AUDIO_OUTPUT_MENU, &self.audio_output_menu),
             (AUDIO_INPUT_MENU, &self.audio_input_menu),
+            (BATTERY_MENU, &self.battery_menu),
             (SCREENSHARE_MENU, &self.screenshare_menu),
         ]
     }
@@ -1384,6 +1395,7 @@ impl Frame {
                 BLUETOOTH_MENU => positions.bluetooth.clone(),
                 AUDIO_OUTPUT_MENU => positions.audio_output.clone(),
                 AUDIO_INPUT_MENU => positions.audio_input.clone(),
+                BATTERY_MENU => positions.battery.clone(),
                 _ => positions.screenshare.clone(),
             };
             let widget: Widget = menu.widget().clone().upcast();
@@ -1445,6 +1457,7 @@ impl Frame {
                 BarOutput::BluetoothClicked => FrameInput::ToggleBluetoothMenu,
                 BarOutput::AudioOutputClicked => FrameInput::ToggleAudioOutputMenu,
                 BarOutput::AudioInputClicked => FrameInput::ToggleAudioInputMenu,
+                BarOutput::BatteryClicked => FrameInput::ToggleBatteryMenu,
                 BarOutput::CloseMenu => FrameInput::CloseMenus,
                 BarOutput::VisibilityChanged(visible) => {
                     FrameInput::BarVisibilityChanged(edge, visible)

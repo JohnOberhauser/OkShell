@@ -3,6 +3,7 @@ mod audio_output;
 mod bluetooth;
 mod container;
 mod network;
+mod power_profiles;
 mod quick_actions;
 mod spacer;
 
@@ -11,6 +12,7 @@ pub use audio_output::*;
 pub use bluetooth::*;
 pub use container::*;
 pub use network::*;
+pub use power_profiles::*;
 pub use quick_actions::*;
 pub use spacer::*;
 
@@ -38,7 +40,7 @@ widget_enum! {
         MemoryUsage => "menu-widget-memory-usage",
         Network(NetworkMenuWidgetConfig) => "menu-widget-network",
         Notifications => "menu-widget-notifications",
-        PowerProfiles => "menu-widget-power-profiles",
+        PowerProfiles(PowerProfilesMenuWidgetConfig) => "menu-widget-power-profiles",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",
         Screenshots => "menu-widget-screenshots",
         ScreenRecording => "menu-widget-screen-recording",

@@ -137,9 +137,11 @@ pub fn build_widget(
                     NotificationsOutput::CloseMenu => MenuOutput::CloseMenu,
                 }),
         ),
-        MenuWidget::PowerProfiles => Box::new(
+        MenuWidget::PowerProfiles(config) => Box::new(
             PowerProfileMenuWidgetModel::builder()
-                .launch(PowerProfileMenuWidgetInit {})
+                .launch(PowerProfileMenuWidgetInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::QuickActions(config) => Box::new(
