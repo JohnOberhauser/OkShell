@@ -50,6 +50,10 @@ impl LevelAnim {
     }
 
     pub(crate) fn animate_to(self: &Rc<Self>, target: f64) {
+        // `clamp` lets NaN through, which GTK rejects on every frame.
+        if !target.is_finite() {
+            return;
+        }
         let target = target.clamp(0.0, 100.0);
         if (target - self.to.get()).abs() < f64::EPSILON {
             return;

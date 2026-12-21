@@ -6,7 +6,7 @@ use okshell_config::schema::bars::{CavaConfig, CavaStyle};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{cairo, gdk};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use tracing::error;
+use tracing::{error, warn};
 use wayle_cava::{CavaService, InputMethod};
 
 const BAR_SPACING: i32 = 1;
@@ -41,6 +41,9 @@ pub(crate) struct CavaModel {
     /// Latest arranged frame, read by the waveform's draw func.
     wave_values: Rc<RefCell<Vec<f64>>>,
     fill_waveform: bool,
+    /// Whether the last frame had NaN or infinite values, so a run of bad
+    /// frames is only logged once.
+    bad_frame: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +135,7 @@ impl Component for CavaModel {
             bars: Vec::new(),
             wave_values: Rc::default(),
             fill_waveform: config.fill_waveform,
+            bad_frame: false,
         };
 
         let widgets = view_output!();
@@ -211,7 +215,15 @@ impl Component for CavaModel {
         _root: &Self::Root,
     ) {
         match message {
-            CavaCommandOutput::Values(values) => self.set_values(widgets, &values),
+            CavaCommandOutput::Values(mut values) => {
+                let bad_frame = replace_non_finite(&mut values);
+                if bad_frame && !self.bad_frame {
+                    warn!("cava produced non-finite values, showing them as silence");
+                }
+                self.bad_frame = bad_frame;
+
+                self.set_values(widgets, &values);
+            }
         }
     }
 }
@@ -231,6 +243,18 @@ async fn build_service(config: &CavaConfig) -> Result<CavaService, wayle_cava::E
         .source(SOURCE)
         .build()
         .await
+}
+
+/// Turns NaN and infinite values into silence. `clamp` lets NaN through, and GTK
+/// logs a critical for every level bar that is given one. Returns whether there
+/// were any.
+fn replace_non_finite(values: &mut [f64]) -> bool {
+    let mut found = false;
+    for value in values.iter_mut().filter(|v| !v.is_finite()) {
+        *value = 0.0;
+        found = true;
+    }
+    found
 }
 
 /// When mirrored, cava only needs to produce one half (center bar included).
@@ -510,5 +534,24 @@ impl CavaModel {
             bar.start.set_value(value);
             bar.end.set_value(value);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn non_finite_values_become_silence() {
+        let mut values = [0.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1.2];
+        assert!(replace_non_finite(&mut values));
+        assert_eq!(values, [0.5, 0.0, 0.0, 0.0, 1.2]);
+    }
+
+    #[test]
+    fn finite_values_are_untouched() {
+        let mut values = [0.0, 0.5, 1.2];
+        assert!(!replace_non_finite(&mut values));
+        assert_eq!(values, [0.0, 0.5, 1.2]);
     }
 }
