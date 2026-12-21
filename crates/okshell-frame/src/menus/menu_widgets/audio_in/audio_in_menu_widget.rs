@@ -8,6 +8,7 @@ use crate::menus::menu_widgets::audio_in::audio_in_revealed_content::{
     AudioInRevealedContentInit, AudioInRevealedContentInput, AudioInRevealedContentModel,
 };
 use okshell_common::WatcherToken;
+use okshell_config::schema::menus::AudioInputMenuWidgetConfig;
 use okshell_services::audio_service;
 use okshell_utils::audio::{
     get_audio_in_icon, spawn_default_input_watcher, spawn_input_device_volume_mute_watcher,
@@ -19,6 +20,7 @@ use wayle_audio::core::device::input::InputDevice;
 use wayle_audio::volume::types::Volume;
 
 pub(crate) struct AudioInMenuWidgetModel {
+    always_expanded: bool,
     revealer_row: Controller<RevealerRowModel<RevealerRowSliderModel, AudioInRevealedContentModel>>,
     active_device_watcher_token: WatcherToken,
 }
@@ -36,7 +38,9 @@ pub(crate) enum AudioInMenuWidgetInput {
 #[derive(Debug)]
 pub(crate) enum AudioInMenuWidgetOutput {}
 
-pub(crate) struct AudioInMenuWidgetInit {}
+pub(crate) struct AudioInMenuWidgetInit {
+    pub config: AudioInputMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum AudioInMenuWidgetCommandOutput {
@@ -61,7 +65,7 @@ impl Component for AudioInMenuWidgetModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -86,7 +90,7 @@ impl Component for AudioInMenuWidgetModel {
                 .launch(RevealerRowInit {
                     icon_name: "microphone-sensitivity-medium-symbolic".into(),
                     action_button_sensitive: true,
-                    always_revealed: false,
+                    always_revealed: params.config.always_expanded,
                     content: row_content,
                     revealed_content,
                 })
@@ -99,6 +103,7 @@ impl Component for AudioInMenuWidgetModel {
                 });
 
         let model = AudioInMenuWidgetModel {
+            always_expanded: params.config.always_expanded,
             revealer_row,
             active_device_watcher_token: WatcherToken::new(),
         };
@@ -139,6 +144,8 @@ impl Component for AudioInMenuWidgetModel {
             AudioInMenuWidgetInput::ParentRevealChanged(revealed) => {
                 if !revealed {
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(false));
+                } else if self.always_expanded {
+                    self.revealer_row.emit(RevealerRowInput::SetRevealed(true));
                 }
             }
             AudioInMenuWidgetInput::UpdateDevice(device) => {

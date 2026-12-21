@@ -113,6 +113,24 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                         app_sender.emit(ShellInput::ToggleBluetoothMenu(None));
                     }
                 }
+                IPCCommand::AudioOutput => {
+                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
+                        app_sender.emit(ShellInput::ToggleAudioOutputMenu(Some(
+                            active_workspace.monitor.get(),
+                        )));
+                    } else {
+                        app_sender.emit(ShellInput::ToggleAudioOutputMenu(None));
+                    }
+                }
+                IPCCommand::AudioInput => {
+                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
+                        app_sender.emit(ShellInput::ToggleAudioInputMenu(Some(
+                            active_workspace.monitor.get(),
+                        )));
+                    } else {
+                        app_sender.emit(ShellInput::ToggleAudioInputMenu(None));
+                    }
+                }
                 IPCCommand::CloseAllMenus => app_sender.emit(ShellInput::CloseAllMenus),
                 IPCCommand::VolumeUp => {
                     increase_output_volume().await;
@@ -272,6 +290,8 @@ enum IPCCommand {
     Wallpaper,
     Network,
     Bluetooth,
+    AudioOutput,
+    AudioInput,
     CloseAllMenus,
     VolumeUp,
     VolumeDown,
@@ -335,6 +355,12 @@ impl IPCService {
     }
     async fn bluetooth(&self) {
         let _ = self.tx.send(IPCCommand::Bluetooth);
+    }
+    async fn audio_output(&self) {
+        let _ = self.tx.send(IPCCommand::AudioOutput);
+    }
+    async fn audio_input(&self) {
+        let _ = self.tx.send(IPCCommand::AudioInput);
     }
     async fn close_all_menus(&self) {
         let _ = self.tx.send(IPCCommand::CloseAllMenus);

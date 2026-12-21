@@ -11,8 +11,8 @@ use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickAction
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menus::{
-    BluetoothMenuWidgetConfig, MenuWidget, NetworkMenuWidgetConfig, QuickActionsConfig,
-    SpacerConfig,
+    AudioInputMenuWidgetConfig, AudioOutputMenuWidgetConfig, BluetoothMenuWidgetConfig, MenuWidget,
+    NetworkMenuWidgetConfig, QuickActionsConfig, SpacerConfig,
 };
 use okshell_i18n::t;
 use relm4::{Component, Sender};
@@ -25,6 +25,8 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::QuickActions(_)
             | MenuWidget::Network(_)
             | MenuWidget::Bluetooth(_)
+            | MenuWidget::AudioOutput(_)
+            | MenuWidget::AudioInput(_)
     )
 }
 
@@ -99,6 +101,32 @@ pub(crate) fn open_config_page<M: 'static>(
                 .forward(sender, move |output| match output {
                     AlwaysExpandedConfigOutput::Changed(always_expanded) => {
                         on_change(MenuWidget::Bluetooth(BluetoothMenuWidgetConfig {
+                            always_expanded,
+                        }))
+                    }
+                }),
+        ),
+        MenuWidget::AudioOutput(config) => navigator.push_controller(
+            title,
+            subtitle,
+            AlwaysExpandedConfigModel::builder()
+                .launch(config.always_expanded)
+                .forward(sender, move |output| match output {
+                    AlwaysExpandedConfigOutput::Changed(always_expanded) => {
+                        on_change(MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig {
+                            always_expanded,
+                        }))
+                    }
+                }),
+        ),
+        MenuWidget::AudioInput(config) => navigator.push_controller(
+            title,
+            subtitle,
+            AlwaysExpandedConfigModel::builder()
+                .launch(config.always_expanded)
+                .forward(sender, move |output| match output {
+                    AlwaysExpandedConfigOutput::Changed(always_expanded) => {
+                        on_change(MenuWidget::AudioInput(AudioInputMenuWidgetConfig {
                             always_expanded,
                         }))
                     }

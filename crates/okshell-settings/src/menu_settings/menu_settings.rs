@@ -330,6 +330,64 @@ impl Component for MenuSettingsModel {
                         gtk::Button {
                             set_css_classes: &["settings-row", "settings-nav-row"],
                             connect_clicked[sender] => move |_| {
+                                sender.input(MenuSettingsInput::OpenMenu(MenuKind::AudioOutput));
+                            },
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &MenuKind::AudioOutput.title(),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                },
+
+                                gtk::Image {
+                                    set_icon_name: Some("menu-right-symbolic"),
+                                    set_valign: gtk::Align::Center,
+                                },
+                            },
+                        },
+
+                        gtk::Button {
+                            set_css_classes: &["settings-row", "settings-nav-row"],
+                            connect_clicked[sender] => move |_| {
+                                sender.input(MenuSettingsInput::OpenMenu(MenuKind::AudioInput));
+                            },
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &MenuKind::AudioInput.title(),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                },
+
+                                gtk::Image {
+                                    set_icon_name: Some("menu-right-symbolic"),
+                                    set_valign: gtk::Align::Center,
+                                },
+                            },
+                        },
+
+                        gtk::Button {
+                            set_css_classes: &["settings-row", "settings-nav-row"],
+                            connect_clicked[sender] => move |_| {
                                 sender.input(MenuSettingsInput::OpenMenu(MenuKind::Screenshare));
                             },
 

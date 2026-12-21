@@ -270,6 +270,8 @@ menus-wallpaper = Wallpaper
 menus-screen-share = Screen Share
 menus-network = Network
 menus-bluetooth = Bluetooth
+menus-audio-output = Audio Output
+menus-audio-input = Audio Input
 # Title of a menu's settings page, e.g. "Clock menu".
 menus-menu-page-title = { $menu } menu
 

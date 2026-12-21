@@ -35,6 +35,8 @@ const NOTIFICATION_MENU: &str = "notification";
 const WALLPAPER_MENU: &str = "wallpaper";
 const NETWORK_MENU: &str = "network";
 const BLUETOOTH_MENU: &str = "bluetooth";
+const AUDIO_OUTPUT_MENU: &str = "audio_output";
+const AUDIO_INPUT_MENU: &str = "audio_input";
 const SCREENSHARE_MENU: &str = "screenshare";
 
 pub struct Frame {
@@ -66,6 +68,8 @@ pub struct Frame {
     wallpaper_menu: Controller<MenuModel>,
     network_menu: Controller<MenuModel>,
     bluetooth_menu: Controller<MenuModel>,
+    audio_output_menu: Controller<MenuModel>,
+    audio_input_menu: Controller<MenuModel>,
     screenshare_menu: Controller<MenuModel>,
     bar_visibility: BarVisibility,
     _effects: EffectScope,
@@ -88,6 +92,8 @@ pub enum FrameInput {
     ToggleWallpaperMenu,
     ToggleNetworkMenu,
     ToggleBluetoothMenu,
+    ToggleAudioOutputMenu,
+    ToggleAudioInputMenu,
     CloseMenus,
     ToggleScreenshareMenu(tokio::sync::oneshot::Sender<String>, String),
     BarToggleTop,
@@ -114,6 +120,8 @@ pub struct MenuPositions {
     wallpaper: Position,
     network: Position,
     bluetooth: Position,
+    audio_output: Position,
+    audio_input: Position,
     screenshare: Position,
 }
 
@@ -527,6 +535,8 @@ impl Component for Frame {
         let wallpaper_menu = Self::build_menu(&sender, MenuType::Wallpaper);
         let network_menu = Self::build_menu(&sender, MenuType::Network);
         let bluetooth_menu = Self::build_menu(&sender, MenuType::Bluetooth);
+        let audio_output_menu = Self::build_menu(&sender, MenuType::AudioOutput);
+        let audio_input_menu = Self::build_menu(&sender, MenuType::AudioInput);
         let screenshare_menu = Self::build_menu(&sender, MenuType::HyprlandScreenshare);
 
         let mut effects = EffectScope::new();
@@ -577,6 +587,8 @@ impl Component for Frame {
                 wallpaper: menus.clone().wallpaper_menu().position().get(),
                 network: menus.clone().network_menu().position().get(),
                 bluetooth: menus.clone().bluetooth_menu().position().get(),
+                audio_output: menus.clone().audio_output_menu().position().get(),
+                audio_input: menus.clone().audio_input_menu().position().get(),
                 screenshare: menus.clone().screenshare_menu().position().get(),
             }));
         });
@@ -657,6 +669,8 @@ impl Component for Frame {
             wallpaper_menu,
             network_menu,
             bluetooth_menu,
+            audio_output_menu,
+            audio_input_menu,
             screenshare_menu,
             bar_visibility: BarVisibility::default(),
             _effects: effects,
@@ -729,6 +743,12 @@ impl Component for Frame {
             }
             FrameInput::ToggleBluetoothMenu => {
                 self.toggle_menu(BLUETOOTH_MENU, widgets);
+            }
+            FrameInput::ToggleAudioOutputMenu => {
+                self.toggle_menu(AUDIO_OUTPUT_MENU, widgets);
+            }
+            FrameInput::ToggleAudioInputMenu => {
+                self.toggle_menu(AUDIO_INPUT_MENU, widgets);
             }
             FrameInput::ToggleScreenshareMenu(reply, payload) => {
                 self.screenshare_menu
@@ -1000,11 +1020,11 @@ impl Component for Frame {
 }
 
 impl Frame {
-    fn menus(&self) -> [&Controller<MenuModel>; 10] {
+    fn menus(&self) -> [&Controller<MenuModel>; 12] {
         self.named_menus().map(|(_, menu)| menu)
     }
 
-    fn named_menus(&self) -> [(&'static str, &Controller<MenuModel>); 10] {
+    fn named_menus(&self) -> [(&'static str, &Controller<MenuModel>); 12] {
         [
             (CLOCK_MENU, &self.clock_menu),
             (CLIPBOARD_MENU, &self.clipboard_menu),
@@ -1015,6 +1035,8 @@ impl Frame {
             (WALLPAPER_MENU, &self.wallpaper_menu),
             (NETWORK_MENU, &self.network_menu),
             (BLUETOOTH_MENU, &self.bluetooth_menu),
+            (AUDIO_OUTPUT_MENU, &self.audio_output_menu),
+            (AUDIO_INPUT_MENU, &self.audio_input_menu),
             (SCREENSHARE_MENU, &self.screenshare_menu),
         ]
     }
@@ -1360,6 +1382,8 @@ impl Frame {
                 WALLPAPER_MENU => positions.wallpaper.clone(),
                 NETWORK_MENU => positions.network.clone(),
                 BLUETOOTH_MENU => positions.bluetooth.clone(),
+                AUDIO_OUTPUT_MENU => positions.audio_output.clone(),
+                AUDIO_INPUT_MENU => positions.audio_input.clone(),
                 _ => positions.screenshare.clone(),
             };
             let widget: Widget = menu.widget().clone().upcast();
@@ -1419,6 +1443,8 @@ impl Frame {
                 BarOutput::WallpaperClicked => FrameInput::ToggleWallpaperMenu,
                 BarOutput::NetworkClicked => FrameInput::ToggleNetworkMenu,
                 BarOutput::BluetoothClicked => FrameInput::ToggleBluetoothMenu,
+                BarOutput::AudioOutputClicked => FrameInput::ToggleAudioOutputMenu,
+                BarOutput::AudioInputClicked => FrameInput::ToggleAudioInputMenu,
                 BarOutput::CloseMenu => FrameInput::CloseMenus,
                 BarOutput::VisibilityChanged(visible) => {
                     FrameInput::BarVisibilityChanged(edge, visible)

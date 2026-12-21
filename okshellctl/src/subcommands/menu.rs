@@ -5,6 +5,10 @@ use clap::Subcommand;
 pub enum MenuCommands {
     /// Toggle the app launcher menu
     AppLauncher,
+    /// Toggle the audio input menu
+    AudioInput,
+    /// Toggle the audio output menu
+    AudioOutput,
     /// Toggle the bluetooth menu
     Bluetooth,
     /// Toggle the clipboard menu
@@ -53,6 +57,12 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::Bluetooth => {
             bus_command("Bluetooth").await?;
+        }
+        MenuCommands::AudioOutput => {
+            bus_command("AudioOutput").await?;
+        }
+        MenuCommands::AudioInput => {
+            bus_command("AudioInput").await?;
         }
         MenuCommands::CloseAll => {
             bus_command("CloseAllMenus").await?;

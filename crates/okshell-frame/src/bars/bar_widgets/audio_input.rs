@@ -5,7 +5,7 @@ use okshell_utils::audio::{
     spawn_input_device_volume_mute_watcher, toggle_input_mute,
 };
 use okshell_utils::hover_scroll::attach_hover_scroll;
-use relm4::gtk::prelude::{ButtonExt, WidgetExt};
+use relm4::gtk::prelude::{ButtonExt, GestureSingleExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
 use wayle_audio::core::device::input::InputDevice;
@@ -18,11 +18,13 @@ pub(crate) struct AudioInputModel {
 #[derive(Debug)]
 pub(crate) enum AudioInputInput {
     UpdateDevice(Arc<InputDevice>),
-    Clicked,
+    MiddleClicked,
 }
 
 #[derive(Debug)]
-pub(crate) enum AudioInputOutput {}
+pub(crate) enum AudioInputOutput {
+    Clicked,
+}
 
 pub(crate) struct AudioInputInit {
     pub orientation: gtk::Orientation,
@@ -55,7 +57,13 @@ impl Component for AudioInputModel {
                 set_hexpand: false,
                 set_vexpand: false,
                 connect_clicked[sender] => move |_| {
-                    sender.input(AudioInputInput::Clicked);
+                    sender.output(AudioInputOutput::Clicked).unwrap_or_default();
+                },
+                add_controller = gtk::GestureClick {
+                    set_button: gtk::gdk::BUTTON_MIDDLE,
+                    connect_released[sender] => move |_, _, _, _| {
+                        sender.input(AudioInputInput::MiddleClicked);
+                    },
                 },
 
                 #[name="image"]
@@ -110,7 +118,7 @@ impl Component for AudioInputModel {
                     .image
                     .set_icon_name(Some(get_audio_in_icon(&device)));
             }
-            AudioInputInput::Clicked => {
+            AudioInputInput::MiddleClicked => {
                 tokio::spawn(async move {
                     toggle_input_mute().await;
                 });

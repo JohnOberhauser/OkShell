@@ -1,9 +1,13 @@
+mod audio_input;
+mod audio_output;
 mod bluetooth;
 mod container;
 mod network;
 mod quick_actions;
 mod spacer;
 
+pub use audio_input::*;
+pub use audio_output::*;
 pub use bluetooth::*;
 pub use container::*;
 pub use network::*;
@@ -20,8 +24,8 @@ widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum MenuWidget {
         AppLauncher => "menu-widget-app-launcher",
-        AudioInput => "menu-widget-audio-input",
-        AudioOutput => "menu-widget-audio-output",
+        AudioInput(AudioInputMenuWidgetConfig) => "menu-widget-audio-input",
+        AudioOutput(AudioOutputMenuWidgetConfig) => "menu-widget-audio-output",
         Bluetooth(BluetoothMenuWidgetConfig) => "menu-widget-bluetooth",
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",

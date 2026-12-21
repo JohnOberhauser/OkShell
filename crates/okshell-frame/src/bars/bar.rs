@@ -1,5 +1,7 @@
-use crate::bars::bar_widgets::audio_input::{AudioInputInit, AudioInputModel};
-use crate::bars::bar_widgets::audio_output::{AudioOutputInit, AudioOutputModel};
+use crate::bars::bar_widgets::audio_input::{AudioInputInit, AudioInputModel, AudioInputOutput};
+use crate::bars::bar_widgets::audio_output::{
+    AudioOutputInit, AudioOutputModel, AudioOutputOutput,
+};
 use crate::bars::bar_widgets::bar_toggle::{BarToggleInit, BarToggleModel};
 use crate::bars::bar_widgets::battery::{BatteryInit, BatteryModel};
 use crate::bars::bar_widgets::bluetooth::{BluetoothInit, BluetoothModel, BluetoothOutput};
@@ -117,6 +119,8 @@ pub(crate) enum BarOutput {
     WallpaperClicked,
     NetworkClicked,
     BluetoothClicked,
+    AudioOutputClicked,
+    AudioInputClicked,
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
     VisibilityChanged(bool),
@@ -659,12 +663,16 @@ impl BarModel {
             BarWidget::AudioInput => Box::new(
                 AudioInputModel::builder()
                     .launch(AudioInputInit { orientation })
-                    .detach(),
+                    .forward(sender.output_sender(), |msg| match msg {
+                        AudioInputOutput::Clicked => BarOutput::AudioInputClicked,
+                    }),
             ),
             BarWidget::AudioOutput => Box::new(
                 AudioOutputModel::builder()
                     .launch(AudioOutputInit { orientation })
-                    .detach(),
+                    .forward(sender.output_sender(), |msg| match msg {
+                        AudioOutputOutput::Clicked => BarOutput::AudioOutputClicked,
+                    }),
             ),
             BarWidget::BarToggle(config) => Box::new(
                 BarToggleModel::builder()

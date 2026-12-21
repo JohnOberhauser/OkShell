@@ -73,14 +73,18 @@ pub fn build_widget(
                     AppLauncherOutput::CloseMenu => MenuOutput::CloseMenu,
                 }),
         ),
-        MenuWidget::AudioInput => Box::new(
+        MenuWidget::AudioInput(config) => Box::new(
             AudioInMenuWidgetModel::builder()
-                .launch(AudioInMenuWidgetInit {})
+                .launch(AudioInMenuWidgetInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
-        MenuWidget::AudioOutput => Box::new(
+        MenuWidget::AudioOutput(config) => Box::new(
             AudioOutMenuWidgetModel::builder()
-                .launch(AudioOutMenuWidgetInit {})
+                .launch(AudioOutMenuWidgetInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::Bluetooth(config) => Box::new(
