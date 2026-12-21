@@ -63,7 +63,11 @@ impl Default for Bars {
                     BarWidget::DiskUsage,
                     BarWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],
-                bottom_widgets: vec![BarWidget::AudioVisualizer(CavaConfig::default())],
+                bottom_widgets: vec![
+                    BarWidget::AudioVisualizer(CavaConfig::default()),
+                    BarWidget::MediaInfo(MediaInfoConfig::default()),
+                    BarWidget::MediaControls(MediaControlsConfig::default()),
+                ],
             },
         }
     }
