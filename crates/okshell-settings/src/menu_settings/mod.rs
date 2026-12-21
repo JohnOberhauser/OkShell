@@ -1,5 +1,6 @@
 mod always_expanded;
 mod animation_settings;
+mod clock_tools;
 mod container;
 mod menu_page;
 pub(crate) mod menu_settings;

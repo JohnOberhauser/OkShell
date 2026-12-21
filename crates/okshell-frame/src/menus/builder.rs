@@ -108,9 +108,11 @@ pub fn build_widget(
             ))
         }
         MenuWidget::Clock => Box::new(ClockModel::builder().launch(ClockInit {}).detach()),
-        MenuWidget::ClockTools => Box::new(
+        MenuWidget::ClockTools(config) => Box::new(
             ClockToolsModel::builder()
-                .launch(ClockToolsInit {})
+                .launch(ClockToolsInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::CpuUsage => Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).detach()),

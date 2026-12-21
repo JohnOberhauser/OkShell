@@ -4,6 +4,8 @@
 //! Running tools store wall clock times (Unix milliseconds) instead of a
 //! counter, so they stay right across suspend and shell restarts.
 
+use crate::alarm::Alarms;
+use crate::pomodoro::Pomodoro;
 use serde::{Deserialize, Serialize};
 
 /// 99:59:59, the most the timer page can show.
@@ -15,8 +17,10 @@ const DEFAULT_TIMER_MS: i64 = 5 * 60 * 1000;
 pub enum ClockTool {
     #[default]
     Clock,
+    Alarm,
     Timer,
     Stopwatch,
+    Pomodoro,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,26 +28,41 @@ pub enum ClockTool {
 pub struct TimersState {
     pub timer: Timer,
     pub stopwatch: Stopwatch,
+    pub alarms: Alarms,
+    pub pomodoro: Pomodoro,
     /// The tool the user last switched to.
     pub last_tool: ClockTool,
 }
 
 impl TimersState {
+    /// Whether something is going on with the tool. For alarms that is ringing
+    /// or being snoozed, not just being set.
     pub fn is_running(&self, tool: ClockTool) -> bool {
         match tool {
             ClockTool::Clock => false,
-            ClockTool::Timer => matches!(self.timer.status, TimerStatus::Running { .. }),
+            ClockTool::Alarm => self.alarms.is_active(),
+            ClockTool::Timer => self.timer.is_running(),
             ClockTool::Stopwatch => self.stopwatch.is_running(),
+            ClockTool::Pomodoro => self.pomodoro.timer.is_running(),
         }
     }
 
-    /// The tool to show when a menu opens: a running one if there is any,
-    /// preferring the last used, otherwise the last used.
+    /// The tool to show when a menu opens: a ringing alarm, or else a running
+    /// tool if there is any, preferring the last used, otherwise the last used.
     pub fn tool_to_show(&self) -> ClockTool {
-        [self.last_tool, ClockTool::Timer, ClockTool::Stopwatch]
-            .into_iter()
-            .find(|tool| self.is_running(*tool))
-            .unwrap_or(self.last_tool)
+        if self.alarms.ringing.is_some() {
+            return ClockTool::Alarm;
+        }
+        [
+            self.last_tool,
+            ClockTool::Timer,
+            ClockTool::Pomodoro,
+            ClockTool::Stopwatch,
+            ClockTool::Alarm,
+        ]
+        .into_iter()
+        .find(|tool| self.is_running(*tool))
+        .unwrap_or(self.last_tool)
     }
 }
 
@@ -76,6 +95,10 @@ impl Default for Timer {
 }
 
 impl Timer {
+    pub fn is_running(&self) -> bool {
+        matches!(self.status, TimerStatus::Running { .. })
+    }
+
     pub(crate) fn start(&mut self, duration_ms: i64, now_ms: i64) {
         self.duration_ms = duration_ms.clamp(MIN_TIMER_MS, MAX_TIMER_MS);
         self.status = TimerStatus::Running {

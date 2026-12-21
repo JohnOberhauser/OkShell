@@ -1,6 +1,7 @@
 mod audio_input;
 mod audio_output;
 mod bluetooth;
+mod clock_tools;
 mod container;
 mod network;
 mod power_profiles;
@@ -10,6 +11,7 @@ mod spacer;
 pub use audio_input::*;
 pub use audio_output::*;
 pub use bluetooth::*;
+pub use clock_tools::*;
 pub use container::*;
 pub use network::*;
 pub use power_profiles::*;
@@ -34,7 +36,7 @@ widget_enum! {
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",
         Clock => "menu-widget-clock",
-        ClockTools => "menu-widget-clock-tools",
+        ClockTools(ClockToolsConfig) => "menu-widget-clock-tools",
         Container(ContainerConfig) => "menu-widget-container",
         CpuUsage => "menu-widget-cpu-usage",
         DiskUsage => "menu-widget-disk-usage",

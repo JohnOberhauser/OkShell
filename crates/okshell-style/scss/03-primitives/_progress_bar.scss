@@ -12,9 +12,15 @@
   all: unset;
 }
 
-.ok-progress-bar trough highlight {
+// The filled part is `highlight` in a GtkScale and `progress` in a GtkProgressBar.
+.ok-progress-bar trough highlight,
+.ok-progress-bar trough progress {
   all: unset;
   min-width: 8px;
   border-radius: var(--radius-widget);
   background: var(--on-primary-container);
+}
+
+.ok-progress-bar trough progress {
+  min-height: 8px;
 }

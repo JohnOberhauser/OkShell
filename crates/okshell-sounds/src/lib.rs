@@ -1,4 +1,6 @@
 use std::io::Cursor;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const CAMERA_SHUTTER_SOUND: &[u8] = include_bytes!("../assets/camera-shutter.ogg");
@@ -82,4 +84,41 @@ pub fn play_timer() {
             player.sleep_until_end();
         }
     });
+}
+
+/// A sound that repeats until this is dropped.
+pub struct AlarmSound(Arc<AtomicBool>);
+
+impl Drop for AlarmSound {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+pub fn play_alarm() -> AlarmSound {
+    const STEP: Duration = Duration::from_millis(50);
+    const PAUSE_STEPS: usize = 12;
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopped = stop.clone();
+    std::thread::spawn(move || {
+        let mut handle =
+            rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio device");
+        handle.log_on_drop(false);
+        while !stopped.load(Ordering::Relaxed) {
+            let Ok(player) = rodio::play(handle.mixer(), Cursor::new(TIMER_SOUND)) else {
+                return;
+            };
+            while !player.empty() && !stopped.load(Ordering::Relaxed) {
+                std::thread::sleep(STEP);
+            }
+            for _ in 0..PAUSE_STEPS {
+                if stopped.load(Ordering::Relaxed) {
+                    return;
+                }
+                std::thread::sleep(STEP);
+            }
+        }
+    });
+    AlarmSound(stop)
 }

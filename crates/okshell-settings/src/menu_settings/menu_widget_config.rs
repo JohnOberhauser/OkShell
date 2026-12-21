@@ -7,6 +7,7 @@ use crate::bar_settings::network_usage_config::{
 use crate::menu_settings::always_expanded::{
     AlwaysExpandedConfigModel, AlwaysExpandedConfigOutput,
 };
+use crate::menu_settings::clock_tools::{ClockToolsConfigModel, ClockToolsConfigOutput};
 use crate::menu_settings::container::{
     ContainerConfigInit, ContainerConfigModel, ContainerConfigOutput,
 };
@@ -24,6 +25,7 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
     matches!(
         widget,
         MenuWidget::Container(_)
+            | MenuWidget::ClockTools(_)
             | MenuWidget::Spacer(_)
             | MenuWidget::QuickActions(_)
             | MenuWidget::Network(_)
@@ -59,6 +61,15 @@ pub(crate) fn open_config_page<M: 'static>(
                     SpacerConfigOutput::SizeChanged(size) => {
                         on_change(MenuWidget::Spacer(SpacerConfig { size }))
                     }
+                }),
+        ),
+        MenuWidget::ClockTools(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ClockToolsConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    ClockToolsConfigOutput::Changed(c) => on_change(MenuWidget::ClockTools(c)),
                 }),
         ),
         MenuWidget::Container(config) => navigator.push_controller(

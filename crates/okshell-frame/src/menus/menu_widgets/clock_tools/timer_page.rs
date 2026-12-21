@@ -1,11 +1,12 @@
 use super::ticker::Ticker;
+use super::time_spin::{TimeSpin, read_spin};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_i18n::t;
 use okshell_timers::{
     Timer, TimerStatus, now_ms, pause_timer, reset_timer, resume_timer, start_timer, timers_state,
 };
 use reactive_graph::traits::{GetUntracked, With};
-use relm4::gtk::{self, glib, prelude::*};
+use relm4::gtk::{self, prelude::*};
 use relm4::{Component, ComponentParts, ComponentSender};
 use std::time::Duration;
 
@@ -254,28 +255,6 @@ impl Component for TimerPageModel {
     }
 }
 
-/// A two digit field with its buttons above and below, narrow enough for three
-/// of them to fit in a menu.
-#[relm4::widget_template(pub(crate))]
-impl relm4::WidgetTemplate for TimeSpin {
-    view! {
-        gtk::SpinButton {
-            add_css_class: "clock-tools-spin",
-            set_orientation: gtk::Orientation::Vertical,
-            set_increments: (1.0, 10.0),
-            set_numeric: true,
-            set_wrap: true,
-            set_width_chars: 2,
-            set_max_width_chars: 2,
-            set_alignment: 0.5,
-            connect_output => |spin| {
-                spin.set_text(&format!("{:02}", spin.value_as_int()));
-                glib::Propagation::Stop
-            },
-        }
-    }
-}
-
 fn show_duration(widgets: &TimerPageModelWidgets, duration_ms: i64) {
     let seconds = duration_ms / 1000;
     widgets.hours.set_value((seconds / 3600) as f64);
@@ -284,18 +263,14 @@ fn show_duration(widgets: &TimerPageModelWidgets, duration_ms: i64) {
 }
 
 fn read_duration(widgets: &TimerPageModelWidgets) -> i64 {
-    let value = |spin: &gtk::SpinButton| {
-        // Take in typed text that has not been confirmed yet.
-        spin.update();
-        i64::from(spin.value_as_int())
-    };
+    let value = |spin| i64::from(read_spin(spin));
     let seconds =
         value(&widgets.hours) * 3600 + value(&widgets.minutes) * 60 + value(&widgets.seconds);
     seconds * 1000
 }
 
 /// Rounds up, so a timer shows its full length first and 00:01 last.
-fn format_countdown(ms: i64) -> String {
+pub(super) fn format_countdown(ms: i64) -> String {
     let seconds = (ms + 999) / 1000;
     let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     if h > 0 {

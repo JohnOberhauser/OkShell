@@ -671,11 +671,13 @@ weather-hourly-uv = { $uv } UV
 # Caption of the UV index axis on the hourly graph.
 weather-uv-axis = UV
 
-## Clock tools menu widget (clock, timer and stopwatch)
+## Clock tools menu widget (clock, alarm, timer, stopwatch and pomodoro)
 
 clock-tools-clock = Clock
+clock-tools-alarm = Alarm
 clock-tools-timer = Timer
 clock-tools-stopwatch = Stopwatch
+clock-tools-pomodoro = Pomodoro
 clock-tools-start = Start
 clock-tools-pause = Pause
 clock-tools-resume = Resume
@@ -689,6 +691,39 @@ clock-tools-preset-minutes = { $minutes }m
 # Notification shown when the timer runs out.
 timer-finished = Timer finished
 timer-finished-missed = It ran out while the computer was asleep or OkShell was closed.
+
+alarm-add = Add alarm
+alarm-none = No alarms
+alarm-save = Save
+alarm-once = Once
+alarm-every-day = Every day
+alarm-weekdays = Weekdays
+alarm-snoozed-until = Snoozed until { $time }
+alarm-dismiss = Dismiss
+alarm-snooze = Snooze { $minutes }m
+# Notifications. The body of the first is the time of the alarm.
+alarm-ringing = Alarm
+alarm-missed = Missed alarm
+alarm-missed-body = The alarm at { $time } was missed.
+
+pomodoro-focus = Focus
+pomodoro-short-break = Short break
+pomodoro-long-break = Long break
+pomodoro-round = Round { $round } of { $rounds }
+pomodoro-skip = Skip
+# Notifications shown when a phase ends.
+pomodoro-break-started = Time for a break
+pomodoro-break-started-body = { $minutes ->
+    [one] { $minutes } minute
+   *[other] { $minutes } minutes
+}
+pomodoro-break-over = Break is over
+pomodoro-break-over-body = Start the next round when you are ready.
+# Settings of the widget.
+pomodoro-section = Pomodoro
+pomodoro-in-minutes = In minutes.
+pomodoro-rounds = Rounds
+pomodoro-rounds-description = Focus rounds before a long break.
 
 ## Names of config values (okshell-config), used in settings and menus
 

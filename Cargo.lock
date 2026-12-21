@@ -3698,7 +3698,9 @@ name = "okshell-timers"
 version = "0.21.0"
 dependencies = [
  "notify-rust",
+ "okshell-config",
  "okshell-i18n",
+ "okshell-services",
  "okshell-sounds",
  "reactive_graph",
  "relm4",

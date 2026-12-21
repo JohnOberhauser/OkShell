@@ -1,26 +1,38 @@
+use super::alarm_page::{AlarmPageInit, AlarmPageModel};
 use super::clock_page::{ClockPageInit, ClockPageModel};
+use super::pomodoro_page::{PomodoroPageInit, PomodoroPageModel};
 use super::stopwatch_page::{StopwatchPageInit, StopwatchPageModel};
 use super::timer_page::{TimerPageInit, TimerPageModel};
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_common::scoped_effects::EffectScope;
+use okshell_config::schema::menus::ClockToolsConfig;
 use okshell_i18n::t;
-use okshell_timers::{ClockTool, set_last_tool, timers_state};
-use reactive_graph::traits::{Get, GetUntracked};
+use okshell_timers::{ClockTool, PomodoroSettings, set_last_tool, timers_state};
+use reactive_graph::traits::{Get, GetUntracked, WithUntracked};
 use relm4::gtk::{self, prelude::*};
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt,
 };
 
-const TOOLS: [ClockTool; 3] = [ClockTool::Clock, ClockTool::Timer, ClockTool::Stopwatch];
+const TOOLS: [ClockTool; 5] = [
+    ClockTool::Clock,
+    ClockTool::Alarm,
+    ClockTool::Timer,
+    ClockTool::Stopwatch,
+    ClockTool::Pomodoro,
+];
 
-/// A clock, timer and stopwatch in one widget, switched with a row of tabs.
+/// A clock, alarm, timer, stopwatch and pomodoro in one widget, switched with a row of tabs.
 pub(crate) struct ClockToolsModel {
     tool: ClockTool,
     is_revealed: bool,
+    is_ringing: bool,
     tabs: Vec<Tab>,
     _clock_page: Controller<ClockPageModel>,
+    _alarm_page: Controller<AlarmPageModel>,
     _timer_page: Controller<TimerPageModel>,
     _stopwatch_page: Controller<StopwatchPageModel>,
+    _pomodoro_page: Controller<PomodoroPageModel>,
     _effects: EffectScope,
 }
 
@@ -41,7 +53,9 @@ pub(crate) enum ClockToolsInput {
 #[derive(Debug)]
 pub(crate) enum ClockToolsOutput {}
 
-pub(crate) struct ClockToolsInit {}
+pub(crate) struct ClockToolsInit {
+    pub config: ClockToolsConfig,
+}
 
 #[relm4::component(pub)]
 impl Component for ClockToolsModel {
@@ -83,14 +97,26 @@ impl Component for ClockToolsModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let clock_page = ClockPageModel::builder().launch(ClockPageInit {}).detach();
+        let alarm_page = AlarmPageModel::builder().launch(AlarmPageInit {}).detach();
         let timer_page = TimerPageModel::builder().launch(TimerPageInit {}).detach();
         let stopwatch_page = StopwatchPageModel::builder()
             .launch(StopwatchPageInit {})
+            .detach();
+        let config = params.config;
+        let pomodoro_page = PomodoroPageModel::builder()
+            .launch(PomodoroPageInit {
+                settings: PomodoroSettings {
+                    focus_minutes: config.focus_minutes,
+                    short_break_minutes: config.short_break_minutes,
+                    long_break_minutes: config.long_break_minutes,
+                    rounds: config.rounds,
+                },
+            })
             .detach();
 
         let mut effects = EffectScope::new();
@@ -105,10 +131,13 @@ impl Component for ClockToolsModel {
         let model = ClockToolsModel {
             tool: timers_state().get_untracked().tool_to_show(),
             is_revealed: false,
+            is_ringing: false,
             tabs,
             _clock_page: clock_page,
+            _alarm_page: alarm_page,
             _timer_page: timer_page,
             _stopwatch_page: stopwatch_page,
+            _pomodoro_page: pomodoro_page,
             _effects: effects,
         };
 
@@ -121,8 +150,10 @@ impl Component for ClockToolsModel {
 
             let page: &gtk::Widget = match tab.tool {
                 ClockTool::Clock => model._clock_page.widget().upcast_ref(),
+                ClockTool::Alarm => model._alarm_page.widget().upcast_ref(),
                 ClockTool::Timer => model._timer_page.widget().upcast_ref(),
                 ClockTool::Stopwatch => model._stopwatch_page.widget().upcast_ref(),
+                ClockTool::Pomodoro => model._pomodoro_page.widget().upcast_ref(),
             };
             widgets.stack.add_named(page, Some(stack_name(tab.tool)));
         }
@@ -152,7 +183,13 @@ impl Component for ClockToolsModel {
                 self.tool = tool;
                 set_last_tool(tool);
             }
-            ClockToolsInput::TimersEffect => {}
+            ClockToolsInput::TimersEffect => {
+                let is_ringing = timers_state().with_untracked(|s| s.alarms.ringing.is_some());
+                if is_ringing && !self.is_ringing {
+                    self.tool = ClockTool::Alarm;
+                }
+                self.is_ringing = is_ringing;
+            }
         }
 
         self.show_state(&widgets.stack);
@@ -208,23 +245,29 @@ fn build_tab(tool: ClockTool, sender: &ComponentSender<ClockToolsModel>) -> Tab 
 fn icon_name(tool: ClockTool) -> &'static str {
     match tool {
         ClockTool::Clock => "clock-symbolic",
+        ClockTool::Alarm => "alarm-symbolic",
         ClockTool::Timer => "hourglass-symbolic",
         ClockTool::Stopwatch => "stopwatch-symbolic",
+        ClockTool::Pomodoro => "pomodoro-symbolic",
     }
 }
 
 fn stack_name(tool: ClockTool) -> &'static str {
     match tool {
         ClockTool::Clock => "clock",
+        ClockTool::Alarm => "alarm",
         ClockTool::Timer => "timer",
         ClockTool::Stopwatch => "stopwatch",
+        ClockTool::Pomodoro => "pomodoro",
     }
 }
 
 fn tool_name(tool: ClockTool) -> String {
     match tool {
         ClockTool::Clock => t!("clock-tools-clock"),
+        ClockTool::Alarm => t!("clock-tools-alarm"),
         ClockTool::Timer => t!("clock-tools-timer"),
         ClockTool::Stopwatch => t!("clock-tools-stopwatch"),
+        ClockTool::Pomodoro => t!("clock-tools-pomodoro"),
     }
 }

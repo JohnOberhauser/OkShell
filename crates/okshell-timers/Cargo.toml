@@ -3,13 +3,15 @@ name = "okshell-timers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "OkShell timer and stopwatch state."
+description = "OkShell timer, stopwatch, alarm and pomodoro state."
 repository.workspace = true
 license.workspace = true
 
 [dependencies]
 notify-rust.workspace = true
+okshell-config.workspace = true
 okshell-i18n.workspace = true
+okshell-services.workspace = true
 okshell-sounds.workspace = true
 reactive_graph.workspace = true
 relm4.workspace = true

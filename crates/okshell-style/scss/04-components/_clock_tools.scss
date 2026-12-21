@@ -21,3 +21,8 @@
     font-size: var(--font-xl);
     font-weight: bold;
 }
+
+// Narrow enough for a whole week to fit in a row.
+.clock-tools-day > label {
+    padding: 8px 6px;
+}

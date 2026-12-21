@@ -1,23 +1,26 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
 
-use notify_rust::Notification;
-use okshell_i18n::t;
 use reactive_graph::signal::ArcRwSignal;
 use reactive_graph::traits::{GetUntracked, Update, WithUntracked};
 use relm4::gtk::glib;
 use tracing::{error, warn};
 
+use crate::alarm::AlarmTime;
+use crate::alerts;
+use crate::pomodoro::PomodoroSettings;
 use crate::state::{ClockTool, TimersState};
 
-/// How often a running timer is checked. Polling the wall clock, instead of
-/// one timeout for the end time, also catches suspend/resume.
-const CHECK_INTERVAL: Duration = Duration::from_millis(200);
+/// How often a countdown is checked. Polling the wall clock, instead of one
+/// timeout for the end time, also catches suspend/resume and clock changes.
+const COUNTDOWN_CHECK_INTERVAL: Duration = Duration::from_millis(200);
+/// The same when only waiting for an alarm.
+const ALARM_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
-/// A timer that ended longer ago than this ran out while the computer was
+/// Something that came due longer ago than this did so while the computer was
 /// suspended or the shell was closed.
 const MISSED_AFTER_MS: i64 = 60_000;
 
@@ -25,22 +28,21 @@ static STATE: LazyLock<ArcRwSignal<TimersState>> =
     LazyLock::new(|| ArcRwSignal::new(load().unwrap_or_default()));
 
 thread_local! {
-    static CHECKING: Cell<bool> = const { Cell::new(false) };
+    static CHECK: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
 }
 
 pub fn timers_state() -> ArcRwSignal<TimersState> {
     STATE.clone()
 }
 
-/// Picks up a timer that was running when the shell last closed. Call once at
+/// Picks up what was running when the shell last closed. Call once at
 /// startup, on the GTK main thread like everything else in this module.
 pub fn start() {
-    ensure_checking();
+    schedule_check();
 }
 
 pub fn start_timer(duration_ms: i64) {
     change(|s| s.timer.start(duration_ms, now_ms()));
-    ensure_checking();
 }
 
 pub fn pause_timer() {
@@ -49,7 +51,6 @@ pub fn pause_timer() {
 
 pub fn resume_timer() {
     change(|s| s.timer.resume(now_ms()));
-    ensure_checking();
 }
 
 pub fn reset_timer() {
@@ -72,6 +73,51 @@ pub fn reset_stopwatch() {
     change(|s| s.stopwatch.reset());
 }
 
+pub fn add_alarm(time: AlarmTime) {
+    change(|s| s.alarms.add(time, now_ms()));
+}
+
+pub fn set_alarm_time(id: u64, time: AlarmTime) {
+    change(|s| s.alarms.set_time(id, time, now_ms()));
+}
+
+pub fn set_alarm_enabled(id: u64, enabled: bool) {
+    change(|s| s.alarms.set_enabled(id, enabled, now_ms()));
+}
+
+pub fn delete_alarm(id: u64) {
+    change(|s| s.alarms.delete(id));
+}
+
+pub fn dismiss_alarm() {
+    change(|s| s.alarms.dismiss());
+}
+
+pub fn snooze_alarm() {
+    change(|s| s.alarms.snooze(now_ms()));
+}
+
+/// Starts the phase that is up next.
+pub fn start_pomodoro(settings: PomodoroSettings) {
+    change(|s| s.pomodoro.start(settings, now_ms()));
+}
+
+pub fn pause_pomodoro() {
+    change(|s| s.pomodoro.timer.pause(now_ms()));
+}
+
+pub fn resume_pomodoro() {
+    change(|s| s.pomodoro.timer.resume(now_ms()));
+}
+
+pub fn skip_pomodoro_phase(settings: PomodoroSettings) {
+    change(|s| s.pomodoro.skip(settings, now_ms()));
+}
+
+pub fn reset_pomodoro() {
+    change(|s| s.pomodoro.reset());
+}
+
 pub fn set_last_tool(tool: ClockTool) {
     change(|s| s.last_tool = tool);
 }
@@ -87,53 +133,70 @@ fn change(f: impl FnOnce(&mut TimersState)) {
     if let Err(e) = save(&STATE.get_untracked()) {
         error!("Failed to save timers: {e}");
     }
+    STATE.with_untracked(|s| alerts::sync_ringing(&s.alarms));
+    schedule_check();
 }
 
-/// Checks the timer until it is no longer running.
-fn ensure_checking() {
-    let running = || STATE.with_untracked(|s| s.is_running(ClockTool::Timer));
-    if !running() || CHECKING.replace(true) {
-        return;
-    }
-    glib::timeout_add_local(CHECK_INTERVAL, move || {
-        let now = now_ms();
-        // Look before changing: a change notifies every widget and saves.
-        let due = STATE.with_untracked(|s| s.timer.clone().finish_if_due(now));
-        if let Some(late_ms) = due {
-            change(|s| {
-                s.timer.finish_if_due(now);
-            });
-            alert_timer_finished(late_ms > MISSED_AFTER_MS);
-        }
-        if running() {
-            glib::ControlFlow::Continue
-        } else {
-            CHECKING.set(false);
-            glib::ControlFlow::Break
-        }
-    });
-}
-
-fn alert_timer_finished(missed: bool) {
-    if !missed {
-        okshell_sounds::play_timer();
-    }
-    let body = if missed {
-        t!("timer-finished-missed")
+/// How long until the state has to be checked again, or `None` while nothing
+/// can come due.
+fn check_interval(state: &TimersState) -> Option<Duration> {
+    let counting = state.timer.is_running()
+        || state.pomodoro.timer.is_running()
+        || state.alarms.ringing.is_some();
+    if counting {
+        Some(COUNTDOWN_CHECK_INTERVAL)
+    } else if state.alarms.list.iter().any(|a| a.is_on()) {
+        Some(ALARM_CHECK_INTERVAL)
     } else {
-        String::new()
-    };
-    // Showing blocks on D-Bus, and the notification server is this process.
-    std::thread::spawn(move || {
-        if let Err(e) = Notification::new()
-            .summary(&t!("timer-finished"))
-            .body(&body)
-            .appname("okshell")
-            .show()
-        {
-            error!("Failed to show the timer notification: {e}");
+        None
+    }
+}
+
+fn schedule_check() {
+    let interval = STATE.with_untracked(check_interval);
+    CHECK.with_borrow_mut(|check| {
+        if let Some(id) = check.take() {
+            id.remove();
         }
+        *check = interval.map(|interval| {
+            glib::timeout_add_local_once(interval, || {
+                // This one has fired, so it must not be removed anymore.
+                CHECK.take();
+                check_due();
+                schedule_check();
+            })
+        });
     });
+}
+
+fn check_due() {
+    let now = now_ms();
+    let before = STATE.get_untracked();
+    let mut state = before.clone();
+
+    let timer = state.timer.finish_if_due(now);
+    let phase = state.pomodoro.advance(now);
+    let alarms = state
+        .alarms
+        .advance(now, &glib::TimeZone::local(), MISSED_AFTER_MS);
+
+    // Only when needed: a change notifies every widget and saves.
+    if state != before {
+        change(|s| *s = state.clone());
+    }
+
+    if let Some(late_ms) = timer {
+        alerts::timer_finished(late_ms > MISSED_AFTER_MS);
+    }
+    if let Some(late_ms) = phase {
+        alerts::pomodoro_phase_started(state.pomodoro.phase, late_ms > MISSED_AFTER_MS);
+    }
+    for time in alarms.missed {
+        alerts::alarm_missed(time);
+    }
+    if alarms.started_ringing {
+        alerts::alarm_ringing(&state.alarms);
+    }
 }
 
 fn state_path() -> PathBuf {
