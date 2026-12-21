@@ -1,6 +1,7 @@
 mod bar_toggle;
 mod cava;
 mod hyprland_workspaces;
+mod media_controls;
 mod network_usage;
 mod notifications;
 mod quick_settings;
@@ -9,6 +10,7 @@ mod tray;
 pub use bar_toggle::*;
 pub use cava::*;
 pub use hyprland_workspaces::*;
+pub use media_controls::*;
 pub use network_usage::*;
 pub use notifications::*;
 pub use quick_settings::*;
@@ -40,6 +42,7 @@ widget_enum! {
         HyprPicker => "bar-widget-hypr-picker",
         Lock => "bar-widget-lock",
         Logout => "bar-widget-logout",
+        MediaControls(MediaControlsConfig) => "bar-widget-media-controls",
         MemoryUsage => "bar-widget-memory-usage",
         Network => "bar-widget-network",
         NetworkUsage(NetworkUsageConfig) => "bar-widget-network-usage",

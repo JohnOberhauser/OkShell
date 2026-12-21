@@ -17,6 +17,7 @@ pub(crate) mod hyprland_workspace;
 pub(crate) mod hyprland_workspaces;
 pub(crate) mod lock;
 pub(crate) mod logout;
+pub(crate) mod media_controls;
 pub(crate) mod memory;
 pub(crate) mod network;
 pub(crate) mod network_usage;

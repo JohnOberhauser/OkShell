@@ -762,6 +762,7 @@ bar-widget-hyprland-workspaces = Hyprland Workspaces
 bar-widget-hypr-picker = HyprPicker
 bar-widget-lock = Lock
 bar-widget-logout = Logout
+bar-widget-media-controls = Media Controls
 bar-widget-memory-usage = Memory Usage
 bar-widget-network = Network
 bar-widget-network-usage = Network Usage
@@ -850,6 +851,17 @@ bar-toggle-option-top = Toggle top bar
 bar-toggle-option-bottom = Toggle bottom bar
 bar-toggle-option-left = Toggle left bar
 bar-toggle-option-right = Toggle right bar
+
+# Media control buttons
+media-control-shuffle = Shuffle
+media-control-previous = Previous
+media-control-play-pause = Play/Pause
+media-control-next = Next
+media-control-repeat = Repeat
+
+# Media controls bar widget settings
+bar-media-controls-section = Buttons
+bar-media-controls-add-button = Add button
 
 # Menu positions
 position-left = Left

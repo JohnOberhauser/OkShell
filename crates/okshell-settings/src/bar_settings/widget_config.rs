@@ -7,6 +7,9 @@ use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
 use crate::bar_settings::hyprland_workspaces_config::{
     HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
 };
+use crate::bar_settings::media_controls_config::{
+    MediaControlsConfigModel, MediaControlsConfigOutput,
+};
 use crate::bar_settings::network_usage_config::{
     NetworkUsageConfigModel, NetworkUsageConfigOutput,
 };
@@ -36,6 +39,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
         BarWidget::BarToggle(_)
             | BarWidget::AudioVisualizer(_)
             | BarWidget::HyprlandWorkspaces(_)
+            | BarWidget::MediaControls(_)
             | BarWidget::NetworkUsage(_)
             | BarWidget::Notifications(_)
             | BarWidget::QuickSettings(_)
@@ -72,6 +76,13 @@ pub(crate) fn build_config_page<M: 'static>(
                     HyprlandWorkspacesConfigOutput::Changed(c) => {
                         on_change(BarWidget::HyprlandWorkspaces(c))
                     }
+                }),
+        )),
+        BarWidget::MediaControls(config) => Some(page(
+            MediaControlsConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    MediaControlsConfigOutput::Changed(c) => on_change(BarWidget::MediaControls(c)),
                 }),
         )),
         BarWidget::NetworkUsage(config) => Some(page(

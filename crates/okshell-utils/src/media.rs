@@ -65,7 +65,7 @@ pub fn spawn_media_player_watcher<C>(
     C: Component,
     C::CommandOutput: Send + 'static,
 {
-    let mut events = player_events(player);
+    let mut events = player_events(player, true);
     sender.command(move |out, shutdown| async move {
         let shutdown_fut = shutdown.wait();
         tokio::pin!(shutdown_fut);
@@ -89,8 +89,12 @@ pub fn spawn_media_player_watcher<C>(
 /// Follows whichever player is active, switching over when the active player
 /// changes. For widgets that always control "the" player rather than a
 /// specific one.
+///
+/// Players only poll their position while something watches it, so pass
+/// `track_position: false` unless the widget shows it.
 pub fn spawn_active_player_watcher<C>(
     sender: &ComponentSender<C>,
+    track_position: bool,
     map: impl Fn(ActivePlayerEvent) -> C::CommandOutput + Send + 'static,
 ) where
     C: Component,
@@ -121,7 +125,7 @@ pub fn spawn_active_player_watcher<C>(
                     // Replacing the stream drops the old player's watchers right
                     // here, so none of its events can arrive after this message.
                     events = match &active {
-                        Some(player) => player_events(player),
+                        Some(player) => player_events(player, track_position),
                         None => stream::pending().boxed(),
                     };
                     current = Some(active.clone());
@@ -146,7 +150,7 @@ fn same_player(a: &Option<Arc<Player>>, b: &Option<Arc<Player>>) -> bool {
 
 /// All of a player's events as one stream. Each property yields its current
 /// value first, so every event fires once right away.
-fn player_events(player: &Player) -> BoxStream<'static, PlayerEvent> {
+fn player_events(player: &Player, track_position: bool) -> BoxStream<'static, PlayerEvent> {
     use PlayerEvent::*;
 
     fn on<T>(
@@ -156,7 +160,7 @@ fn player_events(player: &Player) -> BoxStream<'static, PlayerEvent> {
         stream.map(move |_| event).boxed()
     }
 
-    stream::select_all([
+    let mut streams = vec![
         on(player.playback_state.watch(), PlaybackStateChanged),
         on(player.metadata.watch(), MetadataChanged),
         on(player.loop_mode.watch(), LoopModeChanged),
@@ -167,9 +171,11 @@ fn player_events(player: &Player) -> BoxStream<'static, PlayerEvent> {
         on(player.can_go_previous.watch(), CapabilitiesChanged),
         on(player.can_play.watch(), CapabilitiesChanged),
         on(player.can_seek.watch(), CapabilitiesChanged),
-        player.position.watch().map(PositionChanged).boxed(),
-    ])
-    .boxed()
+    ];
+    if track_position {
+        streams.push(player.position.watch().map(PositionChanged).boxed());
+    }
+    stream::select_all(streams).boxed()
 }
 
 /// Makes the player `offset` places away from the active one in the player
@@ -284,6 +290,9 @@ mod tests {
     fn shuffle_mode_toggles() {
         assert_eq!(next_shuffle_mode(ShuffleMode::Off), ShuffleMode::On);
         assert_eq!(next_shuffle_mode(ShuffleMode::On), ShuffleMode::Off);
-        assert_eq!(next_shuffle_mode(ShuffleMode::Unsupported), ShuffleMode::Off);
+        assert_eq!(
+            next_shuffle_mode(ShuffleMode::Unsupported),
+            ShuffleMode::Off
+        );
     }
 }

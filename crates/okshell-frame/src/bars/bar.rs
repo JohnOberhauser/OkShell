@@ -20,6 +20,7 @@ use crate::bars::bar_widgets::hyprland_workspaces::{
 };
 use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
+use crate::bars::bar_widgets::media_controls::{MediaControlsInit, MediaControlsModel};
 use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel};
 use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel, NetworkOutput};
 use crate::bars::bar_widgets::network_usage::{NetworkUsageInit, NetworkUsageModel};
@@ -852,6 +853,14 @@ impl BarModel {
                     .launch(SpacerInit {
                         config: config.clone(),
                         orientation,
+                    })
+                    .detach(),
+            ),
+            BarWidget::MediaControls(config) => Box::new(
+                MediaControlsModel::builder()
+                    .launch(MediaControlsInit {
+                        orientation,
+                        config: config.clone(),
                     })
                     .detach(),
             ),
