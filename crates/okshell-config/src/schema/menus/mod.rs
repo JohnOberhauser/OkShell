@@ -40,10 +40,16 @@ impl Default for Menus {
             clock_menu: Menu {
                 position: Position::Left,
                 widgets: vec![
+                    MenuWidget::Date,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Calendar,
                     MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::ClockTools(ClockToolsConfig::default()),
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Weather,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::WeatherHourlyGraph,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::WeatherDailyGraph,
                 ],
                 minimum_width: 410,

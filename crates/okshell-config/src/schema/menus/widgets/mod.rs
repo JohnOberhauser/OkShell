@@ -39,6 +39,7 @@ widget_enum! {
         ClockTools(ClockToolsConfig) => "menu-widget-clock-tools",
         Container(ContainerConfig) => "menu-widget-container",
         CpuUsage => "menu-widget-cpu-usage",
+        Date => "menu-widget-date",
         DiskUsage => "menu-widget-disk-usage",
         Divider => "menu-widget-divider",
         MediaPlayer => "menu-widget-media-player",

@@ -772,6 +772,7 @@ menu-widget-clock = Clock
 menu-widget-clock-tools = Clock Tools
 menu-widget-container = Container
 menu-widget-cpu-usage = CPU Usage
+menu-widget-date = Date
 menu-widget-disk-usage = Disk Usage
 menu-widget-divider = Divider
 menu-widget-media-player = Media Player

@@ -1,24 +1,16 @@
 use relm4::{
     Component, ComponentParts, ComponentSender,
     gtk::{
-        self, Align, Justification,
+        self,
         glib::{self, SourceId},
         prelude::*,
     },
-    once_cell,
 };
-use time::{Date, OffsetDateTime, format_description::parse_borrowed};
-
-static DATE_FORMAT: once_cell::sync::Lazy<Vec<time::format_description::FormatItem<'static>>> =
-    once_cell::sync::Lazy::new(|| {
-        parse_borrowed::<2>("[weekday repr:long]\n[month repr:long] [day padding:none], [year]")
-            .unwrap()
-    });
+use time::{Date, OffsetDateTime};
 
 #[derive(Debug)]
 pub(crate) struct CalendarModel {
     timer_id: Option<SourceId>,
-    time: String,
     current_date: Date,
 }
 
@@ -45,16 +37,6 @@ impl Component for CalendarModel {
             add_css_class: "calendar-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
-
-            gtk::Label {
-                add_css_class: "label-xl",
-                #[watch]
-                set_label: model.time.as_str(),
-                set_xalign: 0.5,
-                set_halign: Align::Center,
-                set_justify: Justification::Center,
-            },
 
             #[name = "calendar"]
             gtk::Calendar {
@@ -77,11 +59,8 @@ impl Component for CalendarModel {
 
         let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
 
-        let formatted = now.format(&DATE_FORMAT).unwrap();
-
         let model = CalendarModel {
             timer_id: Some(id),
-            time: formatted,
             current_date: now.date(),
         };
 
@@ -100,10 +79,6 @@ impl Component for CalendarModel {
         match message {
             CalendarInput::UpdateTime => {
                 let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
-
-                let formatted = now.format(&DATE_FORMAT).unwrap();
-
-                self.time = formatted;
 
                 if now.date() != self.current_date {
                     self.current_date = now.date();

@@ -71,6 +71,7 @@ Clipboard
 Clock  
 Clock Tools  
 Container  
+Date  
 Divider  
 Media Player  
 Network  
