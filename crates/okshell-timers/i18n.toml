@@ -1,0 +1,7 @@
+# Read by `okshell_i18n::t!` at compile time to check message ids and
+# arguments against the English translations in okshell-i18n.
+fallback_language = "en"
+
+[fluent]
+assets_dir = "../okshell-i18n/i18n"
+domain = "okshell"

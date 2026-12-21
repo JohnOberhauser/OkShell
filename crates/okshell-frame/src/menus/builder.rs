@@ -16,6 +16,7 @@ use crate::menus::menu_widgets::clipboard::clipboard::{
     ClipboardInit, ClipboardModel, ClipboardOutput,
 };
 use crate::menus::menu_widgets::clock::{ClockInit, ClockModel};
+use crate::menus::menu_widgets::clock_tools::clock_tools::{ClockToolsInit, ClockToolsModel};
 use crate::menus::menu_widgets::container::{ContainerInit, ContainerModel};
 use crate::menus::menu_widgets::divider::{DividerMenuWidgetInit, DividerMenuWidgetModel};
 use crate::menus::menu_widgets::media_player::media_players::{
@@ -107,6 +108,11 @@ pub fn build_widget(
             ))
         }
         MenuWidget::Clock => Box::new(ClockModel::builder().launch(ClockInit {}).detach()),
+        MenuWidget::ClockTools => Box::new(
+            ClockToolsModel::builder()
+                .launch(ClockToolsInit {})
+                .detach(),
+        ),
         MenuWidget::CpuUsage => Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).detach()),
         MenuWidget::DiskUsage => {
             Box::new(DiskUsageModel::builder().launch(DiskUsageInit {}).detach())

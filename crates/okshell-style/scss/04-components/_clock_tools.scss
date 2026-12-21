@@ -1,0 +1,23 @@
+.clock-tools-menu-widget {
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 12px;
+}
+
+// Keeps the digits from shifting as they change.
+.clock-tools-time {
+    font-feature-settings: "tnum";
+}
+
+.clock-tools-running-dot {
+    min-width: 8px;
+    min-height: 8px;
+    margin: 4px;
+    border-radius: 4px;
+    background-color: var(--error);
+}
+
+.clock-tools-spin text {
+    font-size: var(--font-xl);
+    font-weight: bold;
+}

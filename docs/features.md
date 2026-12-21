@@ -69,6 +69,7 @@ Bluetooth
 Calendar  
 Clipboard  
 Clock  
+Clock Tools  
 Container  
 Divider  
 Media Player  

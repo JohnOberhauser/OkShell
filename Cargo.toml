@@ -27,6 +27,7 @@ members = [
     "crates/okshell-settings",
     "crates/okshell-sounds",
     "crates/okshell-style",
+    "crates/okshell-timers",
     "crates/okshell-utils",
     "crates/okshell-wallpaper",
     "okshell",
@@ -95,6 +96,7 @@ okshell-session = { path = "crates/okshell-session" }
 okshell-settings = { path = "crates/okshell-settings" }
 okshell-sounds = { path = "crates/okshell-sounds" }
 okshell-style = { path = "crates/okshell-style" }
+okshell-timers = { path = "crates/okshell-timers" }
 okshell-utils = { path = "crates/okshell-utils" }
 okshell-wallpaper = { path = "crates/okshell-wallpaper" }
 pam = "0.8.0"

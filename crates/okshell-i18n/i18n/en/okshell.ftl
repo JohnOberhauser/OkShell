@@ -671,6 +671,25 @@ weather-hourly-uv = { $uv } UV
 # Caption of the UV index axis on the hourly graph.
 weather-uv-axis = UV
 
+## Clock tools menu widget (clock, timer and stopwatch)
+
+clock-tools-clock = Clock
+clock-tools-timer = Timer
+clock-tools-stopwatch = Stopwatch
+clock-tools-start = Start
+clock-tools-pause = Pause
+clock-tools-resume = Resume
+clock-tools-lap = Lap
+clock-tools-lap-number = Lap { $number }
+clock-tools-hours = Hours
+clock-tools-minutes = Minutes
+clock-tools-seconds = Seconds
+# Button that starts a timer of this length, e.g. "5m".
+clock-tools-preset-minutes = { $minutes }m
+# Notification shown when the timer runs out.
+timer-finished = Timer finished
+timer-finished-missed = It ran out while the computer was asleep or OkShell was closed.
+
 ## Names of config values (okshell-config), used in settings and menus
 
 # Bar widget names
@@ -715,6 +734,7 @@ menu-widget-bluetooth = Bluetooth
 menu-widget-calendar = Calendar
 menu-widget-clipboard = Clipboard
 menu-widget-clock = Clock
+menu-widget-clock-tools = Clock Tools
 menu-widget-container = Container
 menu-widget-cpu-usage = CPU Usage
 menu-widget-disk-usage = Disk Usage

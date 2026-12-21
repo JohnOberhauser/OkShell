@@ -63,6 +63,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         okshell_services::init_services(location_query, temperature_units).await
     })?;
 
+    // After the services, so a timer that ran out can show its notification.
+    okshell_timers::start();
+
     tokio_rt().spawn(async move {
         let _ = IdleInhibitor::global().init().await;
     });

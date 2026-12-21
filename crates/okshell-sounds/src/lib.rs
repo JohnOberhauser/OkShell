@@ -6,6 +6,7 @@ const AUDIO_VOLUME_CHANGED_SOUND: &[u8] = include_bytes!("../assets/audio-volume
 const BATTERY_LOW_SOUND: &[u8] = include_bytes!("../assets/battery-low.ogg");
 const POWER_PLUG_SOUND: &[u8] = include_bytes!("../assets/power-plug.ogg");
 const POWER_UNPLUG_SOUND: &[u8] = include_bytes!("../assets/power-unplug.ogg");
+const TIMER_SOUND: &[u8] = include_bytes!("../assets/timer.ogg");
 
 pub fn play_shutter() {
     std::thread::spawn(|| {
@@ -65,6 +66,18 @@ pub fn play_power_unplug_sound() {
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio device");
         handle.log_on_drop(false);
         let cursor = Cursor::new(POWER_UNPLUG_SOUND);
+        if let Ok(player) = rodio::play(handle.mixer(), cursor) {
+            player.sleep_until_end();
+        }
+    });
+}
+
+pub fn play_timer() {
+    std::thread::spawn(|| {
+        let mut handle =
+            rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio device");
+        handle.log_on_drop(false);
+        let cursor = Cursor::new(TIMER_SOUND);
         if let Ok(player) = rodio::play(handle.mixer(), cursor) {
             player.sleep_until_end();
         }

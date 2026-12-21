@@ -5,6 +5,7 @@ pub(crate) mod bluetooth;
 pub(crate) mod calendar;
 pub(crate) mod clipboard;
 pub(crate) mod clock;
+pub(crate) mod clock_tools;
 pub(crate) mod container;
 pub(crate) mod divider;
 pub(crate) mod media_player;

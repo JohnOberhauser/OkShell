@@ -34,6 +34,7 @@ widget_enum! {
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",
         Clock => "menu-widget-clock",
+        ClockTools => "menu-widget-clock-tools",
         Container(ContainerConfig) => "menu-widget-container",
         CpuUsage => "menu-widget-cpu-usage",
         DiskUsage => "menu-widget-disk-usage",

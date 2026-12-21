@@ -1,0 +1,18 @@
+[package]
+name = "okshell-timers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "OkShell timer and stopwatch state."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+notify-rust.workspace = true
+okshell-i18n.workspace = true
+okshell-sounds.workspace = true
+reactive_graph.workspace = true
+relm4.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

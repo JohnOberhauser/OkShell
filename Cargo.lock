@@ -3364,6 +3364,7 @@ dependencies = [
  "okshell-settings",
  "okshell-sounds",
  "okshell-style",
+ "okshell-timers",
  "okshell-utils",
  "okshell-wallpaper",
  "reactive_graph",
@@ -3400,6 +3401,7 @@ dependencies = [
  "okshell-settings",
  "okshell-sounds",
  "okshell-style",
+ "okshell-timers",
  "okshell-utils",
  "pangocairo",
  "reactive_graph",
@@ -3685,6 +3687,20 @@ dependencies = [
  "okshell-matugen",
  "reactive_graph",
  "reactive_stores",
+ "relm4",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "okshell-timers"
+version = "0.21.0"
+dependencies = [
+ "notify-rust",
+ "okshell-i18n",
+ "okshell-sounds",
+ "reactive_graph",
  "relm4",
  "serde",
  "serde_json",
