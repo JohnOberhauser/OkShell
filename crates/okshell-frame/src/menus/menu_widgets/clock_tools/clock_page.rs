@@ -1,5 +1,5 @@
 use super::ticker::Ticker;
-use crate::menus::menu_widgets::clock::{DATE_FORMAT, DAY_FORMAT, TIME_FORMAT_12, TIME_FORMAT_24};
+use crate::menus::menu_widgets::clock::{TIME_FORMAT_12, TIME_FORMAT_24};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
@@ -14,8 +14,6 @@ use time::OffsetDateTime;
 pub(crate) struct ClockPageModel {
     format_24_h: bool,
     time_label: String,
-    day_label: String,
-    date_label: String,
     ticker: Ticker,
     _effects: EffectScope,
 }
@@ -57,18 +55,6 @@ impl SimpleComponent for ClockPageModel {
                 #[watch]
                 set_label: model.time_label.as_str(),
             },
-
-            gtk::Label {
-                add_css_class: "label-medium-bold",
-                #[watch]
-                set_label: model.day_label.as_str(),
-            },
-
-            gtk::Label {
-                add_css_class: "label-medium-variant",
-                #[watch]
-                set_label: model.date_label.as_str(),
-            },
         }
     }
 
@@ -91,8 +77,6 @@ impl SimpleComponent for ClockPageModel {
         let model = ClockPageModel {
             format_24_h: true,
             time_label: String::new(),
-            day_label: String::new(),
-            date_label: String::new(),
             ticker: Ticker::default(),
             _effects: effects,
         };
@@ -123,7 +107,5 @@ impl SimpleComponent for ClockPageModel {
             &*TIME_FORMAT_12
         };
         self.time_label = now.format(time_format).unwrap();
-        self.day_label = now.format(&*DAY_FORMAT).unwrap();
-        self.date_label = now.format(&*DATE_FORMAT).unwrap();
     }
 }

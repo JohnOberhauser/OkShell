@@ -78,12 +78,6 @@ impl Component for ClockToolsModel {
                 set_spacing: 8,
             },
 
-            gtk::Label {
-                add_css_class: "label-small-bold-variant",
-                #[watch]
-                set_label: &tool_name(model.tool),
-            },
-
             #[name = "stack"]
             gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::Crossfade,
