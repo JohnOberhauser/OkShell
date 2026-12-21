@@ -1,6 +1,7 @@
 mod bar_toggle;
 mod cava;
 mod hyprland_workspaces;
+mod network_usage;
 mod notifications;
 mod quick_settings;
 mod tray;
@@ -8,6 +9,7 @@ mod tray;
 pub use bar_toggle::*;
 pub use cava::*;
 pub use hyprland_workspaces::*;
+pub use network_usage::*;
 pub use notifications::*;
 pub use quick_settings::*;
 pub use tray::*;
@@ -39,6 +41,7 @@ widget_enum! {
         Logout => "bar-widget-logout",
         MemoryUsage => "bar-widget-memory-usage",
         Network => "bar-widget-network",
+        NetworkUsage(NetworkUsageConfig) => "bar-widget-network-usage",
         NightLight => "bar-widget-night-light",
         Notifications(NotificationsConfig) => "bar-widget-notifications",
         PowerProfile => "bar-widget-power-profile",

@@ -19,6 +19,7 @@ pub(crate) mod lock;
 pub(crate) mod logout;
 pub(crate) mod memory;
 pub(crate) mod network;
+pub(crate) mod network_usage;
 pub(crate) mod night_light;
 pub(crate) mod notifications;
 pub(crate) mod power_profile;

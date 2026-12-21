@@ -6,6 +6,7 @@ mod bar_widget_section;
 mod cava_config;
 pub(crate) mod hyprland_workspaces_config;
 mod monitor_chip;
+mod network_usage_config;
 mod notifications_config;
 mod quick_settings_config;
 mod tray_config;

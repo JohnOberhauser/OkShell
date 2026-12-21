@@ -237,6 +237,11 @@ bar-workspaces-use-letters-description = Show a, b, c… instead of 1, 2, 3…
 bar-quick-settings-icon = Icon
 bar-quick-settings-icon-description = Shown on the quick settings button in the bar.
 
+## Bar page: network usage widget
+
+bar-network-usage-max-speed = Maximum speed
+bar-network-usage-max-speed-description = Speed at which an arc is full, in Mbit/s. The scale is logarithmic, so slow traffic still shows.
+
 ## Bar page: notifications widget
 
 bar-notifications-show-alert-dot = Show alert dot
@@ -588,6 +593,7 @@ bar-widget-lock = Lock
 bar-widget-logout = Logout
 bar-widget-memory-usage = Memory Usage
 bar-widget-network = Network
+bar-widget-network-usage = Network Usage
 bar-widget-night-light = Night Light
 bar-widget-notifications = Notifications
 bar-widget-power-profile = Power Profile

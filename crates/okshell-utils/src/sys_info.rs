@@ -46,3 +46,18 @@ pub fn spawn_disk_watcher<C>(
         let _ = out.send(map_state());
     });
 }
+
+pub fn spawn_network_usage_watcher<C>(
+    sender: &ComponentSender<C>,
+    map_state: impl Fn() -> C::CommandOutput + Send + Sync + 'static,
+) where
+    C: Component,
+    C::CommandOutput: Send + 'static,
+{
+    let service = sys_info_service();
+    let network = service.network.clone();
+
+    watch!(sender, [network.watch(),], |out| {
+        let _ = out.send(map_state());
+    });
+}

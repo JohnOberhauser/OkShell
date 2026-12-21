@@ -21,3 +21,19 @@
 .disk-usage-bar-widget .usage-ring-track {
     color: var(--tertiary-container);
 }
+
+.network-usage-bar-widget .usage-ring-left {
+    color: var(--primary);
+}
+
+.network-usage-bar-widget .usage-ring-left-track {
+    color: var(--primary-container);
+}
+
+.network-usage-bar-widget .usage-ring-right {
+    color: var(--tertiary);
+}
+
+.network-usage-bar-widget .usage-ring-right-track {
+    color: var(--tertiary-container);
+}

@@ -61,6 +61,7 @@ impl Default for Bars {
                     BarWidget::CpuUsage,
                     BarWidget::MemoryUsage,
                     BarWidget::DiskUsage,
+                    BarWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],
                 bottom_widgets: vec![BarWidget::Cava(CavaConfig::default())],
             },
