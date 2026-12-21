@@ -21,7 +21,7 @@ impl SimpleComponent for SpacerModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "spacer-menu-widget",
+            add_css_class: "spacer-widget",
             set_height_request: if params.orientation == gtk::Orientation::Vertical {
                 model.size
             } else {

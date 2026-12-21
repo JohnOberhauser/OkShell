@@ -19,16 +19,17 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::schema::common::{impl_patch_field, widget_enum};
+use crate::schema::menus::SpacerConfig;
 
 widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum BarWidget {
         AudioInput => "bar-widget-audio-input",
         AudioOutput => "bar-widget-audio-output",
+        AudioVisualizer(CavaConfig) | "Cava" => "bar-widget-audio-visualizer",
         BarToggle(BarToggleConfig) => "bar-widget-bar-toggle",
         Battery => "bar-widget-battery",
         Bluetooth => "bar-widget-bluetooth",
-        Cava(CavaConfig) => "bar-widget-cava",
         Clipboard => "bar-widget-clipboard",
         Clock => "bar-widget-clock",
         CpuUsage => "bar-widget-cpu-usage",
@@ -51,6 +52,7 @@ widget_enum! {
         RemovableDisks => "bar-widget-removable-disks",
         Screenshot => "bar-widget-screenshot",
         Shutdown => "bar-widget-shutdown",
+        Spacer(SpacerConfig) => "bar-widget-spacer",
         Tray(TrayConfig) => "bar-widget-tray",
         VpnIndicator => "bar-widget-vpn-indicator",
         Wallpaper => "bar-widget-wallpaper",
@@ -64,5 +66,37 @@ impl BarWidget {
     /// than the display name, which is translated and may not be ASCII.
     pub fn action_name(&self) -> String {
         self.variant_name().to_lowercase()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audio_visualizer_loads_under_old_and_new_names() {
+        let default = CavaConfig::default();
+        let custom = CavaConfig {
+            bars: 12,
+            ..CavaConfig::default()
+        };
+        for name in ["Cava", "AudioVisualizer"] {
+            for (yaml, config) in [
+                (name.to_string(), &default),
+                (format!("{name}:"), &default),
+                (format!("{name}: {{ bars: 12 }}"), &custom),
+                (format!("!{name} {{ bars: 12 }}"), &custom),
+            ] {
+                let loaded: BarWidget = serde_yaml::from_str(&yaml).unwrap();
+                assert_eq!(loaded, BarWidget::AudioVisualizer(config.clone()), "{yaml}");
+            }
+        }
+    }
+
+    #[test]
+    fn audio_visualizer_saves_under_the_new_name() {
+        let widget = BarWidget::AudioVisualizer(CavaConfig::default());
+        let yaml = serde_yaml::to_string(&widget).unwrap();
+        assert!(yaml.starts_with("!AudioVisualizer"), "{yaml}");
     }
 }

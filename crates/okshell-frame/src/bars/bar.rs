@@ -41,6 +41,7 @@ use crate::bars::bar_widgets::shutdown::{ShutdownInit, ShutdownModel};
 use crate::bars::bar_widgets::system_tray::{SystemTrayInit, SystemTrayModel};
 use crate::bars::bar_widgets::vpn_indicator::{VpnIndicatorInit, VpnIndicatorModel};
 use crate::bars::bar_widgets::wallpaper::{WallpaperInit, WallpaperModel, WallpaperOutput};
+use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
@@ -698,7 +699,7 @@ impl BarModel {
                     },
                 ))
             }
-            BarWidget::Cava(config) => Box::new(
+            BarWidget::AudioVisualizer(config) => Box::new(
                 CavaModel::builder()
                     .launch(CavaInit {
                         orientation,
@@ -844,6 +845,14 @@ impl BarModel {
             BarWidget::Shutdown => Box::new(
                 ShutdownModel::builder()
                     .launch(ShutdownInit { orientation })
+                    .detach(),
+            ),
+            BarWidget::Spacer(config) => Box::new(
+                SpacerModel::builder()
+                    .launch(SpacerInit {
+                        config: config.clone(),
+                        orientation,
+                    })
                     .detach(),
             ),
             BarWidget::Tray(config) => Box::new(

@@ -389,7 +389,7 @@ menus-container-minimum-width = Minimum width
 menus-container-horizontal = Horizontal
 menus-container-vertical = Vertical
 
-## Menus page: spacer widget
+## Spacer widget (bar and menu)
 
 menus-spacer-size = Size
 menus-always-expanded = Always expanded
@@ -749,10 +749,10 @@ pomodoro-rounds-description = Focus rounds before a long break.
 # Bar widget names
 bar-widget-audio-input = Audio Input
 bar-widget-audio-output = Audio Output
+bar-widget-audio-visualizer = Audio Visualizer
 bar-widget-bar-toggle = Bar Toggle
 bar-widget-battery = Battery
 bar-widget-bluetooth = Bluetooth
-bar-widget-cava = Cava
 bar-widget-clipboard = Clipboard
 bar-widget-clock = Clock
 bar-widget-cpu-usage = CPU Usage
@@ -775,6 +775,7 @@ bar-widget-recording-indicator = Recording Indicator
 bar-widget-removable-disks = Removable Disks
 bar-widget-screenshot = Screenshot
 bar-widget-shutdown = Shutdown
+bar-widget-spacer = Spacer
 bar-widget-tray = Tray
 bar-widget-vpn-indicator = VPN Indicator
 bar-widget-wallpaper = Wallpaper

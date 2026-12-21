@@ -17,7 +17,9 @@ use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
 use crate::bar_settings::tray_config::{TrayConfigModel, TrayConfigOutput};
+use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use okshell_config::schema::bars::BarWidget;
+use okshell_config::schema::menus::SpacerConfig;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller, Sender, gtk};
 use std::any::Any;
@@ -32,11 +34,12 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
     matches!(
         widget,
         BarWidget::BarToggle(_)
-            | BarWidget::Cava(_)
+            | BarWidget::AudioVisualizer(_)
             | BarWidget::HyprlandWorkspaces(_)
             | BarWidget::NetworkUsage(_)
             | BarWidget::Notifications(_)
             | BarWidget::QuickSettings(_)
+            | BarWidget::Spacer(_)
             | BarWidget::Tray(_)
     )
 }
@@ -55,11 +58,11 @@ pub(crate) fn build_config_page<M: 'static>(
                     BarToggleConfigOutput::Changed(c) => on_change(BarWidget::BarToggle(c)),
                 }),
         )),
-        BarWidget::Cava(config) => Some(page(
+        BarWidget::AudioVisualizer(config) => Some(page(
             CavaConfigModel::builder()
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
-                    CavaConfigOutput::Changed(c) => on_change(BarWidget::Cava(c)),
+                    CavaConfigOutput::Changed(c) => on_change(BarWidget::AudioVisualizer(c)),
                 }),
         )),
         BarWidget::HyprlandWorkspaces(config) => Some(page(
@@ -90,6 +93,15 @@ pub(crate) fn build_config_page<M: 'static>(
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
                     QuickSettingsConfigOutput::Changed(c) => on_change(BarWidget::QuickSettings(c)),
+                }),
+        )),
+        BarWidget::Spacer(config) => Some(page(
+            SpacerConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    SpacerConfigOutput::SizeChanged(size) => {
+                        on_change(BarWidget::Spacer(SpacerConfig { size }))
+                    }
                 }),
         )),
         BarWidget::Tray(config) => Some(page(

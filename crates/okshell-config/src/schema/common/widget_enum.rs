@@ -13,12 +13,15 @@
 /// to `Default`. Adding or removing config on a variant never breaks existing
 /// YAML. Config types must impl `Default` and use `#[serde(default)]`.
 ///
+/// A renamed variant can list its old names after a `|`, so configs written
+/// before the rename still load. They're saved back under the new name.
+///
 /// ```ignore
 /// widget_enum! {
 ///     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
 ///     pub enum BarWidget {
 ///         Clock => "bar-widget-clock",
-///         Cava(CavaConfig) => "bar-widget-cava",
+///         AudioVisualizer(CavaConfig) | "Cava" => "bar-widget-audio-visualizer",
 ///     }
 /// }
 /// ```
@@ -49,7 +52,7 @@ macro_rules! widget_enum {
     (
         $(#[$meta:meta])*
         $vis:vis enum $name:ident {
-            $( $variant:ident $( ($cfg:ty) )? => $display:tt ),* $(,)?
+            $( $variant:ident $( ($cfg:ty) )? $( | $old_name:literal )* => $display:tt ),* $(,)?
         }
     ) => {
         $(#[$meta])*
@@ -95,7 +98,7 @@ macro_rules! widget_enum {
 
                     fn visit_str<E: ::serde::de::Error>(self, s: &str) -> ::core::result::Result<$name, E> {
                         match s {
-                            $( stringify!($variant) => Ok(widget_enum!(@make $name $variant $($cfg)?)), )*
+                            $( stringify!($variant) $( | $old_name )* => Ok(widget_enum!(@make $name $variant $($cfg)?)), )*
                             other => Err(E::unknown_variant(other, $name::VARIANTS)),
                         }
                     }
@@ -105,7 +108,7 @@ macro_rules! widget_enum {
                             .next_key()?
                             .ok_or_else(|| A::Error::invalid_length(0, &self))?;
                         let widget = match key.as_str() {
-                            $( stringify!($variant) => widget_enum!(@map_value $name map $variant $($cfg)?), )*
+                            $( stringify!($variant) $( | $old_name )* => widget_enum!(@map_value $name map $variant $($cfg)?), )*
                             other => return Err(A::Error::unknown_variant(other, $name::VARIANTS)),
                         };
                         if map.next_key::<::serde::de::IgnoredAny>()?.is_some() {
@@ -119,7 +122,7 @@ macro_rules! widget_enum {
                     fn visit_enum<A: ::serde::de::EnumAccess<'de>>(self, data: A) -> ::core::result::Result<$name, A::Error> {
                         let (key, v): (::std::string::String, A::Variant) = data.variant()?;
                         Ok(match key.as_str() {
-                            $( stringify!($variant) => widget_enum!(@enum_value $name v $variant $($cfg)?), )*
+                            $( stringify!($variant) $( | $old_name )* => widget_enum!(@enum_value $name v $variant $($cfg)?), )*
                             other => return Err(A::Error::unknown_variant(other, $name::VARIANTS)),
                         })
                     }

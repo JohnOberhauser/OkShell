@@ -15,9 +15,9 @@ You can have a top, bottom, right and/or left bar.
 ::: details Available bar widgets
 Audio Input  
 Audio Output  
+Audio Visualizer  
 Battery  
 Bluetooth  
-Cava  
 Clipboard  
 Clock  
 Cpu Usage  
@@ -38,6 +38,7 @@ Recording Indicator
 Removable Disks  
 Screenshot  
 Shutdown  
+Spacer  
 Tray  
 Vpn Indicator  
 Wallpaper  

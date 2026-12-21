@@ -9,7 +9,7 @@ mod menu_widget_list;
 mod menu_widget_row;
 mod quick_actions_list;
 mod quick_actions_row;
-mod spacer;
+pub(crate) mod spacer;
 mod timezones;
 mod world_clock_list;
 mod world_clock_row;
