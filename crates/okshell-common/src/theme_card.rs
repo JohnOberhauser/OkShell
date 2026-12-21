@@ -4,6 +4,7 @@ use okshell_config::schema::theme::{ThemeStoreFields, Themes};
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::gdk;
+use relm4::gtk::glib::markup_escape_text;
 use relm4::gtk::prelude::{BoxExt, DrawingAreaExtManual, OrientableExt, WidgetExt};
 use relm4::prelude::FactoryComponent;
 use relm4::{FactorySender, gtk};
@@ -19,8 +20,8 @@ pub struct ThemeCardModel {
 pub enum ThemeCardInput {
     Clicked,
     SelectionChanged(Themes),
-    /// The user reassigned theme colors; re-read this card's.
-    OverridesChanged,
+    /// Theme colors or names may have changed; re-read this card's.
+    Refresh,
 }
 
 #[derive(Debug)]
@@ -70,9 +71,9 @@ impl FactoryComponent for ThemeCardModel {
                     set_xalign: 0.5,
                     #[watch]
                     set_markup: &if let Some(colors) = &self.colors {
-                        format!("<span foreground=\"{}\">{}</span>", &colors[1], self.theme.label())
+                        format!("<span foreground=\"{}\">{}</span>", &colors[1], markup_escape_text(&self.theme.label()))
                     } else {
-                        self.theme.label().to_string()
+                        markup_escape_text(&self.theme.label()).to_string()
                     },
                 },
 
@@ -203,18 +204,19 @@ impl FactoryComponent for ThemeCardModel {
     ) {
         match message {
             ThemeCardInput::Clicked => {
-                sender.output(ThemeCardOutput::Selected(self.theme)).ok();
+                sender
+                    .output(ThemeCardOutput::Selected(self.theme.clone()))
+                    .ok();
             }
             ThemeCardInput::SelectionChanged(active_theme) => {
                 self.is_selected = self.theme == active_theme;
             }
-            ThemeCardInput::OverridesChanged => {
+            ThemeCardInput::Refresh => {
                 let colors = theme_swatch_colors(&self.theme);
-                if colors == self.colors {
-                    return;
+                if colors != self.colors {
+                    self.colors = colors;
+                    self.set_draw_funcs(widgets);
                 }
-                self.colors = colors;
-                self.set_draw_funcs(widgets);
             }
         }
         self.update_view(widgets, sender);

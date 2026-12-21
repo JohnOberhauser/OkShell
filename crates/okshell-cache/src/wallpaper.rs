@@ -1,8 +1,9 @@
 use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
-use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_config::schema::theme::ThemeStoreFields;
 use okshell_config::schema::wallpaper::WallpaperStoreFields;
-use okshell_image::lut::apply_theme_filter;
+use okshell_image::lut::{apply_theme_filter, has_clut};
 use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked, Update};
 use reactive_stores::{ArcStore, Store};
@@ -62,9 +63,15 @@ static WALLPAPER_INNER: LazyLock<std::sync::Mutex<WallpaperInner>> = LazyLock::n
     let image = load_from_disk();
 
     // React to theme changes
-    Effect::new(move |_| {
-        let _theme = config_manager().config().theme().theme().get();
-        refilter();
+    Effect::new(move |previous: Option<_>| {
+        let theme = config_manager().config().theme().theme().get();
+        // Of a custom theme's file, only the palette matters here.
+        let palette = custom_themes().track(&theme).map(|theme| theme.palette);
+        let current = (theme, palette);
+        if previous.as_ref() != Some(&current) {
+            refilter();
+        }
+        current
     });
 
     // React to filter toggle
@@ -173,8 +180,7 @@ fn refilter() {
             .get_untracked()
             .get();
 
-        let should_filter =
-            apply && strength != 0.0 && theme != Themes::Default && theme != Themes::Wallpaper;
+        let should_filter = apply && strength != 0.0 && has_clut(&theme);
 
         std::thread::spawn(move || {
             let result = if should_filter {

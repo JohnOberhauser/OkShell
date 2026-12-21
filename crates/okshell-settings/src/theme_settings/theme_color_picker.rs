@@ -9,7 +9,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{ThemeRole, ThemeStoreFields, Themes};
 use okshell_i18n::t;
 use okshell_matugen::static_theme_mapping::theme_definition;
-use okshell_matugen::theme_roles::PaletteColor;
+use okshell_matugen::theme_definition::PaletteColor;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
 use relm4::gtk::prelude::*;
@@ -25,7 +25,7 @@ pub(crate) struct ThemeColorPickerModel {
 
 #[derive(Debug)]
 pub(crate) enum ThemeColorPickerInput {
-    Picked(&'static PaletteColor),
+    Picked(PaletteColor),
     /// The role's color changed, here or in the config file.
     ColorEffect(RoleColor),
 }
@@ -64,9 +64,10 @@ impl Component for ThemeColorPickerModel {
 
         let mut effects = EffectScope::new();
         let sender_clone = sender.clone();
+        let theme_clone = theme.clone();
         effects.push(move |_| {
             let overrides = config_manager().config().theme().overrides().get();
-            if let Some(color) = RoleColor::current(&theme, role, &overrides) {
+            if let Some(color) = RoleColor::current(&theme_clone, role, &overrides) {
                 sender_clone.input(ThemeColorPickerInput::ColorEffect(color));
             }
         });
@@ -87,9 +88,9 @@ impl Component for ThemeColorPickerModel {
             let mut guard = rows.guard();
             for color in definition.palette {
                 guard.push_back(ColorRowModel {
-                    color,
                     is_default: color == role_color.default,
                     is_selected: color == role_color.current,
+                    color,
                 });
             }
         }
@@ -110,10 +111,11 @@ impl Component for ThemeColorPickerModel {
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             ThemeColorPickerInput::Picked(color) => {
-                let (theme, role) = (self.theme, self.role);
-                let default = theme_definition(&theme).and_then(|t| t.default_color(role));
+                let (theme, role) = (self.theme.clone(), self.role);
+                let is_default = theme_definition(&theme)
+                    .is_some_and(|definition| *definition.default_color(role) == color);
                 // Picking the default clears the override instead of storing it.
-                let name = (Some(color) != default).then(|| color.name.to_string());
+                let name = (!is_default).then_some(color.name);
                 config_manager()
                     .update_config(|config| config.theme.overrides.set(theme, role, name));
             }
@@ -126,7 +128,7 @@ impl Component for ThemeColorPickerModel {
 
 #[derive(Debug)]
 struct ColorRowModel {
-    color: &'static PaletteColor,
+    color: PaletteColor,
     is_default: bool,
     is_selected: bool,
 }
@@ -135,8 +137,8 @@ struct ColorRowModel {
 impl FactoryComponent for ColorRowModel {
     type Init = ColorRowModel;
     /// The color that is now selected.
-    type Input = &'static PaletteColor;
-    type Output = &'static PaletteColor;
+    type Input = PaletteColor;
+    type Output = PaletteColor;
     type CommandOutput = ();
     type ParentWidget = gtk::Box;
 
@@ -144,8 +146,8 @@ impl FactoryComponent for ColorRowModel {
         #[root]
         gtk::Button {
             set_css_classes: &["settings-row", "settings-nav-row"],
-            connect_clicked[sender, color = self.color] => move |_| {
-                let _ = sender.output(color);
+            connect_clicked[sender, color = self.color.clone()] => move |_| {
+                let _ = sender.output(color.clone());
             },
 
             gtk::Box {
@@ -196,7 +198,7 @@ impl FactoryComponent for ColorRowModel {
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
         let widgets = view_output!();
-        set_swatch_color(&widgets.swatch, self.color.hex);
+        set_swatch_color(&widgets.swatch, &self.color.hex);
         widgets
     }
 

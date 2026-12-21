@@ -2313,6 +2313,8 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -3326,6 +3328,7 @@ version = "0.21.0"
 dependencies = [
  "dirs",
  "figment",
+ "indexmap",
  "notify",
  "okshell-i18n",
  "reactive_graph",
@@ -3462,7 +3465,9 @@ version = "0.21.0"
 dependencies = [
  "image",
  "lutgen",
+ "okshell-clut-gen",
  "okshell-config",
+ "okshell-matugen",
  "relm4",
  "tracing",
 ]

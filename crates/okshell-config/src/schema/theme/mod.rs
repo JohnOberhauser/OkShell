@@ -1,10 +1,12 @@
 mod attributes;
+mod custom_theme;
 mod icons;
 mod matugen;
 mod overrides;
 mod themes;
 
 pub use attributes::*;
+pub use custom_theme::*;
 pub use icons::*;
 pub use matugen::*;
 pub use overrides::*;

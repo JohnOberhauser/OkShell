@@ -12,64 +12,75 @@
 
 use crate::color_math::{mix, on_color, set_tone, shift_tone, tone_of};
 use crate::json_struct::{Base16, Colors, ThemedColor, color};
-use okshell_config::schema::theme::{RoleOverrides, ThemeRole};
+use okshell_config::schema::theme::{Base16Hue, ThemeRole};
 
 /// The colors a theme picks by hand. Everything else is derived from these.
 #[derive(Debug, Clone, Copy)]
-pub struct ThemeRoles {
+pub struct ThemeRoles<'a> {
     pub is_dark_mode: bool,
     /// Main background. Surfaces and inverse roles are derived from it.
-    pub surface: &'static str,
+    pub surface: &'a str,
     /// Main text color.
-    pub on_surface: &'static str,
+    pub on_surface: &'a str,
     /// Secondary text color (captions, icons).
-    pub on_surface_variant: &'static str,
-    pub primary: &'static str,
-    pub secondary: &'static str,
-    pub tertiary: &'static str,
-    pub error: &'static str,
+    pub on_surface_variant: &'a str,
+    pub primary: &'a str,
+    pub secondary: &'a str,
+    pub tertiary: &'a str,
+    pub error: &'a str,
     /// Borders and dividers. Hand-picked because themes differ a lot in how subtle or
     /// vibrant their borders should be.
-    pub outline: &'static str,
+    pub outline: &'a str,
     /// Subtler borders and dividers.
-    pub outline_variant: &'static str,
+    pub outline_variant: &'a str,
     /// Optional hue for the surface containers. When set, containers use this color's
     /// hue and chroma at the usual container tones, instead of the surface's own hue.
     /// Useful when the surface has no hue of its own (e.g. pure black).
-    pub container_tint: Option<&'static str>,
+    pub container_tint: Option<&'a str>,
 }
 
-impl ThemeRoles {
-    pub fn get(&self, role: ThemeRole) -> &'static str {
-        let mut roles = *self;
-        roles.get_mut(role)
-    }
-
-    fn get_mut(&mut self, role: ThemeRole) -> &mut &'static str {
+impl ThemeRoles<'_> {
+    pub fn get(&self, role: ThemeRole) -> &str {
         match role {
-            ThemeRole::Primary => &mut self.primary,
-            ThemeRole::Secondary => &mut self.secondary,
-            ThemeRole::Tertiary => &mut self.tertiary,
-            ThemeRole::Error => &mut self.error,
-            ThemeRole::Surface => &mut self.surface,
-            ThemeRole::OnSurface => &mut self.on_surface,
-            ThemeRole::OnSurfaceVariant => &mut self.on_surface_variant,
-            ThemeRole::Outline => &mut self.outline,
-            ThemeRole::OutlineVariant => &mut self.outline_variant,
+            ThemeRole::Primary => self.primary,
+            ThemeRole::Secondary => self.secondary,
+            ThemeRole::Tertiary => self.tertiary,
+            ThemeRole::Error => self.error,
+            ThemeRole::Surface => self.surface,
+            ThemeRole::OnSurface => self.on_surface,
+            ThemeRole::OnSurfaceVariant => self.on_surface_variant,
+            ThemeRole::Outline => self.outline,
+            ThemeRole::OutlineVariant => self.outline_variant,
         }
     }
 }
 
 /// The eight base16 hues (`base08`–`base0F`), picked by hand from the theme's palette.
-pub struct Base16Hues {
-    pub red: &'static str,
-    pub orange: &'static str,
-    pub yellow: &'static str,
-    pub green: &'static str,
-    pub cyan: &'static str,
-    pub blue: &'static str,
-    pub purple: &'static str,
-    pub brown: &'static str,
+#[derive(Debug, Clone, Copy)]
+pub struct Base16Hues<'a> {
+    pub red: &'a str,
+    pub orange: &'a str,
+    pub yellow: &'a str,
+    pub green: &'a str,
+    pub cyan: &'a str,
+    pub blue: &'a str,
+    pub purple: &'a str,
+    pub brown: &'a str,
+}
+
+impl Base16Hues<'_> {
+    pub fn get(&self, hue: Base16Hue) -> &str {
+        match hue {
+            Base16Hue::Red => self.red,
+            Base16Hue::Orange => self.orange,
+            Base16Hue::Yellow => self.yellow,
+            Base16Hue::Green => self.green,
+            Base16Hue::Cyan => self.cyan,
+            Base16Hue::Blue => self.blue,
+            Base16Hue::Purple => self.purple,
+            Base16Hue::Brown => self.brown,
+        }
+    }
 }
 
 // ---- Tones ------------------------------------------------------------------
@@ -287,79 +298,13 @@ pub fn build_base16(roles: &ThemeRoles, hues: &Base16Hues) -> Base16 {
 
 // ---- Palette ----------------------------------------------------------------
 
-/// One named color of a theme's palette.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PaletteColor {
-    /// The name used in the config, e.g. `BRIGHT_RED`.
-    pub name: &'static str,
-    pub hex: &'static str,
-}
-
-impl PaletteColor {
-    /// The name shown in the UI, e.g. "Bright Red". Like theme names, color
-    /// names aren't translated.
-    pub fn label(&self) -> String {
-        self.name
-            .split('_')
-            .map(|word| {
-                let (first, rest) = word.split_at(word.len().min(1));
-                first.to_string() + &rest.to_lowercase()
-            })
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-}
-
-/// Everything a static theme picks by hand.
+/// Everything a built-in theme picks by hand.
 pub struct StaticTheme {
-    pub roles: ThemeRoles,
-    pub hues: Base16Hues,
-    /// Every named color, in declaration order, including ones no role uses.
-    pub palette: &'static [PaletteColor],
-}
-
-impl StaticTheme {
-    /// Looks up a palette color by its config name, ignoring case.
-    pub fn palette_color(&self, name: &str) -> Option<&'static PaletteColor> {
-        self.palette
-            .iter()
-            .find(|color| color.name.eq_ignore_ascii_case(name))
-    }
-
-    /// The palette color `role` uses unless the user overrides it.
-    pub fn default_color(&self, role: ThemeRole) -> Option<&'static PaletteColor> {
-        let hex = self.roles.get(role);
-        self.palette.iter().find(|color| color.hex == hex)
-    }
-
-    /// The theme's roles with the user's overrides applied. Overrides naming an
-    /// unknown color are ignored.
-    pub fn roles_with(&self, overrides: Option<&RoleOverrides>) -> ThemeRoles {
-        let mut roles = self.roles;
-        let mut base_changed = false;
-
-        for (role, name) in overrides.into_iter().flatten() {
-            let Some(color) = self.palette_color(name) else {
-                continue;
-            };
-            *roles.get_mut(*role) = color.hex;
-            match role {
-                ThemeRole::Surface => {
-                    base_changed = true;
-                    // The tint was picked for the theme's own surface.
-                    roles.container_tint = None;
-                }
-                ThemeRole::OnSurface => base_changed = true,
-                _ => {}
-            }
-        }
-
-        // A light surface with dark text needs the light tones, and vice versa.
-        if base_changed {
-            roles.is_dark_mode = tone_of(roles.surface) < tone_of(roles.on_surface);
-        }
-        roles
-    }
+    pub roles: ThemeRoles<'static>,
+    pub hues: Base16Hues<'static>,
+    /// The name and hex value of every color, in declaration order, including
+    /// ones no role uses.
+    pub palette: &'static [(&'static str, &'static str)],
 }
 
 /// Declares a theme's full palette as named constants, plus `palette::ALL` (every color
@@ -375,13 +320,9 @@ macro_rules! theme_palette {
     ($($name:ident = $hex:literal),* $(,)?) => {
         #[allow(dead_code)]
         mod palette {
-            use $crate::theme_roles::PaletteColor;
-
             $(pub const $name: &str = $hex;)*
 
-            pub const ALL: &[PaletteColor] = &[
-                $(PaletteColor { name: stringify!($name), hex: $name }),*
-            ];
+            pub const ALL: &[(&str, &str)] = &[$((stringify!($name), $name)),*];
         }
 
         #[allow(unused_imports)]
@@ -390,16 +331,3 @@ macro_rules! theme_palette {
 }
 
 pub(crate) use theme_palette;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn palette_label_is_readable() {
-        let label = |name| PaletteColor { name, hex: "" }.label();
-        assert_eq!(label("SKY"), "Sky");
-        assert_eq!(label("BRIGHT_RED"), "Bright Red");
-        assert_eq!(label("LIGHT0_HARD"), "Light0 Hard");
-    }
-}

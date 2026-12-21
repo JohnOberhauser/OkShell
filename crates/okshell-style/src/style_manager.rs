@@ -5,6 +5,7 @@ use crate::user_css::style::StyleStoreFields;
 use crate::user_css::user_style_manager::style_manager;
 use okshell_cache::wallpaper::{WallpaperStateStoreFields, source_path, wallpaper_store};
 use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{
     FontStoreFields, Matugen, SizingStoreFields, ThemeAttributes, ThemeAttributesStoreFields,
@@ -17,7 +18,7 @@ use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::{CssProvider, STYLE_PROVIDER_PRIORITY_USER, gdk};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use tracing::error;
+use tracing::{error, warn};
 
 pub struct StyleManagerModel {
     user_css_provider: CssProvider,
@@ -108,11 +109,18 @@ impl Component for StyleManagerModel {
         });
 
         let sender_clone = sender.clone();
-        Effect::new(move || {
+        Effect::new(move |previous: Option<_>| {
             let config = config_manager().config();
             let theme = config.clone().theme().theme().get();
-            let _ = config.theme().overrides().get();
-            sender_clone.input(ReloadTheme(theme));
+            let overrides = config.theme().overrides().get().for_theme(&theme).cloned();
+            let custom = custom_themes().track(&theme);
+            // Applying a theme also updates the user's other programs, so skip it
+            // when only themes that aren't in use changed.
+            let current = (theme, overrides, custom);
+            if previous.as_ref() != Some(&current) {
+                sender_clone.input(ReloadTheme(current.0.clone()));
+            }
+            current
         });
 
         let sender_clone = sender.clone();
@@ -175,6 +183,9 @@ impl Component for StyleManagerModel {
                         } else {
                             self.theme_css_provider.load_from_string("");
                         }
+                    } else {
+                        warn!("{theme:?} can't be loaded; using the default colors");
+                        self.theme_css_provider.load_from_string("");
                     }
                 }
                 let _ = sender.output(QueueFrameRedraw);

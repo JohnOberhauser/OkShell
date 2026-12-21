@@ -14,6 +14,7 @@ use okshell_common::dynamic_box::generic_widget_controller::{
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use okshell_i18n::t;
@@ -236,7 +237,8 @@ impl Component for AppLauncherModel {
                 .icons()
                 .apply_theme_filter()
                 .get();
-            let _ = config_manager().config().theme().theme().get();
+            let color_theme = config_manager().config().theme().theme().get();
+            let _ = custom_themes().track(&color_theme);
             let _ = config_manager().config().theme().overrides().get();
             let _ = config_manager()
                 .config()
@@ -495,7 +497,7 @@ impl Component for AppLauncherModel {
                     {
                         let sender = ctrl.sender().clone();
                         let theme = theme.clone();
-                        let color_theme = color_theme;
+                        let color_theme = color_theme.clone();
 
                         let _ = sender.send(AppLauncherItemInput::ThemeChanged(
                             theme,

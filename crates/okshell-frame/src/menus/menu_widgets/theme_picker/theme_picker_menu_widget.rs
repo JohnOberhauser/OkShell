@@ -1,6 +1,7 @@
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenStoreFields, MatugenType,
@@ -52,6 +53,8 @@ impl ThemeFilter {
 #[derive(Debug)]
 pub(crate) struct ThemePickerMenuWidgetModel {
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
+    /// The theme of each card, in order.
+    themes: Vec<Themes>,
     active_theme_filter: ThemeFilter,
     current_theme: Themes,
 
@@ -67,12 +70,37 @@ pub(crate) struct ThemePickerMenuWidgetModel {
 }
 
 impl ThemePickerMenuWidgetModel {
-    fn sync_card_selection(&self, theme: Themes) {
+    fn show_selected(&mut self, theme: Themes) {
         if let Some(theme_cards) = &self.theme_cards {
-            for i in 0..theme_cards.len() {
-                theme_cards.send(i, ThemeCardInput::SelectionChanged(theme));
+            theme_cards.broadcast(ThemeCardInput::SelectionChanged(theme.clone()));
+        }
+        self.current_theme = theme;
+    }
+
+    /// Creates a card for every theme, replacing the old ones.
+    fn rebuild_cards(&mut self, flow_box: &gtk::FlowBox) {
+        self.themes = Themes::available();
+        if let Some(theme_cards) = &mut self.theme_cards {
+            let mut guard = theme_cards.guard();
+            guard.clear();
+            for theme in &self.themes {
+                guard.push_back(theme.clone());
             }
         }
+        self.apply_filter(flow_box);
+    }
+
+    /// Hides non-matching cards instead of rebuilding the factory.
+    /// `set_filter_func` re-runs the filter immediately.
+    fn apply_filter(&self, flow_box: &gtk::FlowBox) {
+        let themes = self.themes.clone();
+        let filter = self.active_theme_filter;
+        flow_box.set_filter_func(move |child| {
+            usize::try_from(child.index())
+                .ok()
+                .and_then(|i| themes.get(i))
+                .is_none_or(|theme| filter.matches(theme))
+        });
     }
 }
 
@@ -81,6 +109,7 @@ pub(crate) enum ThemePickerMenuWidgetInput {
     ThemeSelected(Themes),
     ThemeEffect(Themes),
     OverridesEffect,
+    CustomThemesEffect,
     ThemeFilterSelected(ThemeFilter),
 
     MatugenPreferenceSelected(MatugenPreference),
@@ -378,6 +407,12 @@ impl Component for ThemePickerMenuWidgetModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let _ = custom_themes().get();
+            sender_clone.input(ThemePickerMenuWidgetInput::CustomThemesEffect);
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let value = config_manager()
                 .config()
                 .theme()
@@ -433,6 +468,7 @@ impl Component for ThemePickerMenuWidgetModel {
 
         let mut model = ThemePickerMenuWidgetModel {
             theme_cards: None,
+            themes: Vec::new(),
             active_theme_filter: ThemeFilter::All,
             current_theme: config_manager().config().theme().theme().get_untracked(),
 
@@ -483,7 +519,7 @@ impl Component for ThemePickerMenuWidgetModel {
             gtk::glib::ControlFlow::Continue
         });
 
-        let mut theme_cards = FactoryVecDeque::builder()
+        let theme_cards = FactoryVecDeque::builder()
             .launch(widgets.flow_box.clone())
             .forward(sender.input_sender(), |msg| match msg {
                 ThemeCardOutput::Selected(theme) => {
@@ -491,17 +527,8 @@ impl Component for ThemePickerMenuWidgetModel {
                 }
             });
 
-        // Cards are pushed once, in Themes::all() order. The light/dark filter
-        // relies on this: FlowBoxChild::index() maps straight back to Themes::all().
-        {
-            let mut guard = theme_cards.guard();
-            for theme in Themes::all() {
-                guard.push_back(*theme);
-            }
-        }
-
         model.theme_cards = Some(theme_cards);
-        model.sync_card_selection(model.current_theme);
+        model.rebuild_cards(&widgets.flow_box);
 
         ComponentParts { model, widgets }
     }
@@ -515,33 +542,31 @@ impl Component for ThemePickerMenuWidgetModel {
     ) {
         match message {
             ThemePickerMenuWidgetInput::ThemeSelected(theme) => {
+                self.show_selected(theme.clone());
                 config_manager().update_config(|config| {
                     config.theme.theme = theme;
                 });
-                self.current_theme = theme;
-                self.sync_card_selection(theme);
             }
             ThemePickerMenuWidgetInput::ThemeEffect(theme) => {
-                self.current_theme = theme;
-                self.sync_card_selection(theme);
+                self.show_selected(theme);
             }
             ThemePickerMenuWidgetInput::OverridesEffect => {
                 if let Some(theme_cards) = &self.theme_cards {
-                    theme_cards.broadcast(ThemeCardInput::OverridesChanged);
+                    theme_cards.broadcast(ThemeCardInput::Refresh);
                 }
                 // An override can turn a dark theme light, or back.
                 widgets.flow_box.invalidate_filter();
             }
+            ThemePickerMenuWidgetInput::CustomThemesEffect => {
+                if self.themes != Themes::available() {
+                    self.rebuild_cards(&widgets.flow_box);
+                } else {
+                    sender.input(ThemePickerMenuWidgetInput::OverridesEffect);
+                }
+            }
             ThemePickerMenuWidgetInput::ThemeFilterSelected(filter) => {
                 self.active_theme_filter = filter;
-                // Hide non-matching cards instead of rebuilding the factory.
-                // set_filter_func re-runs the filter immediately.
-                widgets.flow_box.set_filter_func(move |child| {
-                    usize::try_from(child.index())
-                        .ok()
-                        .and_then(|i| Themes::all().get(i))
-                        .is_none_or(|theme| filter.matches(theme))
-                });
+                self.apply_filter(&widgets.flow_box);
             }
 
             ThemePickerMenuWidgetInput::MatugenPreferenceSelected(preference) => {

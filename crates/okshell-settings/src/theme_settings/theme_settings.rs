@@ -3,6 +3,7 @@ use crate::theme_settings::theme_colors::{ThemeColorsInit, ThemeColorsModel};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::common::{ContrastFilterStrength, ThemeFilterStrength};
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{
@@ -19,7 +20,9 @@ use relm4::gtk::glib::types::StaticType;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, ListModelExt, OrientableExt, WidgetExt};
 use relm4::prelude::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
+use tracing::error;
 
 /// Height of the theme card grid; it scrolls past this. Roughly 2–3 rows of cards.
 const THEME_GRID_HEIGHT: i32 = 320;
@@ -54,6 +57,9 @@ pub(crate) struct ThemeSettingsModel {
     matugen_contrast_debounce: Option<glib::JoinHandle<()>>,
     window_opacity: f64,
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
+    /// The theme of each card, in order.
+    themes: Vec<Themes>,
+    duplicate_failed: bool,
     current_theme: Themes,
     _effects: EffectScope,
 }
@@ -74,6 +80,8 @@ pub(crate) enum ThemeSettingsInput {
     ThemeSelected(Themes),
     /// Opens the page for reassigning the current theme's colors.
     OpenColors,
+    /// Saves the current theme as a new custom theme and selects it.
+    Duplicate,
     ResetNavigation,
     CssFileSelected(Option<String>),
     PrimaryFontSelected(Option<String>),
@@ -97,6 +105,7 @@ pub(crate) enum ThemeSettingsInput {
     MatugenContrastEffect(f64),
     ThemeEffect(Themes),
     OverridesEffect,
+    CustomThemesEffect,
     PrimaryFontEffect(String),
     SecondaryFontEffect(String),
     TertiaryFontEffect(String),
@@ -223,6 +232,44 @@ impl Component for ThemeSettingsModel {
                                 gtk::Image {
                                     set_icon_name: Some("menu-right-symbolic"),
                                     set_valign: gtk::Align::Center,
+                                },
+                            },
+                        },
+
+                        gtk::Box {
+                            add_css_class: "settings-row",
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 16,
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+
+                                gtk::Label {
+                                    set_css_classes: &["label-medium", "settings-row-title"],
+                                    set_label: &t!("theme-duplicate"),
+                                    set_halign: gtk::Align::Start,
+                                },
+                                gtk::Label {
+                                    set_css_classes: &["label-small", "settings-row-subtitle"],
+                                    #[watch]
+                                    set_label: &model.duplicate_description(),
+                                    set_halign: gtk::Align::Start,
+                                    set_xalign: 0.0,
+                                    set_wrap: true,
+                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                },
+                            },
+
+                            gtk::Button {
+                                set_css_classes: &["label-medium", "ok-button-surface-container-low"],
+                                set_label: &t!("theme-duplicate-button"),
+                                set_valign: gtk::Align::Center,
+                                #[watch]
+                                set_sensitive: theme_definition(&model.current_theme).is_some(),
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(ThemeSettingsInput::Duplicate);
                                 },
                             },
                         },
@@ -1259,6 +1306,12 @@ impl Component for ThemeSettingsModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let _ = custom_themes().get();
+            sender_clone.input(ThemeSettingsInput::CustomThemesEffect);
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let config = config_manager().config();
             let value = config.theme().attributes().font().primary().get();
             sender_clone.input(ThemeSettingsInput::PrimaryFontEffect(value));
@@ -1427,6 +1480,8 @@ impl Component for ThemeSettingsModel {
                 .get_untracked()
                 .get(),
             theme_cards: None,
+            themes: Vec::new(),
+            duplicate_failed: false,
             current_theme: config_manager().config().theme().theme().get_untracked(),
             _effects: effects,
         };
@@ -1450,20 +1505,14 @@ impl Component for ThemeSettingsModel {
         swallow_scroll.connect_scroll(|_, _, _| glib::Propagation::Stop);
         widgets.theme_scroll_guard.add_controller(swallow_scroll);
 
-        let mut theme_cards = FactoryVecDeque::builder()
+        let theme_cards = FactoryVecDeque::builder()
             .launch(widgets.flow_box.clone())
             .forward(sender.input_sender(), |msg| match msg {
                 ThemeCardOutput::Selected(theme) => ThemeSettingsInput::ThemeSelected(theme),
             });
 
-        {
-            let mut guard = theme_cards.guard();
-            for theme in Themes::all() {
-                guard.push_back(*theme);
-            }
-        }
-
         model.theme_cards = Some(theme_cards);
+        model.rebuild_cards();
 
         ComponentParts { model, widgets }
     }
@@ -1542,22 +1591,19 @@ impl Component for ThemeSettingsModel {
                 });
             }
             ThemeSettingsInput::ThemeSelected(theme) => {
-                self.current_theme = theme;
-                config_manager().update_config(|config| {
-                    config.theme.theme = theme;
-                });
-
-                if let Some(theme_cards) = &mut self.theme_cards {
-                    let guard = theme_cards.guard();
-                    for i in 0..guard.len() {
-                        guard.send(i, ThemeCardInput::SelectionChanged(theme));
-                    }
-                }
+                self.select_theme(theme);
             }
+            ThemeSettingsInput::Duplicate => match duplicate_theme(&self.current_theme) {
+                Ok(theme) => self.select_theme(theme),
+                Err(e) => {
+                    error!("failed to duplicate the theme: {e}");
+                    self.duplicate_failed = true;
+                }
+            },
             ThemeSettingsInput::OpenColors => {
                 let page = ThemeColorsModel::builder()
                     .launch(ThemeColorsInit {
-                        theme: self.current_theme,
+                        theme: self.current_theme.clone(),
                         navigator: self.navigator.clone(),
                     })
                     .detach();
@@ -1572,7 +1618,18 @@ impl Component for ThemeSettingsModel {
             }
             ThemeSettingsInput::OverridesEffect => {
                 if let Some(theme_cards) = &self.theme_cards {
-                    theme_cards.broadcast(ThemeCardInput::OverridesChanged);
+                    theme_cards.broadcast(ThemeCardInput::Refresh);
+                }
+            }
+            ThemeSettingsInput::CustomThemesEffect => {
+                // The color pages list the palette as it was when they opened.
+                if matches!(self.current_theme, Themes::Custom(_)) {
+                    self.navigator.pop_to_root();
+                }
+                if self.themes != Themes::available() {
+                    self.rebuild_cards();
+                } else {
+                    sender.input(ThemeSettingsInput::OverridesEffect);
                 }
             }
             ThemeSettingsInput::CssFileSelected(css_file) => {
@@ -1665,13 +1722,7 @@ impl Component for ThemeSettingsModel {
                 if theme != self.current_theme {
                     self.navigator.pop_to_root();
                 }
-                self.current_theme = theme;
-                if let Some(theme_cards) = &mut self.theme_cards {
-                    let guard = theme_cards.guard();
-                    for i in 0..guard.len() {
-                        guard.send(i, ThemeCardInput::SelectionChanged(theme));
-                    }
-                }
+                self.show_selected(theme);
             }
             ThemeSettingsInput::PrimaryFontEffect(font) => {
                 self.active_primary_font = font;
@@ -1694,6 +1745,70 @@ impl Component for ThemeSettingsModel {
         }
 
         self.update_view(widgets, sender);
+    }
+}
+
+impl ThemeSettingsModel {
+    fn select_theme(&mut self, theme: Themes) {
+        self.show_selected(theme.clone());
+        config_manager().update_config(|config| {
+            config.theme.theme = theme;
+        });
+    }
+
+    fn show_selected(&mut self, theme: Themes) {
+        if let Some(theme_cards) = &self.theme_cards {
+            theme_cards.broadcast(ThemeCardInput::SelectionChanged(theme.clone()));
+        }
+        self.duplicate_failed = false;
+        self.current_theme = theme;
+    }
+
+    /// Creates a card for every theme, replacing the old ones.
+    fn rebuild_cards(&mut self) {
+        self.themes = Themes::available();
+        if let Some(theme_cards) = &mut self.theme_cards {
+            let mut guard = theme_cards.guard();
+            guard.clear();
+            for theme in &self.themes {
+                guard.push_back(theme.clone());
+            }
+        }
+    }
+
+    fn duplicate_description(&self) -> String {
+        if self.duplicate_failed {
+            return t!("theme-duplicate-failed");
+        }
+        match &self.current_theme {
+            Themes::Custom(id) => t!(
+                "theme-duplicate-custom-description",
+                path = display_path(&custom_themes().path(id))
+            ),
+            _ => t!("theme-duplicate-description"),
+        }
+    }
+}
+
+/// Saves `theme`, with the user's color changes, as a new custom theme.
+fn duplicate_theme(theme: &Themes) -> io::Result<Themes> {
+    let overrides = config_manager()
+        .config()
+        .theme()
+        .overrides()
+        .get_untracked();
+    let copy = theme_definition(theme)
+        .ok_or_else(|| io::Error::other(format!("{theme:?} has no fixed colors")))?
+        .with_overrides(overrides.for_theme(theme))
+        .to_custom(t!("theme-duplicate-name", name = theme.label()));
+    Ok(Themes::Custom(custom_themes().create(copy)?))
+}
+
+/// `path` with the home directory shortened to `~`.
+fn display_path(path: &Path) -> String {
+    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(Path::to_path_buf)) {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
     }
 }
 

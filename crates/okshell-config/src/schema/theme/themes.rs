@@ -1,13 +1,18 @@
+use std::borrow::Cow;
+use std::fmt;
+
 use reactive_stores::Store;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 
+use crate::custom_themes::custom_themes;
 use crate::schema::common::impl_patch_field;
 use okshell_i18n::t;
 
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, Store, JsonSchema,
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, Store, JsonSchema,
 )]
+#[serde(expecting = "expected a built-in theme name or custom:<file name>")]
 pub enum Themes {
     Default,
     Wallpaper,
@@ -72,6 +77,67 @@ pub enum Themes {
     TokyoNightStorm,
     TokyoNightLight,
     Varda,
+    /// A theme file in `~/.config/okshell/themes/`, written `custom:<file name>`.
+    #[serde(untagged)]
+    Custom(CustomThemeId),
+}
+
+const CUSTOM_PREFIX: &str = "custom:";
+
+/// The file name, without `.yaml`, of a custom theme.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct CustomThemeId(String);
+
+impl CustomThemeId {
+    pub(crate) fn new(file_stem: impl Into<String>) -> Self {
+        Self(file_stem.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl JsonSchema for CustomThemeId {
+    fn schema_name() -> Cow<'static, str> {
+        "CustomThemeId".into()
+    }
+
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string",
+            "title": "custom:<file name>",
+            "pattern": "^custom:.+$"
+        })
+    }
+}
+
+impl fmt::Display for CustomThemeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{CUSTOM_PREFIX}{}", self.0)
+    }
+}
+
+impl TryFrom<String> for CustomThemeId {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        match s.strip_prefix(CUSTOM_PREFIX).map(str::trim) {
+            Some(id) if !id.is_empty() => Ok(Self::new(id)),
+            _ => Err(format!("unknown theme {s:?}")),
+        }
+    }
+}
+
+impl From<CustomThemeId> for String {
+    fn from(id: CustomThemeId) -> Self {
+        id.to_string()
+    }
 }
 
 impl_patch_field!(Themes);
@@ -83,12 +149,17 @@ impl Themes {
         match self {
             Self::Default => t!("theme-name-default"),
             Self::Wallpaper => t!("theme-name-wallpaper"),
+            Self::Custom(id) => custom_themes()
+                .get_untracked()
+                .get(id)
+                .and_then(|theme| theme.name.clone())
+                .unwrap_or_else(|| id.as_str().to_string()),
             other => other.proper_name().to_string(),
         }
     }
 
     /// English names. `label()` translates the built-in schemes.
-    fn proper_name(&self) -> &'static str {
+    fn proper_name(&self) -> &str {
         match self {
             Self::Default => "Default",
             Self::Wallpaper => "Wallpaper",
@@ -153,10 +224,31 @@ impl Themes {
             Self::TokyoNightStorm => "Tokyo Night Storm",
             Self::TokyoNightLight => "Tokyo Night Light",
             Self::Varda => "Varda",
+            Self::Custom(id) => id.as_str(),
         }
     }
 
-    pub fn all() -> &'static [Self] {
+    /// Every theme that can be selected right now: the two built-in schemes, then
+    /// the user's own themes by name, then the built-in themes.
+    pub fn available() -> Vec<Self> {
+        let mut custom: Vec<Self> = custom_themes()
+            .get_untracked()
+            .keys()
+            .cloned()
+            .map(Self::Custom)
+            .collect();
+        custom.sort_by_cached_key(|theme| theme.label().to_lowercase());
+
+        let (schemes, themes) = Self::built_in().split_at(2);
+        schemes
+            .iter()
+            .cloned()
+            .chain(custom)
+            .chain(themes.iter().cloned())
+            .collect()
+    }
+
+    pub fn built_in() -> &'static [Self] {
         &[
             Self::Default,
             Self::Wallpaper,

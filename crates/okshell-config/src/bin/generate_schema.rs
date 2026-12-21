@@ -50,6 +50,10 @@ fn classify(def: &serde_json::Value) -> Kind {
     if def["type"] == "number" || def["type"] == "integer" {
         return Kind::Scalar;
     }
+    // An enum that also accepts other strings, like custom theme names.
+    if def["anyOf"].is_array() {
+        return Kind::Enum;
+    }
     if def["oneOf"].is_array() {
         let has_objects = def["oneOf"]
             .as_array()
@@ -133,6 +137,16 @@ fn render_enum(out: &mut String, def: &serde_json::Value) {
             .unwrap()
             .iter()
             .flat_map(|v| v["enum"].as_array().cloned().unwrap_or_default())
+            .collect()
+    } else if def["anyOf"].is_array() {
+        def["anyOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|v| match v["enum"].as_array() {
+                Some(names) => names.clone(),
+                None => vec![v["title"].clone()],
+            })
             .collect()
     } else {
         vec![]

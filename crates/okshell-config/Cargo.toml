@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 dirs.workspace = true
 figment.workspace = true
+indexmap.workspace = true
 notify.workspace = true
 okshell-i18n.workspace = true
 reactive_graph.workspace = true

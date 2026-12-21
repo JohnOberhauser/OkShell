@@ -33,6 +33,7 @@ export default defineConfig({
         text: 'Theming',
         items: [
           { text: 'Matugen', link: '/matugen' },
+          { text: 'Custom themes', link: '/custom_themes' },
           { text: 'Style sheets', link: '/style_sheets' },
           { text: 'Icons', link: '/icons' },
           { text: 'Fonts', link: '/fonts' }

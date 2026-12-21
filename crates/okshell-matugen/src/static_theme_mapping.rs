@@ -12,25 +12,28 @@ use crate::static_themes::{
     solitude, space_duck, sunset_cloud, synthwave_84, tokyo_night, tokyo_night_light,
     tokyo_night_storm, varda,
 };
+use crate::theme_definition::ThemeDefinition;
 use crate::theme_roles::{StaticTheme, build_base16, build_colors};
+use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::theme::{ThemeOverrides, Themes};
 use tracing::warn;
 
-/// A static theme's colors, with the user's `overrides` for that theme applied.
-/// `None` for themes without fixed colors (default, wallpaper).
+/// The colors of a built-in or custom theme, with the user's `overrides` for that
+/// theme applied. `None` for themes without fixed colors (default, wallpaper) and
+/// custom themes that don't exist.
 pub fn static_theme(
     theme: &Themes,
     overrides: &ThemeOverrides,
     okshell: Option<OkShell>,
 ) -> Option<MatugenTheme> {
-    let definition = theme_definition(theme)?;
-    let roles = definition.roles_with(overrides.for_theme(theme));
+    let definition = theme_definition(theme)?.with_overrides(overrides.for_theme(theme));
+    let roles = definition.roles();
     Some(MatugenTheme {
         okshell: okshell.unwrap_or_default(),
         image: String::new(),
         is_dark_mode: roles.is_dark_mode,
         mode: if roles.is_dark_mode { "dark" } else { "light" }.to_string(),
-        base16: build_base16(&roles, &definition.hues),
+        base16: build_base16(&roles, &definition.hues()),
         palettes: Palettes::default(),
         colors: build_colors(&roles),
     })
@@ -50,11 +53,20 @@ pub fn warn_unknown_colors(theme: &Themes, overrides: &ThemeOverrides) {
     }
 }
 
-/// A static theme's hand-picked roles and full palette. `None` for themes
-/// without fixed colors (default, wallpaper).
-pub fn theme_definition(theme: &Themes) -> Option<&'static StaticTheme> {
+/// A theme's hand-picked colors and full palette. `None` for themes without fixed
+/// colors (default, wallpaper) and custom themes that don't exist.
+pub fn theme_definition(theme: &Themes) -> Option<ThemeDefinition> {
+    match theme {
+        Themes::Custom(id) => {
+            ThemeDefinition::from_custom(custom_themes().get_untracked().get(id)?)
+        }
+        built_in => built_in_theme(built_in).map(ThemeDefinition::from),
+    }
+}
+
+fn built_in_theme(theme: &Themes) -> Option<&'static StaticTheme> {
     Some(match theme {
-        Themes::Default | Themes::Wallpaper => return None,
+        Themes::Default | Themes::Wallpaper | Themes::Custom(_) => return None,
         Themes::Bauhaus => &bauhaus::THEME,
         Themes::BlackTurq => &black_turq::THEME,
         Themes::BloodRust => &blood_rust::THEME,
@@ -135,17 +147,24 @@ mod tests {
     }
 
     #[test]
-    fn every_default_role_color_is_in_the_palette() {
-        for theme in Themes::all() {
-            let Some(definition) = theme_definition(theme) else {
+    fn duplicates_look_the_same_as_the_original() {
+        let colors = |definition: &ThemeDefinition| {
+            let roles = definition.roles();
+            let base16 = build_base16(&roles, &definition.hues());
+            (
+                roles.is_dark_mode,
+                serde_json::to_string(&build_colors(&roles)).unwrap(),
+                serde_json::to_string(&base16).unwrap(),
+            )
+        };
+        for theme in Themes::built_in() {
+            let Some(original) = theme_definition(theme) else {
                 continue;
             };
-            for role in ThemeRole::all() {
-                assert!(
-                    definition.default_color(*role).is_some(),
-                    "{theme:?} {role:?}"
-                );
-            }
+            // `from_custom` also fails if a color isn't in the palette.
+            let copy = ThemeDefinition::from_custom(&original.to_custom("Copy".to_string()))
+                .unwrap_or_else(|| panic!("{theme:?} uses a color outside its palette"));
+            assert_eq!(colors(&copy), colors(&original), "{theme:?}");
         }
     }
 
@@ -168,7 +187,7 @@ mod tests {
     #[test]
     fn override_only_affects_its_own_theme() {
         let mut overrides = ThemeOverrides::default();
-        overrides.set(MOCHA, ThemeRole::Primary, Some("SKY".to_string()));
+        overrides.set(MOCHA.clone(), ThemeRole::Primary, Some("SKY".to_string()));
         let primary = |overrides: &ThemeOverrides| {
             static_theme(&Themes::CatppuccinLatte, overrides, None)
                 .unwrap()

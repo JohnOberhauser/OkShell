@@ -22,6 +22,12 @@ pub(crate) fn active_profile_cache_path() -> PathBuf {
         .join(".cache/okshell/active_profile")
 }
 
+pub(crate) fn themes_dir() -> PathBuf {
+    home_dir()
+        .expect("HOME not set")
+        .join(".config/okshell/themes")
+}
+
 pub(crate) fn profile_path(name: &str) -> PathBuf {
     profiles_dir().join(format!("{name}.yaml"))
 }

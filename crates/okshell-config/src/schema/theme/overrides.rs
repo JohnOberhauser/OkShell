@@ -91,7 +91,7 @@ impl ThemeOverrides {
 
     /// Sets the palette color for `role`. `None` goes back to the default.
     pub fn set(&mut self, theme: Themes, role: ThemeRole, color: Option<String>) {
-        let roles = self.0.entry(theme).or_default();
+        let roles = self.0.entry(theme.clone()).or_default();
         match color {
             Some(color) => {
                 roles.insert(role, color);
@@ -150,6 +150,32 @@ mod tests {
     fn existing_configs_have_no_overrides() {
         let theme = load("theme: Dracula").unwrap();
         assert_eq!(theme.overrides, ThemeOverrides::default());
+    }
+
+    #[test]
+    fn custom_themes_load_from_yaml_and_survive_saving() {
+        let theme =
+            load("theme: custom:my-theme\noverrides:\n  custom:my-theme:\n    primary: SKY\n")
+                .unwrap();
+        let Themes::Custom(id) = &theme.theme else {
+            panic!("{:?}", theme.theme);
+        };
+        assert_eq!(id.as_str(), "my-theme");
+        assert_eq!(
+            theme.overrides.get(&theme.theme, ThemeRole::Primary),
+            Some("SKY")
+        );
+
+        let saved = serde_yaml::to_string(&theme).unwrap();
+        assert!(saved.contains("theme: custom:my-theme"), "{saved}");
+        assert_eq!(load(&saved).unwrap(), theme);
+    }
+
+    #[test]
+    fn misspelled_theme_names_are_rejected() {
+        let error = load("theme: Draculla").unwrap_err().to_string();
+        assert!(error.contains("built-in theme name"), "{error}");
+        assert!(load("theme: 'custom:'").is_err());
     }
 
     #[test]

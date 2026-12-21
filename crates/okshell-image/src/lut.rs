@@ -1,9 +1,13 @@
+use std::borrow::Cow;
 use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use image::{ImageBuffer, Rgb, RgbaImage};
 use lutgen::identity::correct_image;
+use okshell_clut_gen::{generate_clut, palette_rgb};
 use okshell_config::schema::theme::Themes;
+use okshell_matugen::static_theme_mapping::theme_definition;
 use relm4::gtk;
 use relm4::gtk::gdk_pixbuf::Pixbuf;
 use relm4::gtk::prelude::{Cast, GskRendererExt, SnapshotExt, TextureExt, TextureExtManual};
@@ -70,11 +74,57 @@ const CLUT_TOKYO_NIGHT_STORM: &[u8] = include_bytes!("../cluts/tokyo_night_storm
 const CLUT_TOKYO_NIGHT_LIGHT: &[u8] = include_bytes!("../cluts/tokyo_night_light.bin");
 const CLUT_VARDA: &[u8] = include_bytes!("../cluts/varda.bin");
 
-/// Look up the precomputed Hald CLUT for a static theme.
-/// Returns `None` for `Default` and `Wallpaper` (dynamic themes).
-pub fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
+/// Whether images can be recolored to `theme`. False for `Default` and `Wallpaper`
+/// (dynamic themes) and custom themes that don't exist.
+pub fn has_clut(theme: &Themes) -> bool {
     match theme {
-        Themes::Default | Themes::Wallpaper => None,
+        Themes::Custom(_) => theme_definition(theme).is_some(),
+        built_in => embedded_clut(built_in).is_some(),
+    }
+}
+
+/// The Hald CLUT for `theme`: precomputed for built-in themes, generated for custom
+/// ones.
+fn theme_clut(theme: &Themes) -> Option<Cow<'static, [u8]>> {
+    match theme {
+        Themes::Custom(_) => {
+            let palette = palette_rgb(&theme_definition(theme)?);
+            Some(Cow::Owned(cached_clut(palette)))
+        }
+        built_in => embedded_clut(built_in).map(Cow::Borrowed),
+    }
+}
+
+struct CachedClut {
+    palette: Vec<[u8; 3]>,
+    clut: Vec<u8>,
+}
+
+/// Generates the CLUT for `palette`, or reuses the last one if the palette is the
+/// same. All icons and the wallpaper use the active theme, so one is enough.
+fn cached_clut(palette: Vec<[u8; 3]>) -> Vec<u8> {
+    static LAST: Mutex<Option<CachedClut>> = Mutex::new(None);
+
+    // Held while generating, so many icons loading at once generate it only once.
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(cached) = &*last
+        && cached.palette == palette
+    {
+        return cached.clut.clone();
+    }
+    let clut = generate_clut(&palette);
+    *last = Some(CachedClut {
+        palette,
+        clut: clut.clone(),
+    });
+    clut
+}
+
+/// Look up the precomputed Hald CLUT for a built-in theme.
+/// Returns `None` for themes that don't have one.
+fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
+    match theme {
+        Themes::Default | Themes::Wallpaper | Themes::Custom(_) => None,
         Themes::Bauhaus => Some(CLUT_BAUHAUS),
         Themes::BlackTurq => Some(CLUT_BLACK_TURQ),
         Themes::BloodRust => Some(CLUT_BLOOD_RUST),
@@ -160,10 +210,10 @@ pub struct Monochrome {
     pub tint: [u8; 3],
 }
 
-/// Apply a precomputed theme filter to an image file.
+/// Recolor an image file to a theme's palette.
 ///
-/// Uses the embedded Hald CLUT for the given theme. Returns `None` if:
-/// - The theme has no embedded CLUT (Default/Wallpaper)
+/// Returns `None` if:
+/// - The theme has no CLUT (see [`has_clut`])
 /// - The image cannot be opened
 /// - The operation was cancelled
 pub fn apply_theme_filter(
@@ -174,13 +224,13 @@ pub fn apply_theme_filter(
     monochrome: Option<Monochrome>,
     cancel: &AtomicBool,
 ) -> Option<RemapResult> {
-    let clut_bytes = embedded_clut(theme)?;
+    let clut_bytes = theme_clut(theme)?;
 
     if cancel.load(Ordering::Relaxed) {
         return None;
     }
 
-    let hald_clut = load_embedded_clut(clut_bytes);
+    let hald_clut = load_clut(clut_bytes);
 
     let mut img = decode_pixbuf_rgba(path)?;
     let (width, height) = img.dimensions();
@@ -243,9 +293,8 @@ pub fn decode_pixbuf_rgba(path: &Path) -> Option<RgbaImage> {
     RgbaImage::from_raw(width, height, rgba_buf)
 }
 
-fn load_embedded_clut(bytes: &[u8]) -> ImageBuffer<Rgb<u8>, Vec<u8>> {
-    ImageBuffer::from_raw(HALD8_DIM, HALD8_DIM, bytes.to_vec())
-        .expect("embedded CLUT data is invalid")
+fn load_clut(bytes: Cow<'_, [u8]>) -> ImageBuffer<Rgb<u8>, Vec<u8>> {
+    ImageBuffer::from_raw(HALD8_DIM, HALD8_DIM, bytes.into_owned()).expect("CLUT data is invalid")
 }
 
 fn lerp_u8(a: u8, b: u8, t: f64) -> u8 {
@@ -289,8 +338,7 @@ pub fn snapshot_and_recolor(
 
     // Build an RgbaImage from the downloaded pixels and apply the CLUT
     let mut img = RgbaImage::from_raw(width, height, pixels)?;
-    let clut_bytes = embedded_clut(color_theme)?;
-    let hald_clut = ImageBuffer::from_raw(512, 512, clut_bytes.to_vec())?;
+    let hald_clut = load_clut(theme_clut(color_theme)?);
     correct_image(&mut img, &hald_clut);
 
     rgba_to_texture(img.as_raw(), width, height)
@@ -340,5 +388,17 @@ fn apply_monochrome(buf: &mut [u8], tint: [u8; 3], factor: f64) {
         chunk[1] = lerp_u8(chunk[1], tinted_g as u8, factor);
         chunk[2] = lerp_u8(chunk[2], tinted_b as u8, factor);
         // alpha untouched
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_cluts_match_the_embedded_ones() {
+        let theme = Themes::CatppuccinMocha;
+        let palette = palette_rgb(&theme_definition(&theme).unwrap());
+        assert!(cached_clut(palette) == embedded_clut(&theme).unwrap());
     }
 }

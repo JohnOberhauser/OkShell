@@ -34,6 +34,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let config_manager = okshell_config::config_manager::config_manager();
     config_manager.watch_config();
+    okshell_config::custom_themes::custom_themes().watch();
 
     // Initialize the effects in the wallpaper store
     let _ = okshell_cache::wallpaper::wallpaper_store();

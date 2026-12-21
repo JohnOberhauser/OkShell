@@ -1,35 +1,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use image::RgbImage;
-use lutgen::GenerateLut;
-use lutgen::interpolation::GaussianRemapper;
+use okshell_clut_gen::{generate_clut, palette_rgb};
 use okshell_config::schema::theme::Themes;
 use okshell_matugen::static_theme_mapping::theme_definition;
-
-const HALD_LEVEL: u8 = 8;
-const GAUSSIAN_SHAPE: f64 = 96.0;
-const GAUSSIAN_NEAREST: usize = 0;
-const LUM_FACTOR: f64 = 1.0;
-const PRESERVE: bool = false;
-
-/// The theme's full hand-picked palette, as RGB triples.
-fn extract_palette(theme_variant: &Themes, name: &str) -> Vec<[u8; 3]> {
-    theme_definition(theme_variant)
-        .unwrap_or_else(|| panic!("no static palette for {name}"))
-        .palette
-        .iter()
-        .map(|color| parse_hex(color.hex))
-        .collect()
-}
-
-fn parse_hex(hex: &str) -> [u8; 3] {
-    let h = hex.trim_start_matches('#');
-    let channel = |i: usize| {
-        u8::from_str_radix(&h[i..i + 2], 16).unwrap_or_else(|_| panic!("invalid hex color {hex}"))
-    };
-    [channel(0), channel(2), channel(4)]
-}
 
 fn static_themes() -> Vec<(&'static str, Themes)> {
     vec![
@@ -97,17 +71,6 @@ fn static_themes() -> Vec<(&'static str, Themes)> {
     ]
 }
 
-fn generate_clut(palette: &[[u8; 3]]) -> RgbImage {
-    let remapper = GaussianRemapper::new(
-        palette,
-        GAUSSIAN_SHAPE,
-        GAUSSIAN_NEAREST,
-        LUM_FACTOR,
-        PRESERVE,
-    );
-    remapper.par_generate_lut(HALD_LEVEL)
-}
-
 fn main() {
     let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -121,19 +84,19 @@ fn main() {
     let total = themes.len();
 
     for (i, (name, theme_variant)) in themes.iter().enumerate() {
-        let palette = extract_palette(theme_variant, name);
-        let clut = generate_clut(&palette);
-        let raw = clut.into_raw();
+        let definition = theme_definition(theme_variant)
+            .unwrap_or_else(|| panic!("no static palette for {name}"));
+        let clut = generate_clut(&palette_rgb(&definition));
 
         let path = out_dir.join(format!("{name}.bin"));
-        fs::write(&path, &raw).expect("failed to write CLUT file");
+        fs::write(&path, &clut).expect("failed to write CLUT file");
 
         println!(
             "[{}/{}] Generated {} ({} bytes)",
             i + 1,
             total,
             name,
-            raw.len()
+            clut.len()
         );
     }
 

@@ -103,6 +103,14 @@ theme-color-scheme-section = Color scheme
 theme-customize-colors = Customize colors
 theme-customize-colors-description = Choose which of this scheme's colors are used where.
 theme-customize-colors-unavailable = Default and Wallpaper have no fixed set of colors to choose from.
+theme-duplicate = Make your own
+theme-duplicate-description = Save a copy of this scheme as a file you can edit, in ~/.config/okshell/themes/.
+# $path is the theme's file, e.g. "~/.config/okshell/themes/dracula-copy.yaml".
+theme-duplicate-custom-description = Edit { $path } to change this scheme. Changes show up when you save.
+theme-duplicate-failed = The copy couldn't be saved. See the log for details.
+theme-duplicate-button = Duplicate
+# The name of a duplicated color scheme. $name is the original's name.
+theme-duplicate-name = { $name } copy
 theme-colors-note = All other colors, such as containers and text on buttons, are worked out from these.
 theme-colors-reset-all = Reset all
 theme-colors-default = Default

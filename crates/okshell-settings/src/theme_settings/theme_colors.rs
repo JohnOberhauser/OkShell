@@ -10,7 +10,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{ThemeOverrides, ThemeRole, ThemeStoreFields, Themes};
 use okshell_i18n::t;
 use okshell_matugen::static_theme_mapping::theme_definition;
-use okshell_matugen::theme_roles::PaletteColor;
+use okshell_matugen::theme_definition::PaletteColor;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
 use relm4::gtk::prelude::*;
@@ -125,7 +125,7 @@ impl Component for ThemeColorsModel {
             ThemeColorsInput::OpenRole(role) => {
                 let page = ThemeColorPickerModel::builder()
                     .launch(ThemeColorPickerInit {
-                        theme: self.theme,
+                        theme: self.theme.clone(),
                         role,
                     })
                     .detach();
@@ -133,8 +133,7 @@ impl Component for ThemeColorsModel {
                     .push_controller(&role.label(), Some(&self.theme.label()), page);
             }
             ThemeColorsInput::ResetAll => {
-                let theme = self.theme;
-                config_manager().update_config(|config| config.theme.overrides.reset(&theme));
+                config_manager().update_config(|config| config.theme.overrides.reset(&self.theme));
             }
             ThemeColorsInput::OverridesEffect(overrides) => {
                 self.has_overrides = overrides.for_theme(&self.theme).is_some();
@@ -149,14 +148,14 @@ impl Component for ThemeColorsModel {
 }
 
 /// The color a role uses now, and the one it uses by default.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RoleColor {
-    pub(super) current: &'static PaletteColor,
-    pub(super) default: &'static PaletteColor,
+    pub(super) current: PaletteColor,
+    pub(super) default: PaletteColor,
 }
 
 impl RoleColor {
-    /// `None` if `theme` has no fixed palette. Overrides naming an unknown color
+    /// `None` if `theme` has no palette. Overrides naming an unknown color
     /// count as not set, as they do when the theme is applied.
     pub(super) fn current(
         theme: &Themes,
@@ -164,11 +163,12 @@ impl RoleColor {
         overrides: &ThemeOverrides,
     ) -> Option<Self> {
         let definition = theme_definition(theme)?;
-        let default = definition.default_color(role)?;
+        let default = definition.default_color(role).clone();
         let current = overrides
             .get(theme, role)
             .and_then(|name| definition.palette_color(name))
-            .unwrap_or(default);
+            .unwrap_or(&default)
+            .clone();
         Some(Self { current, default })
     }
 
@@ -270,7 +270,7 @@ impl FactoryComponent for RoleRowModel {
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
         let widgets = view_output!();
-        set_swatch_color(&widgets.swatch, self.color.current.hex);
+        set_swatch_color(&widgets.swatch, &self.color.current.hex);
         widgets
     }
 
@@ -283,8 +283,8 @@ impl FactoryComponent for RoleRowModel {
         if color == self.color {
             return;
         }
+        set_swatch_color(&widgets.swatch, &color.current.hex);
         self.color = color;
-        set_swatch_color(&widgets.swatch, color.current.hex);
         self.update_view(widgets, sender);
     }
 }

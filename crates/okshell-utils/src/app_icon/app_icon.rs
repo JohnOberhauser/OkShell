@@ -3,7 +3,7 @@ use gio_unix::DesktopAppInfo;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{ThemeStoreFields, Themes};
-use okshell_image::lut::{Monochrome, apply_theme_filter, embedded_clut, rgba_to_texture};
+use okshell_image::lut::{Monochrome, apply_theme_filter, has_clut, rgba_to_texture};
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk;
@@ -21,7 +21,7 @@ const SETTINGS_ICON_CANDIDATES: &[&str] = &[
     "settings",
 ];
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FilterParams {
     should_recolor: bool,
     color_theme: Themes,
@@ -41,14 +41,14 @@ pub fn set_icon(
     monochrome_strength: f64,
     contrast_strength: f64,
 ) {
-    let should_recolor = apply_filter && embedded_clut(color_theme).is_some();
+    let should_recolor = apply_filter && has_clut(color_theme);
     let monochrome = (should_recolor && monochrome_strength > 0.0).then(|| Monochrome {
         strength: monochrome_strength,
         tint: text_color(color_theme),
     });
     let filter = FilterParams {
         should_recolor,
-        color_theme: *color_theme,
+        color_theme: color_theme.clone(),
         filter_strength,
         monochrome,
         contrast_strength,

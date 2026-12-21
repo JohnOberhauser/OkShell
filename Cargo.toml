@@ -61,6 +61,7 @@ i18n-embed = { version = "0.16.0", features = [
     "desktop-requester",
 ] }
 i18n-embed-fl = "0.10.1"
+indexmap = { version = "2.15.0", features = ["serde"] }
 image = { version = "0.25.10", features = ["png", "jpeg", "bmp"] }
 libc = "1.0.0-alpha.3"
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
