@@ -1,5 +1,9 @@
 use okshell_common::WatcherToken;
-use okshell_utils::media::spawn_media_player_watcher;
+use okshell_utils::marquee::start_marquee;
+use okshell_utils::media::{
+    PlayerEvent, format_duration, loop_icon, next_loop_mode, next_playback_state,
+    next_shuffle_mode, play_pause_icon, shuffle_icon, spawn_media_player_watcher,
+};
 use relm4::gtk::glib;
 use relm4::gtk::pango;
 use relm4::gtk::prelude::*;
@@ -10,13 +14,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wayle_media::core::player::Player;
 use wayle_media::types::{LoopMode, PlaybackState, ShuffleMode};
-
-#[derive(Clone, Copy)]
-enum ScrollState {
-    PauseStart(u32),
-    Scrolling,
-    PauseEnd(u32),
-}
 
 pub(crate) struct MediaPlayerModel {
     pub player: Arc<Player>,
@@ -61,12 +58,7 @@ pub(crate) struct MediaPlayerInit {
 
 #[derive(Debug)]
 pub(crate) enum MediaPlayerCommandOutput {
-    PlaybackStateChanged,
-    MetaDataChanged,
-    LoopModeChanged,
-    ShuffleModeChanged,
-    CapabilitiesChanged,
-    PositionChanged(Duration),
+    Player(PlayerEvent),
 }
 
 #[relm4::component(pub)]
@@ -168,11 +160,7 @@ impl Component for MediaPlayerModel {
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
                         #[watch]
-                        set_icon_name: match model.shuffle_mode {
-                            ShuffleMode::On => Some("media-shuffle-symbolic"),
-                            ShuffleMode::Off => Some("media-shuffle-off-symbolic"),
-                            ShuffleMode::Unsupported => Some("media-shuffle-off-symbolic"),
-                        },
+                        set_icon_name: Some(shuffle_icon(model.shuffle_mode)),
                     },
                 },
 
@@ -211,11 +199,7 @@ impl Component for MediaPlayerModel {
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
                         #[watch]
-                        set_icon_name: match model.playback_state {
-                            PlaybackState::Playing => Some("media-pause-symbolic"),
-                            PlaybackState::Paused => Some("media-play-symbolic"),
-                            PlaybackState::Stopped => Some("media-play-symbolic"),
-                        },
+                        set_icon_name: Some(play_pause_icon(model.playback_state)),
                     },
                 },
 
@@ -254,12 +238,7 @@ impl Component for MediaPlayerModel {
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
                         #[watch]
-                        set_icon_name: match model.loop_mode {
-                            LoopMode::None => Some("media-repeat-off-symbolic"),
-                            LoopMode::Track => Some("media-repeat-once-symbolic"),
-                            LoopMode::Playlist => Some("media-repeat-symbolic"),
-                            LoopMode::Unsupported => Some("media-repeat-off-symbolic"),
-                        },
+                        set_icon_name: Some(loop_icon(model.loop_mode)),
                     },
                 },
             }
@@ -279,12 +258,7 @@ impl Component for MediaPlayerModel {
             &params.player,
             &sender,
             token,
-            || MediaPlayerCommandOutput::PlaybackStateChanged,
-            || MediaPlayerCommandOutput::MetaDataChanged,
-            || MediaPlayerCommandOutput::LoopModeChanged,
-            || MediaPlayerCommandOutput::ShuffleModeChanged,
-            || MediaPlayerCommandOutput::CapabilitiesChanged,
-            MediaPlayerCommandOutput::PositionChanged,
+            MediaPlayerCommandOutput::Player,
         );
 
         let position = params.player.position.get();
@@ -333,8 +307,8 @@ impl Component for MediaPlayerModel {
 
         let widgets = view_output!();
 
-        model.track_name_scroll_source = Some(start_scroll(&widgets.track_scroll_window));
-        model.artist_name_scroll_source = Some(start_scroll(&widgets.artist_scroll_window));
+        model.track_name_scroll_source = Some(start_marquee(&widgets.track_scroll_window));
+        model.artist_name_scroll_source = Some(start_marquee(&widgets.artist_scroll_window));
 
         model.scale_value_changed_signal = Some(setup_scale_seek(&widgets.scale, &sender));
 
@@ -375,12 +349,7 @@ impl Component for MediaPlayerModel {
                 }
             }
             MediaPlayerInput::ShuffleClicked => {
-                let current_mode = self.player.shuffle_mode.get();
-                let new_mode = match current_mode {
-                    ShuffleMode::On => ShuffleMode::Off,
-                    ShuffleMode::Off => ShuffleMode::On,
-                    ShuffleMode::Unsupported => ShuffleMode::Off,
-                };
+                let new_mode = next_shuffle_mode(self.player.shuffle_mode.get());
 
                 self.shuffle_mode = new_mode;
 
@@ -390,13 +359,7 @@ impl Component for MediaPlayerModel {
                 });
             }
             MediaPlayerInput::LoopClicked => {
-                let current_mode = self.player.loop_mode.get();
-                let new_mode = match current_mode {
-                    LoopMode::None => LoopMode::Playlist,
-                    LoopMode::Track => LoopMode::None,
-                    LoopMode::Playlist => LoopMode::Track,
-                    LoopMode::Unsupported => LoopMode::None,
-                };
+                let new_mode = next_loop_mode(self.player.loop_mode.get());
 
                 self.loop_mode = new_mode;
 
@@ -418,12 +381,7 @@ impl Component for MediaPlayerModel {
                 });
             }
             MediaPlayerInput::PlayPauseClicked => {
-                let current_mode = self.player.playback_state.get();
-                let new_mode = match current_mode {
-                    PlaybackState::Playing => PlaybackState::Paused,
-                    PlaybackState::Paused => PlaybackState::Playing,
-                    PlaybackState::Stopped => PlaybackState::Playing,
-                };
+                let new_mode = next_playback_state(self.player.playback_state.get());
 
                 self.playback_state = new_mode;
 
@@ -445,10 +403,10 @@ impl Component for MediaPlayerModel {
         _root: &Self::Root,
     ) {
         match message {
-            MediaPlayerCommandOutput::PlaybackStateChanged => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::PlaybackStateChanged) => {
                 self.playback_state = self.player.playback_state.get();
             }
-            MediaPlayerCommandOutput::MetaDataChanged => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::MetadataChanged) => {
                 let title = self.player.metadata.title.get();
                 let artist = self.player.metadata.artist.get();
 
@@ -462,13 +420,13 @@ impl Component for MediaPlayerModel {
                     widgets.artist_scroll_window.hadjustment().set_value(0.0);
                 }
             }
-            MediaPlayerCommandOutput::LoopModeChanged => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::LoopModeChanged) => {
                 self.loop_mode = self.player.loop_mode.get();
             }
-            MediaPlayerCommandOutput::ShuffleModeChanged => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::ShuffleModeChanged) => {
                 self.shuffle_mode = self.player.shuffle_mode.get();
             }
-            MediaPlayerCommandOutput::CapabilitiesChanged => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::CapabilitiesChanged) => {
                 self.can_loop = self.player.can_loop.get();
                 self.can_shuffle = self.player.can_shuffle.get();
                 self.can_go_next = self.player.can_go_next.get();
@@ -476,7 +434,7 @@ impl Component for MediaPlayerModel {
                 self.can_play = self.player.can_play.get();
                 self.can_seek = self.player.can_seek.get();
             }
-            MediaPlayerCommandOutput::PositionChanged(position) => {
+            MediaPlayerCommandOutput::Player(PlayerEvent::PositionChanged(position)) => {
                 self.position = position;
 
                 if let Some((_, sent_at)) = self.pending_seek {
@@ -545,57 +503,6 @@ fn setup_scale_seek(
 
         pending_source.set(Some(source_id));
     })
-}
-
-fn start_scroll(scrolled_window: &gtk::ScrolledWindow) -> glib::SourceId {
-    let state = Rc::new(Cell::new(ScrollState::PauseStart(0)));
-    let scroll = scrolled_window.clone();
-    glib::timeout_add_local(Duration::from_millis(30), move || {
-        let adj = scroll.hadjustment();
-        let max = adj.upper() - adj.page_size();
-        if max <= 0.0 {
-            return glib::ControlFlow::Continue;
-        }
-        match state.get() {
-            ScrollState::PauseStart(n) => {
-                if n >= 40 {
-                    state.set(ScrollState::Scrolling);
-                } else {
-                    state.set(ScrollState::PauseStart(n + 1));
-                }
-            }
-            ScrollState::Scrolling => {
-                let current = adj.value();
-                if current >= max {
-                    state.set(ScrollState::PauseEnd(0));
-                } else {
-                    adj.set_value(current + 2.0);
-                }
-            }
-            ScrollState::PauseEnd(n) => {
-                if n >= 40 {
-                    adj.set_value(0.0);
-                    state.set(ScrollState::PauseStart(0));
-                } else {
-                    state.set(ScrollState::PauseEnd(n + 1));
-                }
-            }
-        }
-        glib::ControlFlow::Continue
-    })
-}
-
-fn format_duration(d: Duration) -> String {
-    let total_secs = d.as_secs();
-    let hours = total_secs / 3600;
-    let minutes = (total_secs % 3600) / 60;
-    let seconds = total_secs % 60;
-
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
 }
 
 impl Drop for MediaPlayerModel {

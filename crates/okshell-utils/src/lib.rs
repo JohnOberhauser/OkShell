@@ -13,6 +13,7 @@ pub mod idle;
 pub mod key_mode;
 pub mod launch;
 pub mod logout;
+pub mod marquee;
 pub mod media;
 pub mod network;
 pub mod network_usage;

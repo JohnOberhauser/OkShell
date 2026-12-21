@@ -1,6 +1,6 @@
 use crate::menus::menu_widgets::media_player::media_player::{MediaPlayerInit, MediaPlayerModel};
 use okshell_services::media_service;
-use okshell_utils::media::spawn_media_players_watcher;
+use okshell_utils::media::{select_adjacent_player, spawn_media_players_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
@@ -137,34 +137,8 @@ impl Component for MediaPlayersModel {
         _root: &Self::Root,
     ) {
         match message {
-            MediaPlayersInput::PreviousClicked => {
-                let service = media_service();
-                let players = service.player_list.get();
-                let active = service.active_player.get();
-                if let Some(active) = active
-                    && let Some(idx) = players.iter().position(|p| p.id == active.id)
-                    && idx > 0
-                {
-                    let prev_id = players[idx - 1].id.clone();
-                    tokio::spawn(async move {
-                        let _ = service.set_active_player(Some(prev_id)).await;
-                    });
-                }
-            }
-            MediaPlayersInput::NextClicked => {
-                let service = media_service();
-                let players = service.player_list.get();
-                let active = service.active_player.get();
-                if let Some(active) = active
-                    && let Some(idx) = players.iter().position(|p| p.id == active.id)
-                    && idx + 1 < players.len()
-                {
-                    let next_id = players[idx + 1].id.clone();
-                    tokio::spawn(async move {
-                        let _ = service.set_active_player(Some(next_id)).await;
-                    });
-                }
-            }
+            MediaPlayersInput::PreviousClicked => select_adjacent_player(-1),
+            MediaPlayersInput::NextClicked => select_adjacent_player(1),
             MediaPlayersInput::UpdateState => {
                 let service = media_service();
                 let players = service.player_list.get();
