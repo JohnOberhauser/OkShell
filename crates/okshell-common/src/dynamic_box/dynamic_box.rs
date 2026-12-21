@@ -16,6 +16,12 @@ use std::{
 /// Duration of the "make room" animation while dragging to reorder.
 const REORDER_ANIMATION_MS: u32 = 180;
 
+/// How close to the edge of the scrolled view a drag has to be to scroll it.
+const AUTOSCROLL_ZONE: f64 = 56.0;
+
+/// Scroll speed with the pointer right at the edge, in pixels per second.
+const AUTOSCROLL_SPEED: f64 = 900.0;
+
 /// Entry stored per key: a Revealer inserted into the box, and the child controller.
 pub struct Entry {
     pub revealer: gtk::Revealer,
@@ -53,6 +59,10 @@ pub enum DynamicBoxInput<Item, Key> {
         x: f64,
         y: f64,
     },
+    /// One frame of a drag inside a scrolled window; `seconds` since the last one.
+    DragAutoscroll {
+        seconds: f64,
+    },
     /// Drop the item into the gap (also used when released outside the box).
     DragDrop,
     /// Put the item back where it started (Escape).
@@ -70,6 +80,7 @@ impl<Item, Key> Debug for DynamicBoxInput<Item, Key> {
             Self::Reorder { .. } => write!(f, "Reorder(..)"),
             Self::DragBegin { x, y, .. } => write!(f, "DragBegin(.., {x}, {y})"),
             Self::DragMotion { x, y } => write!(f, "DragMotion({x}, {y})"),
+            Self::DragAutoscroll { seconds } => write!(f, "DragAutoscroll({seconds})"),
             Self::DragDrop => write!(f, "DragDrop"),
             Self::DragCancel => write!(f, "DragCancel"),
             Self::SettleDone => write!(f, "SettleDone"),
@@ -102,10 +113,44 @@ struct DragState<Key> {
     origin: (f64, f64),
     /// Current position of the floating item, in float-layer coordinates.
     float_pos: Cell<(f64, f64)>,
+    /// Set when the box is inside a scrolled window.
+    autoscroll: Option<Autoscroll>,
     /// Released and gliding into its slot; further drag input is ignored.
     settling: bool,
     /// Whether to apply the new order once settled (false after a cancel).
     commit: bool,
+}
+
+/// Scrolls the surrounding view while the pointer is held near its edge.
+struct Autoscroll {
+    scroller: gtk::ScrolledWindow,
+    /// Last pointer position on the main axis, in the scroller's coordinates. Unlike
+    /// a position in the box, it stays right while the box scrolls under the pointer.
+    pointer: Option<f64>,
+    tick: gtk::TickCallbackId,
+}
+
+/// How far to scroll this frame. `pointer`, `box_start` and `box_end` are relative to the
+/// start of a view `view_len` long. Never scrolls past the ends of the box.
+fn autoscroll_delta(
+    pointer: f64,
+    view_len: f64,
+    box_start: f64,
+    box_end: f64,
+    seconds: f64,
+) -> f64 {
+    let zone = AUTOSCROLL_ZONE.min(view_len / 3.0);
+    if zone <= 0.0 {
+        return 0.0;
+    }
+    let step = |depth: f64| (depth / zone).clamp(0.0, 1.0) * AUTOSCROLL_SPEED * seconds;
+    if pointer < zone {
+        -step(zone - pointer).min((-box_start).max(0.0))
+    } else if pointer > view_len - zone {
+        step(pointer - (view_len - zone)).min((box_end - view_len).max(0.0))
+    } else {
+        0.0
+    }
 }
 
 /// Placeholder gaps, animated by hand rather than with revealers so that their total
@@ -431,7 +476,11 @@ where
                 self.begin_drag(root, key, x, y);
             }
             DynamicBoxInput::DragMotion { x, y } => {
+                self.track_autoscroll_pointer(root, x, y);
                 self.drag_motion(root, x, y);
+            }
+            DynamicBoxInput::DragAutoscroll { seconds } => {
+                self.autoscroll(root, seconds);
             }
             DynamicBoxInput::DragDrop => {
                 self.settle(root, true);
@@ -502,7 +551,8 @@ where
 
                 if self.allow_drag_and_drop {
                     revealer.set_child(Some(&self.with_spacing(&child_widget)));
-                    self.attach_drag_source(&child_widget, key);
+                    let handle = controller.drag_handle();
+                    self.attach_drag_source(&child_widget, handle.as_ref(), key);
                 } else {
                     revealer.set_child(Some(&child_widget));
                 }
@@ -807,6 +857,7 @@ where
             cross_pos: item_cross as f64,
             origin,
             float_pos: Cell::new((0.0, 0.0)),
+            autoscroll: self.start_autoscroll(root),
             settling: false,
             commit: false,
         });
@@ -846,6 +897,80 @@ where
             None
         };
         Some((start + drag.size / 2.0, end))
+    }
+
+    /// If the box is inside a scrolled window, ask for a scroll step every frame.
+    fn start_autoscroll(&self, root: &gtk::Box) -> Option<Autoscroll> {
+        let scroller = root
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()?;
+        let tx = self.finalize_tx.clone();
+        let last_us = Cell::new(None::<i64>);
+        let tick = root.add_tick_callback(move |_, clock| {
+            let now = clock.frame_time();
+            let elapsed_us = last_us.replace(Some(now)).map_or(0, |last| now - last);
+            // Capped, so a stall doesn't turn into a jump.
+            let seconds = (elapsed_us as f64 / 1_000_000.0).min(0.05);
+            let _ = tx.send(DynamicBoxInput::DragAutoscroll { seconds });
+            glib::ControlFlow::Continue
+        });
+        Some(Autoscroll {
+            scroller,
+            pointer: None,
+            tick,
+        })
+    }
+
+    fn track_autoscroll_pointer(&mut self, root: &gtk::Box, x: f64, y: f64) {
+        let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let Some(auto) = self.drag.as_mut().and_then(|d| d.autoscroll.as_mut()) else {
+            return;
+        };
+        auto.pointer = root
+            .compute_point(&auto.scroller, &graphene::Point::new(x as f32, y as f32))
+            .map(|p| if horizontal { p.x() } else { p.y() } as f64);
+    }
+
+    fn autoscroll(&mut self, root: &gtk::Box, seconds: f64) {
+        let horizontal = self.orientation == gtk::Orientation::Horizontal;
+        let Some(auto) = self.drag.as_ref().and_then(|d| d.autoscroll.as_ref()) else {
+            return;
+        };
+        let (Some(pointer), Some(bounds)) = (auto.pointer, root.compute_bounds(&auto.scroller))
+        else {
+            return;
+        };
+        let (adjustment, view_len, start, len) = if horizontal {
+            let adjustment = auto.scroller.hadjustment();
+            (
+                adjustment,
+                auto.scroller.width(),
+                bounds.x(),
+                bounds.width(),
+            )
+        } else {
+            let adjustment = auto.scroller.vadjustment();
+            (
+                adjustment,
+                auto.scroller.height(),
+                bounds.y(),
+                bounds.height(),
+            )
+        };
+        let (start, len) = (start as f64, len as f64);
+
+        let delta = autoscroll_delta(pointer, view_len as f64, start, start + len, seconds);
+        let before = adjustment.value();
+        adjustment.set_value(before + delta);
+        let moved = adjustment.value() - before;
+        if moved == 0.0 {
+            return;
+        }
+
+        // Keep the item under the pointer. The new scroll position isn't laid out yet, so
+        // `start` is from before it.
+        let in_box = pointer - start + moved;
+        self.drag_motion(root, in_box, in_box);
     }
 
     fn drag_motion(&mut self, root: &gtk::Box, x: f64, y: f64) {
@@ -947,6 +1072,9 @@ where
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
+        if let Some(auto) = drag.autoscroll.take() {
+            auto.tick.remove();
+        }
         drag.settling = true;
         drag.commit = commit;
 
@@ -1038,16 +1166,27 @@ where
         changed
     }
 
-    fn attach_drag_source(&self, child: &gtk::Widget, key: &Key) {
+    /// Drags start from `handle`, or from anywhere on the child without one.
+    fn attach_drag_source(&self, child: &gtk::Widget, handle: Option<&gtk::Widget>, key: &Key) {
+        let handle = handle.unwrap_or(child);
         let source = gtk::DragSource::new();
         source.set_actions(gdk::DragAction::MOVE);
 
         let drag_key = self.drag_key.clone();
         let drag_start = self.drag_start.clone();
         let key_for_prepare = key.clone();
-        source.connect_prepare(move |_src, x, y| {
+        let weak_child = child.downgrade();
+        source.connect_prepare(move |src, x, y| {
             *drag_key.borrow_mut() = Some(key_for_prepare.clone());
-            drag_start.set((x, y));
+            // From the handle's coordinates into the child's.
+            let start = src
+                .widget()
+                .zip(weak_child.upgrade())
+                .and_then(|(handle, child)| {
+                    handle.compute_point(&child, &graphene::Point::new(x as f32, y as f32))
+                })
+                .map_or((x, y), |p| (p.x() as f64, p.y() as f64));
+            drag_start.set(start);
             // We still need to return *something* — an empty string is fine,
             // the real key travels via the Rc side channel.
             Some(gdk::ContentProvider::for_value(&"".to_value()))
@@ -1086,7 +1225,7 @@ where
             let _ = tx.send(DynamicBoxInput::DragDrop);
         });
 
-        child.add_controller(source);
+        handle.add_controller(source);
     }
 
     /// One drop target on the box itself, so drops land anywhere, including on gaps.
@@ -1109,6 +1248,37 @@ where
         target.connect_drop(move |_target, _value, _x, _y| drag_key.borrow().is_some());
 
         self.items.add_controller(target);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::autoscroll_delta;
+
+    // A 600px view onto a 2000px box that is scrolled down by 500px.
+    fn delta(pointer: f64) -> f64 {
+        autoscroll_delta(pointer, 600.0, -500.0, 1500.0, 0.01)
+    }
+
+    #[test]
+    fn scrolls_only_near_the_edges() {
+        assert_eq!(delta(300.0), 0.0);
+        assert!(delta(10.0) < 0.0);
+        assert!(delta(590.0) > 0.0);
+    }
+
+    #[test]
+    fn is_fastest_at_and_beyond_the_edge() {
+        assert!(delta(595.0) > delta(560.0));
+        assert_eq!(delta(600.0), delta(700.0));
+        assert_eq!(delta(0.0), -delta(600.0));
+    }
+
+    #[test]
+    fn stops_at_the_ends_of_the_box() {
+        assert_eq!(autoscroll_delta(600.0, 600.0, -500.0, 600.0, 0.01), 0.0);
+        assert_eq!(autoscroll_delta(600.0, 600.0, -500.0, 602.0, 0.01), 2.0);
+        assert_eq!(autoscroll_delta(0.0, 600.0, 40.0, 1500.0, 0.01), 0.0);
     }
 }
 

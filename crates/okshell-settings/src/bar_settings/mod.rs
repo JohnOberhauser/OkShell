@@ -1,7 +1,6 @@
 mod bar_config;
 pub mod bar_settings;
 mod bar_toggle_config;
-mod bar_widget_factory;
 mod bar_widget_section;
 mod cava_config;
 pub(crate) mod hyprland_workspaces_config;

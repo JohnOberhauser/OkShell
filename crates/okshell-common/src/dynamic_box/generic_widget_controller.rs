@@ -7,6 +7,11 @@ use std::any::Any;
 pub trait GenericWidgetController {
     fn root_widget(&self) -> gtk::Widget;
     fn as_any(&self) -> &dyn Any;
+
+    /// The part of the widget that starts a drag-to-reorder. `None` means all of it.
+    fn drag_handle(&self) -> Option<gtk::Widget> {
+        None
+    }
 }
 
 impl<T> GenericWidgetController for Controller<T>

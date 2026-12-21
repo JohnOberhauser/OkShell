@@ -1,22 +1,22 @@
-use crate::menu_settings::quick_actions_row::{QuickActionRowModel, QuickActionRowOutput};
+use crate::reorder_list::{ReorderList, RowId};
+use crate::widget_row::{WidgetRowInit, WidgetRowOutput, widget_row};
 use okshell_config::schema::menus::QuickActionWidget;
 use okshell_i18n::t;
-use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{ActionMapExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug)]
 pub struct QuickActionListModel {
-    actions: FactoryVecDeque<QuickActionRowModel>,
+    actions: ReorderList<QuickActionWidget>,
 }
 
 #[derive(Debug)]
 pub enum QuickActionListInput {
     AddAction(QuickActionWidget),
-    RemoveAction(DynamicIndex),
-    MoveUp(DynamicIndex),
-    MoveDown(DynamicIndex),
+    RemoveAction(RowId),
+    /// Dragged into a new order.
+    Reordered(Vec<RowId>),
 }
 
 #[derive(Debug)]
@@ -48,9 +48,8 @@ impl Component for QuickActionListModel {
                 set_orientation: gtk::Orientation::Vertical,
 
                 #[local_ref]
-                action_list -> gtk::Box {
+                action_list -> gtk::Overlay {
                     add_css_class: "settings-widget-list",
-                    set_orientation: gtk::Orientation::Vertical,
                 },
 
                 gtk::Box {
@@ -76,20 +75,28 @@ impl Component for QuickActionListModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let mut actions = FactoryVecDeque::builder()
-            .launch(gtk::Box::new(gtk::Orientation::Vertical, 0))
-            .forward(sender.input_sender(), |output| match output {
-                QuickActionRowOutput::Remove(idx) => QuickActionListInput::RemoveAction(idx),
-                QuickActionRowOutput::MoveUp(idx) => QuickActionListInput::MoveUp(idx),
-                QuickActionRowOutput::MoveDown(idx) => QuickActionListInput::MoveDown(idx),
-            });
-
-        {
-            let mut guard = actions.guard();
-            for action in init {
-                guard.push_back(action);
-            }
-        }
+        let row_sender = sender.input_sender().clone();
+        let actions = ReorderList::new(
+            init,
+            move |id, action: &QuickActionWidget| {
+                widget_row(
+                    WidgetRowInit {
+                        id,
+                        title: action.display_name(),
+                        configurable: false,
+                    },
+                    &row_sender,
+                    |output| match output {
+                        WidgetRowOutput::Remove(id) => QuickActionListInput::RemoveAction(id),
+                        WidgetRowOutput::Configure(_) => {
+                            unreachable!("quick action rows have no settings button")
+                        }
+                    },
+                )
+            },
+            sender.input_sender(),
+            QuickActionListInput::Reordered,
+        );
 
         let model = QuickActionListModel { actions };
 
@@ -111,26 +118,17 @@ impl Component for QuickActionListModel {
     ) {
         match message {
             QuickActionListInput::AddAction(action) => {
-                self.actions.guard().push_back(action);
+                self.actions.push(action);
                 self.emit_changed(&sender);
                 self.rebuild_add_menu(widgets, &sender);
             }
-            QuickActionListInput::RemoveAction(index) => {
-                self.actions.guard().remove(index.current_index());
+            QuickActionListInput::RemoveAction(id) => {
+                self.actions.remove(id);
                 self.emit_changed(&sender);
                 self.rebuild_add_menu(widgets, &sender);
             }
-            QuickActionListInput::MoveUp(index) => {
-                let idx = index.current_index();
-                if idx > 0 {
-                    self.actions.guard().move_to(idx, idx - 1);
-                    self.emit_changed(&sender);
-                }
-            }
-            QuickActionListInput::MoveDown(index) => {
-                let idx = index.current_index();
-                if idx + 1 < self.actions.len() {
-                    self.actions.guard().move_to(idx, idx + 1);
+            QuickActionListInput::Reordered(order) => {
+                if self.actions.apply_order(&order) {
                     self.emit_changed(&sender);
                 }
             }
@@ -142,13 +140,12 @@ impl Component for QuickActionListModel {
 
 impl QuickActionListModel {
     fn emit_changed(&self, sender: &ComponentSender<Self>) {
-        let actions: Vec<QuickActionWidget> =
-            self.actions.iter().map(|row| row.action.clone()).collect();
+        let actions: Vec<QuickActionWidget> = self.actions.iter().cloned().collect();
         let _ = sender.output(QuickActionListOutput::Changed(actions));
     }
 
     fn is_selected(&self, action: &QuickActionWidget) -> bool {
-        self.actions.iter().any(|row| &row.action == action)
+        self.actions.iter().any(|selected| selected == action)
     }
 
     fn has_unselected_actions(&self) -> bool {

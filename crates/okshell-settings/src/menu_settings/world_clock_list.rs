@@ -1,16 +1,18 @@
 //! The editable list of world clocks, with a searchable timezone picker.
 
 use crate::menu_settings::timezones::{load_timezones, matches_search};
-use crate::menu_settings::world_clock_row::{WorldClockRowModel, WorldClockRowOutput};
+use crate::menu_settings::world_clock_row::{
+    WorldClockRowInit, WorldClockRowModel, WorldClockRowOutput,
+};
+use crate::reorder_list::{DraggableRow, ReorderList, RowId};
 use okshell_config::schema::menus::WorldClockConfig;
 use okshell_i18n::t;
-use relm4::factory::{DynamicIndex, FactoryVecDeque};
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug)]
 pub struct WorldClockListModel {
-    clocks: FactoryVecDeque<WorldClockRowModel>,
+    clocks: ReorderList<WorldClockConfig>,
     timezones: Vec<String>,
 }
 
@@ -18,10 +20,10 @@ pub struct WorldClockListModel {
 pub enum WorldClockListInput {
     /// Index into the timezones on offer.
     TimezonePicked(usize),
-    Renamed,
-    MoveUp(DynamicIndex),
-    MoveDown(DynamicIndex),
-    Remove(DynamicIndex),
+    Renamed(RowId, String),
+    /// Dragged into a new order.
+    Reordered(Vec<RowId>),
+    Remove(RowId),
 }
 
 #[derive(Debug)]
@@ -53,9 +55,8 @@ impl Component for WorldClockListModel {
                 set_orientation: gtk::Orientation::Vertical,
 
                 #[local_ref]
-                clock_list -> gtk::Box {
+                clock_list -> gtk::Overlay {
                     add_css_class: "settings-widget-list",
-                    set_orientation: gtk::Orientation::Vertical,
                 },
 
                 gtk::Box {
@@ -87,15 +88,27 @@ impl Component for WorldClockListModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let mut clocks = FactoryVecDeque::builder()
-            .launch(gtk::Box::new(gtk::Orientation::Vertical, 0))
-            .forward(sender.input_sender(), |output| match output {
-                WorldClockRowOutput::Renamed => WorldClockListInput::Renamed,
-                WorldClockRowOutput::MoveUp(idx) => WorldClockListInput::MoveUp(idx),
-                WorldClockRowOutput::MoveDown(idx) => WorldClockListInput::MoveDown(idx),
-                WorldClockRowOutput::Remove(idx) => WorldClockListInput::Remove(idx),
-            });
-        clocks.extend(init);
+        let row_sender = sender.input_sender().clone();
+        let clocks = ReorderList::new(
+            init,
+            move |id, clock: &WorldClockConfig| {
+                let controller = WorldClockRowModel::builder()
+                    .launch(WorldClockRowInit {
+                        id,
+                        clock: clock.clone(),
+                    })
+                    .forward(&row_sender, |output| match output {
+                        WorldClockRowOutput::Renamed(id, name) => {
+                            WorldClockListInput::Renamed(id, name)
+                        }
+                        WorldClockRowOutput::Remove(id) => WorldClockListInput::Remove(id),
+                    });
+                let handle = controller.widgets().handle.clone();
+                Box::new(DraggableRow::new(controller, handle))
+            },
+            sender.input_sender(),
+            WorldClockListInput::Reordered,
+        );
 
         let model = WorldClockListModel {
             clocks,
@@ -118,31 +131,26 @@ impl Component for WorldClockListModel {
                 let Some(timezone) = self.timezones.get(index) else {
                     return;
                 };
-                self.clocks.guard().push_back(WorldClockConfig {
+                self.clocks.push(WorldClockConfig {
                     timezone: timezone.clone(),
                     name: String::new(),
                 });
             }
-            WorldClockListInput::Renamed => {}
-            WorldClockListInput::MoveUp(index) => {
-                let idx = index.current_index();
-                if idx == 0 {
+            WorldClockListInput::Renamed(id, name) => {
+                let Some(clock) = self.clocks.get(id) else {
+                    return;
+                };
+                let timezone = clock.timezone.clone();
+                self.clocks.set(id, WorldClockConfig { timezone, name });
+            }
+            WorldClockListInput::Reordered(order) => {
+                if !self.clocks.apply_order(&order) {
                     return;
                 }
-                self.clocks.guard().move_to(idx, idx - 1);
             }
-            WorldClockListInput::MoveDown(index) => {
-                let idx = index.current_index();
-                if idx + 1 >= self.clocks.len() {
-                    return;
-                }
-                self.clocks.guard().move_to(idx, idx + 1);
-            }
-            WorldClockListInput::Remove(index) => {
-                self.clocks.guard().remove(index.current_index());
-            }
+            WorldClockListInput::Remove(id) => self.clocks.remove(id),
         }
-        let clocks = self.clocks.iter().map(|row| row.clock.clone()).collect();
+        let clocks = self.clocks.iter().cloned().collect();
         let _ = sender.output(WorldClockListOutput::Changed(clocks));
     }
 }

@@ -8,11 +8,13 @@ mod general_settings;
 mod menu_settings;
 mod night_light_settings;
 mod notification_settings;
+mod reorder_list;
 pub mod settings;
 mod settings_clamp;
 mod settings_navigator;
 mod theme_settings;
 mod wallpaper_settings;
+mod widget_row;
 
 thread_local! {
     static SETTINGS_ROOT: RefCell<Option<relm4::Controller<SettingsWindowModel>>> = const { RefCell::new(None) };

@@ -90,8 +90,25 @@
 
 // Widget lists: every widget row gets a divider, since the "Add widget" row
 // always follows inside the same group.
-.settings-widget-list > .settings-row {
-    border-bottom: solid var(--border-width) var(--outline-variant);
+.settings-widget-list {
+    .settings-row {
+        border-bottom: solid var(--border-width) var(--outline-variant);
+    }
+
+    // The row being dragged passes over the others, so it can't be see-through.
+    .dynamic_box_dragged {
+        background-color: var(--surface-container-high);
+        border-radius: var(--radius-widget);
+    }
+}
+
+.settings-drag-handle {
+    color: var(--on-surface-variant);
+    padding: 8px 4px;
+
+    &:hover {
+        color: var(--on-surface);
+    }
 }
 
 // Rows that open another page. The whole row is the button, so unlike
