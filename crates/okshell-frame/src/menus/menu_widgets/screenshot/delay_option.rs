@@ -25,7 +25,7 @@ pub fn delay_options() -> Vec<DelayOption> {
         .into_iter()
         .map(|value| DelayOption {
             value,
-            icon_name: "timer-symbolic".into(),
+            icon_name: "stopwatch-symbolic".into(),
         })
         .collect()
 }

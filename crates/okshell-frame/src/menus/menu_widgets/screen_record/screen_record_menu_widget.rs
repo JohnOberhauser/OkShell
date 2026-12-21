@@ -266,7 +266,7 @@ impl Component for ScreenRecordMenuWidgetModel {
 
         let delay_row = RevealerRowModel::<RevealerRowLabelModel, DelayOptionsList>::builder()
             .launch(RevealerRowInit {
-                icon_name: "timer-symbolic".into(),
+                icon_name: "stopwatch-symbolic".into(),
                 action_button_sensitive: false,
                 always_revealed: false,
                 content: delay_row_content,
