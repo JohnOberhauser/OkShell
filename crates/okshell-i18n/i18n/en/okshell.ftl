@@ -442,6 +442,7 @@ network-available-networks = Available Networks
 network-no-available-networks = No Available Networks
 network-scanning = Scanning…
 network-not-connected = Not Connected
+network-disabled = Networking Off
 network-wireguard-delete-confirm = Are you sure you want to delete { $name }?
 network-wireguard-file-filter = WireGuard Config (*.conf)
 network-wireguard-import-dialog-title = Select WireGuard Config

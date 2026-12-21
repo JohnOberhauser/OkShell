@@ -3606,7 +3606,9 @@ name = "okshell-services"
 version = "0.21.0"
 dependencies = [
  "anyhow",
+ "futures",
  "tokio",
+ "tokio-stream",
  "tracing",
  "wayle-audio",
  "wayle-battery",

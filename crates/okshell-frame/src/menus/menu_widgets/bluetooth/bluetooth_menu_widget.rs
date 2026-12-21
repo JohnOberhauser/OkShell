@@ -7,9 +7,12 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
 };
-use crate::menus::menu_widgets::bluetooth::discovery::{acquire_discovery, release_discovery};
+use crate::menus::menu_widgets::bluetooth::discovery::{
+    acquire_discovery, release_discovery, restart_discovery,
+};
 use okshell_config::schema::menus::BluetoothMenuWidgetConfig;
 use okshell_i18n::t;
+use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
     set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher,
 };
@@ -22,6 +25,8 @@ pub(crate) struct BluetoothMenuWidgetModel {
     always_expanded: bool,
     /// This widget holds a discovery acquire that it must release.
     discovering: bool,
+    /// Last seen adapter power, to spot it turning on.
+    enabled: bool,
     revealer_row:
         Controller<RevealerRowModel<RevealerRowLabelModel, BluetoothRevealedContentModel>>,
 }
@@ -101,6 +106,7 @@ impl Component for BluetoothMenuWidgetModel {
         let model = BluetoothMenuWidgetModel {
             always_expanded: params.config.always_expanded,
             discovering: false,
+            enabled: false,
             revealer_row,
         };
 
@@ -145,7 +151,20 @@ impl Component for BluetoothMenuWidgetModel {
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(true));
                 }
             }
-            BluetoothMenuWidgetInput::ActionButtonClicked => {}
+            BluetoothMenuWidgetInput::ActionButtonClicked => {
+                let bluetooth = bluetooth_service();
+                if !bluetooth.available.get() {
+                    return;
+                }
+                let enable = !bluetooth.enabled.get();
+                tokio::spawn(async move {
+                    let _ = if enable {
+                        bluetooth.enable().await
+                    } else {
+                        bluetooth.disable().await
+                    };
+                });
+            }
         }
     }
 
@@ -159,6 +178,18 @@ impl Component for BluetoothMenuWidgetModel {
             BluetoothMenuWidgetCommandOutput::BluetoothStateChanged => {
                 set_bluetooth_icon(&self.revealer_row.widgets().action_icon_image);
                 set_bluetooth_label(&self.revealer_row.model().content.widgets().label);
+
+                let bluetooth = bluetooth_service();
+                self.revealer_row
+                    .emit(RevealerRowInput::SetActionButtonSensitive(
+                        bluetooth.available.get(),
+                    ));
+
+                let enabled = bluetooth.enabled.get();
+                if enabled && !self.enabled && self.discovering {
+                    restart_discovery();
+                }
+                self.enabled = enabled;
             }
         }
     }

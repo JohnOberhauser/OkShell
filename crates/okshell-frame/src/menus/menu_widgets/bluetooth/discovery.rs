@@ -13,6 +13,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 enum Request {
     Acquire,
     Release,
+    Restart,
 }
 
 static WORKER: OnceLock<UnboundedSender<Request>> = OnceLock::new();
@@ -27,6 +28,13 @@ fn send(request: Request) {
                     Request::Acquire => {
                         users += 1;
                         if users == 1 {
+                            let _ = bluetooth_service().start_discovery().await;
+                        }
+                    }
+                    Request::Restart => {
+                        // Discovery dies with the adapter's power, and a start
+                        // sent while it was off failed. Try again if wanted.
+                        if users > 0 {
                             let _ = bluetooth_service().start_discovery().await;
                         }
                     }
@@ -50,6 +58,11 @@ fn send(request: Request) {
 /// Start discovery, unless another widget already has it running.
 pub(crate) fn acquire_discovery() {
     send(Request::Acquire);
+}
+
+/// Start discovery again if any widget wants it, e.g. after powering on.
+pub(crate) fn restart_discovery() {
+    send(Request::Restart);
 }
 
 /// Stop discovery once no widget still wants it. Call once per acquire.

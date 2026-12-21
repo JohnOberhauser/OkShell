@@ -1,6 +1,6 @@
 use okshell_common::{watch, watch_cancellable};
 use okshell_i18n::t;
-use okshell_services::network_service;
+use okshell_services::{network_service, networking_service};
 use relm4::{Component, ComponentSender, gtk};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -9,7 +9,17 @@ use wayle_network::types::connectivity::ConnectionType;
 use wayle_network::types::states::NetworkStatus;
 use wayle_network::wireguard::WireGuardTunnel;
 
+/// False when NetworkManager's global networking switch is off.
+pub fn is_networking_enabled() -> bool {
+    networking_service().is_none_or(|networking| networking.enabled())
+}
+
 pub fn set_network_icon(image: &gtk::Image) {
+    if !is_networking_enabled() {
+        image.set_icon_name(Some("network-wireless-disabled-symbolic"));
+        return;
+    }
+
     let network = network_service();
     let primary = network.primary.get();
 
@@ -100,6 +110,11 @@ pub fn is_wireguard_connected() -> bool {
 }
 
 pub fn set_network_label(label: &gtk::Label) {
+    if !is_networking_enabled() {
+        label.set_label(&t!("network-disabled"));
+        return;
+    }
+
     let network = network_service();
     let primary = network.primary.get();
     let wireguard = network.wireguard.get();
@@ -216,9 +231,16 @@ pub fn spawn_network_watcher<C>(
     let primary = network.primary.clone();
     let wifi = network.wifi.clone();
     let wired = network.wired.clone();
+    let map_state = std::sync::Arc::new(map_state);
+    let map_primary = map_state.clone();
     watch!(sender, [primary.watch()], |out| {
-        let _ = out.send(map_state());
+        let _ = out.send(map_primary());
     });
+    if let Some(networking) = networking_service() {
+        watch!(sender, [networking.watch()], |out| {
+            let _ = out.send(map_state());
+        });
+    }
     watch!(sender, [wifi.watch()], |out| {
         let _ = out.send(map_wifi());
     });

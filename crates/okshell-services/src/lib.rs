@@ -1,6 +1,9 @@
+mod networking;
+
+pub use networking::NetworkingService;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tracing::info;
+use tracing::{info, warn};
 use wayle_audio::AudioService;
 use wayle_battery::BatteryService;
 use wayle_bluetooth::BluetoothService;
@@ -77,6 +80,16 @@ pub async fn init_services(
     }
     MEDIA_SERVICE.set(media).ok();
     NETWORK_SERVICE.set(Arc::new(network)).ok();
+    // Optional: without it the network toggle is just unavailable.
+    match NetworkingService::new().await {
+        Ok(networking) => {
+            NETWORKING_SERVICE.set(Some(networking)).ok();
+        }
+        Err(err) => {
+            warn!(error = %err, "NetworkManager networking switch unavailable");
+            NETWORKING_SERVICE.set(None).ok();
+        }
+    }
     NOTIFICATION_SERVICE.set(notifications).ok();
     POWER_PROFILE_SERVICE.set(power_profiles).ok();
     SYS_INFO_SERVICE.set(Arc::new(sysinfo)).ok();
@@ -106,6 +119,13 @@ pub async fn find_line_power_path() -> Result<Option<OwnedObjectPath>, Error> {
     Ok(devices
         .into_iter()
         .find(|p| p.as_str().contains("line_power")))
+}
+
+static NETWORKING_SERVICE: OnceLock<Option<Arc<NetworkingService>>> = OnceLock::new();
+
+/// NetworkManager's global networking switch, if NetworkManager answered.
+pub fn networking_service() -> Option<Arc<NetworkingService>> {
+    NETWORKING_SERVICE.get().cloned().flatten()
 }
 
 static AUDIO_SERVICE: OnceLock<Arc<AudioService>> = OnceLock::new();

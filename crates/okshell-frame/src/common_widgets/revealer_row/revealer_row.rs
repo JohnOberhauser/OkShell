@@ -15,6 +15,7 @@ pub(crate) struct RevealerRowModel<ContentComponent: Component, RevealedContentC
 #[derive(Debug)]
 pub(crate) enum RevealerRowInput {
     UpdateActionIconName(String),
+    SetActionButtonSensitive(bool),
     RevealClicked,
     SetRevealed(bool),
 }
@@ -172,6 +173,9 @@ where
         match message {
             RevealerRowInput::UpdateActionIconName(name) => {
                 widgets.action_icon_image.set_icon_name(Some(&name));
+            }
+            RevealerRowInput::SetActionButtonSensitive(sensitive) => {
+                self.action_button_sensitive = sensitive;
             }
             RevealerRowInput::RevealClicked => {
                 self.revealed = !self.revealed;

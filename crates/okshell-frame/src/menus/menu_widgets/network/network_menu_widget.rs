@@ -10,10 +10,11 @@ use crate::menus::menu_widgets::network::network_revealed_content::{
 use okshell_common::WatcherToken;
 use okshell_config::schema::menus::NetworkMenuWidgetConfig;
 use okshell_i18n::t;
-use okshell_services::network_service;
+use okshell_services::{network_service, networking_service};
 use okshell_utils::network::{
-    set_network_icon, set_network_label, spawn_network_watcher, spawn_wifi_watcher,
-    spawn_wired_watcher, spawn_wireguard_tunnels_watcher, spawn_wireguard_watcher,
+    is_networking_enabled, set_network_icon, set_network_label, spawn_network_watcher,
+    spawn_wifi_watcher, spawn_wired_watcher, spawn_wireguard_tunnels_watcher,
+    spawn_wireguard_watcher,
 };
 use relm4::gtk::glib;
 use relm4::gtk::prelude::WidgetExt;
@@ -23,6 +24,11 @@ use tokio::select;
 
 pub(crate) struct NetworkMenuWidgetModel {
     always_expanded: bool,
+    /// The row is showing, so Wi-Fi scans should be running.
+    scanning: bool,
+    /// Last seen "Wi-Fi can scan" state (networking and radio on), to spot
+    /// it coming back.
+    wifi_usable: bool,
     revealer_row: Controller<RevealerRowModel<RevealerRowLabelModel, NetworkRevealedContentModel>>,
     wifi_watcher_token: WatcherToken,
     wired_watcher_token: WatcherToken,
@@ -114,6 +120,8 @@ impl Component for NetworkMenuWidgetModel {
 
         let model = NetworkMenuWidgetModel {
             always_expanded: params.config.always_expanded,
+            scanning: false,
+            wifi_usable: false,
             revealer_row,
             wifi_watcher_token: WatcherToken::new(),
             wired_watcher_token: WatcherToken::new(),
@@ -137,8 +145,26 @@ impl Component for NetworkMenuWidgetModel {
             NetworkMenuWidgetInput::UpdateState => {
                 set_network_icon(&self.revealer_row.widgets().action_icon_image);
                 set_network_label(&self.revealer_row.model().content.widgets().label);
+
+                self.revealer_row
+                    .emit(RevealerRowInput::SetActionButtonSensitive(
+                        networking_service().is_some(),
+                    ));
+
+                let wifi_usable = is_networking_enabled()
+                    && network_service()
+                        .wifi
+                        .get()
+                        .is_some_and(|wifi| wifi.enabled.get());
+                if wifi_usable && !self.wifi_usable && self.scanning {
+                    // Scans fail while networking or the radio is off;
+                    // restart them now.
+                    sender.input(NetworkMenuWidgetInput::RevealerRowRevealed);
+                }
+                self.wifi_usable = wifi_usable;
             }
             NetworkMenuWidgetInput::RevealerRowRevealed => {
+                self.scanning = true;
                 let network = network_service();
                 if let Some(wifi) = network.wifi.get() {
                     self.revealer_row
@@ -170,9 +196,19 @@ impl Component for NetworkMenuWidgetModel {
                 }
             }
             NetworkMenuWidgetInput::RevealerRowHidden => {
+                self.scanning = false;
                 sender.input(NetworkMenuWidgetInput::ResetChildren);
             }
-            NetworkMenuWidgetInput::ActionButtonClicked => {}
+            NetworkMenuWidgetInput::ActionButtonClicked => {
+                // Turns all networking off or on (`nmcli networking`), not
+                // just the Wi-Fi radio.
+                if let Some(networking) = networking_service() {
+                    let enable = !networking.enabled();
+                    tokio::spawn(async move {
+                        let _ = networking.set_enabled(enable).await;
+                    });
+                }
+            }
             NetworkMenuWidgetInput::ResetChildren => {
                 self.scan_token.reset();
                 self.revealer_row
