@@ -16,6 +16,7 @@ You can have a top, bottom, right and/or left bar.
 Audio Input  
 Audio Output  
 Audio Visualizer  
+Bar Toggle  
 Battery  
 Bluetooth  
 Clipboard  
@@ -28,10 +29,15 @@ Hyprland Workspaces
 HyprPicker  
 Lock  
 Logout  
+Media Controls  
+Media Info  
 Memory Usage  
 Network  
+Network Usage  
+Night Light  
 Notifications  
 Power Profile  
+Privacy  
 Quick Settings  
 Reboot  
 Recording Indicator  
@@ -50,8 +56,14 @@ There are various menus that can be opened through `okshellctl` or by click bar 
 
 ::: details Available menus
 App Launcher  
+Audio Input  
+Audio Output  
+Battery  
+Bluetooth  
 Clock  
 Clipboard  
+Media  
+Network  
 Quick Settings  
 Notifications  
 Screen Share  
@@ -72,10 +84,14 @@ Clipboard
 Clock  
 Clock Tools  
 Container  
+Cpu Usage  
 Date  
+Disk Usage  
 Divider  
 Media Player  
+Memory Usage  
 Network  
+Network Usage  
 Notifications  
 PowerProfiles  
 Quick Action: Airplane Mode  
