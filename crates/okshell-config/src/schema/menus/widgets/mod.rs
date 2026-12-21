@@ -29,6 +29,7 @@ widget_enum! {
         AppLauncher => "menu-widget-app-launcher",
         AudioInput(AudioInputMenuWidgetConfig) => "menu-widget-audio-input",
         AudioOutput(AudioOutputMenuWidgetConfig) => "menu-widget-audio-output",
+        Battery => "menu-widget-battery",
         Bluetooth(BluetoothMenuWidgetConfig) => "menu-widget-bluetooth",
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",

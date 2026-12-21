@@ -90,3 +90,30 @@ pub fn spawn_battery_online_watcher<C>(
         });
     }
 }
+
+/// Like [`spawn_battery_watcher`], but also fires when the power draw or the
+/// time estimates change.
+pub fn spawn_battery_details_watcher<C>(
+    sender: &ComponentSender<C>,
+    map_state: impl Fn() -> C::CommandOutput + Send + Sync + 'static,
+) where
+    C: Component,
+    C::CommandOutput: Send + 'static,
+{
+    let device = battery_service().device.clone();
+
+    watch!(
+        sender,
+        [
+            device.percentage.watch(),
+            device.state.watch(),
+            device.is_present.watch(),
+            device.energy_rate.watch(),
+            device.time_to_empty.watch(),
+            device.time_to_full.watch(),
+        ],
+        |out| {
+            let _ = out.send(map_state());
+        }
+    );
+}

@@ -599,6 +599,22 @@ sysinfo-memory = Memory
 sysinfo-network = Network
 sysinfo-download = Download:
 sysinfo-upload = Upload:
+sysinfo-battery = Battery
+sysinfo-battery-charge = Charge:
+sysinfo-battery-status = Status:
+sysinfo-battery-power = Power:
+sysinfo-battery-time-left = Time left:
+sysinfo-battery-time-to-full = Until full:
+sysinfo-battery-charging = Charging
+sysinfo-battery-discharging = Discharging
+sysinfo-battery-empty = Empty
+sysinfo-battery-full = Fully charged
+# Plugged in, but held at its current level, e.g. by a charge limit.
+sysinfo-battery-not-charging = Not charging
+sysinfo-battery-unknown = Unknown
+# Durations, e.g. "3h 20m" and "45m".
+sysinfo-battery-hours-minutes = { $hours }h { $minutes }m
+sysinfo-battery-minutes = { $minutes }m
 
 ## System info bar widget tooltips
 
@@ -694,6 +710,7 @@ bar-widget-wallpaper = Wallpaper
 menu-widget-app-launcher = App Launcher
 menu-widget-audio-input = Audio Input
 menu-widget-audio-output = Audio Output
+menu-widget-battery = Battery
 menu-widget-bluetooth = Bluetooth
 menu-widget-calendar = Calendar
 menu-widget-clipboard = Clipboard

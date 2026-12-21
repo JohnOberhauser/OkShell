@@ -1,0 +1,37 @@
+.battery-menu-widget levelbar trough {
+    min-height: 8px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+    background-color: var(--primary-container);
+}
+
+.battery-menu-widget levelbar block {
+    min-height: 8px;
+    min-width: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+}
+
+.battery-menu-widget levelbar block.filled {
+    background-color: var(--primary);
+}
+
+.battery-menu-widget levelbar block.empty {
+    background-color: transparent;
+}
+
+.battery-menu-widget.low levelbar trough {
+    background-color: var(--error-container);
+}
+
+.battery-menu-widget.low levelbar block.filled {
+    background-color: var(--error);
+}
+
+.battery-menu-widget {
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 8px;
+}

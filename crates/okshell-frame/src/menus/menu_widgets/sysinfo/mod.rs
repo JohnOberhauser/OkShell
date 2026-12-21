@@ -1,3 +1,4 @@
+pub(crate) mod battery;
 pub(crate) mod cpu_usage;
 pub(crate) mod disk_usage;
 mod level_anim;

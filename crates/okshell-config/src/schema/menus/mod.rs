@@ -150,9 +150,13 @@ impl Default for Menus {
             },
             battery_menu: Menu {
                 position: Position::TopRight,
-                widgets: vec![MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig {
-                    always_expanded: true,
-                })],
+                widgets: vec![
+                    MenuWidget::Battery,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig {
+                        always_expanded: true,
+                    }),
+                ],
                 minimum_width: 410,
             },
             screenshare_menu: ScreenshareMenu {

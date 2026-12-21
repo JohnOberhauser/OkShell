@@ -40,6 +40,7 @@ use crate::menus::menu_widgets::screenshot::screenshot_menu_widget::{
     ScreenshotMenuWidgetInit, ScreenshotMenuWidgetModel, ScreenshotMenuWidgetOutput,
 };
 use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
+use crate::menus::menu_widgets::sysinfo::battery::{BatteryInit, BatteryModel};
 use crate::menus::menu_widgets::sysinfo::cpu_usage::{CpuUsageInit, CpuUsageModel};
 use crate::menus::menu_widgets::sysinfo::disk_usage::{DiskUsageInit, DiskUsageModel};
 use crate::menus::menu_widgets::sysinfo::memory_usage::{MemoryUsageInit, MemoryUsageModel};
@@ -88,6 +89,7 @@ pub fn build_widget(
                 })
                 .detach(),
         ),
+        MenuWidget::Battery => Box::new(BatteryModel::builder().launch(BatteryInit {}).detach()),
         MenuWidget::Bluetooth(config) => Box::new(
             BluetoothMenuWidgetModel::builder()
                 .launch(BluetoothMenuWidgetInit {

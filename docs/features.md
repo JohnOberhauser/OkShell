@@ -64,6 +64,7 @@ Each menu's widgets can be customized, and the layouts can be changed.
 App Launcher  
 Audio Input  
 Audio Output  
+Battery  
 Bluetooth  
 Calendar  
 Clipboard  
