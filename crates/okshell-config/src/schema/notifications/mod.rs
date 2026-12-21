@@ -22,7 +22,7 @@ pub struct Notifications {
 impl Default for Notifications {
     fn default() -> Self {
         Self {
-            notification_position: NotificationPosition::Right,
+            notification_position: NotificationPosition::BottomRight,
             popup_window_margins: 0,
             max_popups: 5,
             blocked_apps: Vec::new(),

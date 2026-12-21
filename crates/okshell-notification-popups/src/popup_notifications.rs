@@ -1,6 +1,5 @@
 use gtk4::glib::{self, timeout_add_local_once};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use okshell_common::box_with_resize::BoxWithResize;
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
@@ -73,7 +72,7 @@ struct GroupTracker {
     groups: HashMap<GroupKey, GroupHistory>,
     /// The popup each notification was put in.
     assigned: HashMap<u32, GroupKey>,
-    /// Hands out `opened` numbers, so later popups sort above earlier ones.
+    /// Hands out `opened` numbers, so later popups sort before earlier ones.
     next_opened: u64,
 }
 
@@ -82,8 +81,9 @@ struct GroupHistory {
     /// Every notification the popup has had, for a "+N more" count that never
     /// drops as older ones time out.
     ids: HashSet<u32>,
-    /// When the popup opened. Popups are shown in this order, newest on top,
-    /// so a popup stays in its place when its content changes.
+    /// When the popup opened. Popups are shown in this order, newest closest
+    /// to the screen edge, so a popup stays in its place when its content
+    /// changes.
     opened: u64,
 }
 
@@ -147,7 +147,7 @@ impl GroupTracker {
 /// Sorts `popups` (newest first) into popups on screen and keeps `max` of them:
 /// important ones first, since a sticky popup that didn't fit would never be
 /// seen and never leave, then the most recently active of the rest. The ones
-/// kept are shown newest-opened on top. A popup is forgotten once none of its
+/// kept are returned newest-opened first. A popup is forgotten once none of its
 /// notifications are left.
 fn group_popups(
     popups: &[Arc<Notification>],
@@ -217,6 +217,7 @@ fn group_popups(
 
 pub struct PopupNotificationsModel {
     dynamic_box_controller: Controller<DynamicBoxModel<PopupGroup, GroupKey>>,
+    position: NotificationPosition,
     window_margins: i32,
     max_popups: usize,
     groups: GroupTracker,
@@ -281,10 +282,10 @@ impl Component for PopupNotificationsModel {
             // The window is a fixed size (full height) so it never has to be
             // resized while popups animate; see `update_input_region`.
             #[name = "content"]
-            BoxWithResize::new() -> BoxWithResize {
+            gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
                 set_width_request: 400,
-                set_valign: gtk::Align::Start,
+                set_valign: content_align(position),
 
                 append = &model.dynamic_box_controller.widget().clone() {},
             }
@@ -309,6 +310,22 @@ impl Component for PopupNotificationsModel {
         root.set_layer(Layer::Overlay);
         root.set_exclusive_zone(0);
         set_position(position, &root);
+
+        // Runs after GTK's own layout handler, so the popups are where they'll
+        // be drawn. At the bottom they can move without changing size.
+        root.connect_realize(|window| {
+            let Some(surface) = window.surface() else {
+                return;
+            };
+            let window = window.downgrade();
+            surface.connect_layout(move |_, _, _| {
+                if let Some(window) = window.upgrade()
+                    && let Some(content) = window.child()
+                {
+                    update_input_region(&window, &content);
+                }
+            });
+        });
 
         spawn_notification_popups_watcher(&sender, || {
             PopupNotificationsCommandOutput::NotificationsChanged
@@ -370,7 +387,7 @@ impl Component for PopupNotificationsModel {
                 factory: notifications_dynamic_box_factory,
                 orientation: gtk::Orientation::Vertical,
                 spacing: 10,
-                transition_type: RevealerTransitionType::SlideDown,
+                transition_type: popup_transition(position),
                 transition_duration_ms: 200,
                 reverse: false,
                 retain_entries: false,
@@ -405,6 +422,7 @@ impl Component for PopupNotificationsModel {
 
         let model = PopupNotificationsModel {
             dynamic_box_controller: notifications_dynamic_box_controller,
+            position,
             window_margins: config_manager()
                 .config()
                 .notifications()
@@ -422,22 +440,12 @@ impl Component for PopupNotificationsModel {
 
         let widgets = view_output!();
 
-        let window = widgets.root.clone();
-        widgets
-            .content
-            .connect_local("resized", false, move |values| {
-                if let Ok(content) = values[0].get::<gtk::Widget>() {
-                    update_input_region(&window, &content);
-                }
-                None
-            });
-
         ComponentParts { model, widgets }
     }
 
     fn update_with_view(
         &mut self,
-        _widgets: &mut Self::Widgets,
+        widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
         root: &Self::Root,
@@ -486,11 +494,18 @@ impl Component for PopupNotificationsModel {
                 }
             }
             PopupNotificationsInput::PositionChanged(pos) => {
+                self.position = pos;
                 set_position(pos, root);
+                widgets.content.set_valign(content_align(pos));
+                self.dynamic_box_controller
+                    .emit(DynamicBoxInput::SetTransitionType(popup_transition(pos)));
+                // The order depends on the position.
+                self.show_popups(&notification_service().popups.get());
             }
             PopupNotificationsInput::WindowMarginEffect(margin) => {
                 self.window_margins = margin;
                 root.set_margin(Edge::Top, margin);
+                root.set_margin(Edge::Bottom, margin);
                 root.set_margin(Edge::Left, margin);
                 root.set_margin(Edge::Right, margin);
             }
@@ -558,7 +573,11 @@ impl PopupNotificationsModel {
     }
 
     fn show_popups(&mut self, notifications: &[Arc<Notification>]) {
-        let groups = group_popups(notifications, self.max_popups, &mut self.groups);
+        let mut groups = group_popups(notifications, self.max_popups, &mut self.groups);
+        // Newest closest to the screen edge.
+        if self.position.is_bottom() {
+            groups.reverse();
+        }
 
         // Forget notifications that are gone, and pause any that just joined
         // the popup under the mouse.
@@ -611,8 +630,6 @@ fn update_input_region(window: &gtk::Window, content: &gtk::Widget) {
     surface.set_input_region(Some(&region));
 }
 
-/// Anchors to the top and bottom edges, so the window is always the full height
-/// of the monitor, and to the side the popups go on.
 /// How long a popup stays up, the way wayle works it out: the popup duration,
 /// or the notification's own timeout if that's shorter. `None` if it stays
 /// until dismissed.
@@ -624,25 +641,34 @@ fn popup_timeout(notification: &Notification, default_ms: u32) -> Option<Duratio
     }
 }
 
-fn set_position(position: NotificationPosition, root: &gtk::Window) {
-    match position {
-        NotificationPosition::Left => {
-            root.set_anchor(Edge::Top, true);
-            root.set_anchor(Edge::Bottom, true);
-            root.set_anchor(Edge::Left, true);
-            root.set_anchor(Edge::Right, false);
-        }
-        NotificationPosition::Right => {
-            root.set_anchor(Edge::Top, true);
-            root.set_anchor(Edge::Bottom, true);
-            root.set_anchor(Edge::Left, false);
-            root.set_anchor(Edge::Right, true);
-        }
-        NotificationPosition::Center => {
-            root.set_anchor(Edge::Top, true);
-            root.set_anchor(Edge::Bottom, true);
-            root.set_anchor(Edge::Left, false);
-            root.set_anchor(Edge::Right, false);
-        }
+/// Which end of the window the popups stack up from.
+fn content_align(position: NotificationPosition) -> gtk::Align {
+    if position.is_bottom() {
+        gtk::Align::End
+    } else {
+        gtk::Align::Start
     }
+}
+
+/// Popups slide in from the screen edge they stack up from.
+fn popup_transition(position: NotificationPosition) -> RevealerTransitionType {
+    if position.is_bottom() {
+        RevealerTransitionType::SlideUp
+    } else {
+        RevealerTransitionType::SlideDown
+    }
+}
+
+/// Anchors to the top and bottom edges, so the window is always the full height
+/// of the monitor, and to the side the popups go on.
+fn set_position(position: NotificationPosition, root: &gtk::Window) {
+    let (left, right) = match position {
+        NotificationPosition::TopLeft | NotificationPosition::BottomLeft => (true, false),
+        NotificationPosition::TopCenter | NotificationPosition::BottomCenter => (false, false),
+        NotificationPosition::TopRight | NotificationPosition::BottomRight => (false, true),
+    };
+    root.set_anchor(Edge::Top, true);
+    root.set_anchor(Edge::Bottom, true);
+    root.set_anchor(Edge::Left, left);
+    root.set_anchor(Edge::Right, right);
 }

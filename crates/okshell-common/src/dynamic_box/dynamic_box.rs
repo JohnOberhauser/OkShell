@@ -35,6 +35,8 @@ pub struct DynamicBoxFactory<Item, Key> {
 /// Input messages to drive reconciliation.
 pub enum DynamicBoxInput<Item, Key> {
     SetItems(Vec<Item>),
+    /// Change how items slide in and out, for current and future items.
+    SetTransitionType(gtk::RevealerTransitionType),
     FinalizeRemoval(Key),
     Reorder {
         from: Key,
@@ -63,6 +65,7 @@ impl<Item, Key> Debug for DynamicBoxInput<Item, Key> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::SetItems(items) => f.debug_tuple("SetItems").field(&items.len()).finish(),
+            Self::SetTransitionType(t) => f.debug_tuple("SetTransitionType").field(t).finish(),
             Self::FinalizeRemoval(_) => write!(f, "FinalizeRemoval(..)"),
             Self::Reorder { .. } => write!(f, "Reorder(..)"),
             Self::DragBegin { x, y, .. } => write!(f, "DragBegin(.., {x}, {y})"),
@@ -389,6 +392,12 @@ where
                     return;
                 }
                 self.reconcile(root, items);
+            }
+            DynamicBoxInput::SetTransitionType(transition_type) => {
+                self.transition_type = transition_type;
+                for entry in self.entries.values() {
+                    entry.revealer.set_transition_type(transition_type);
+                }
             }
             DynamicBoxInput::FinalizeRemoval(key) => {
                 self.finalize_removal(root, key);

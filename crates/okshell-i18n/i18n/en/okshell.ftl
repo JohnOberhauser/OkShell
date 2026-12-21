@@ -756,9 +756,12 @@ location-source-coordinates = Coordinates
 location-source-city = City
 
 # Notification positions
-notification-position-left = Left
-notification-position-right = Right
-notification-position-center = Center
+notification-position-top-left = Top Left
+notification-position-top-center = Top Center
+notification-position-top-right = Top Right
+notification-position-bottom-left = Bottom Left
+notification-position-bottom-center = Bottom Center
+notification-position-bottom-right = Bottom Right
 
 # Temperature units
 temperature-unit-metric = Metric
