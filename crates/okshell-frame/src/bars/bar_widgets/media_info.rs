@@ -1,6 +1,6 @@
 use okshell_common::rotated_bin::{RotatedBin, Rotation};
 use okshell_config::schema::bars::{MediaInfoConfig, VerticalTextDirection};
-use okshell_utils::marquee::start_marquee;
+use okshell_utils::marquee::Marquee;
 use okshell_utils::media::{
     ActivePlayerEvent, PlayerEvent, select_adjacent_player, spawn_active_player_watcher,
 };
@@ -15,13 +15,8 @@ use wayle_media::core::player::Player;
 pub(crate) struct MediaInfoModel {
     player: Option<Arc<Player>>,
     show_artist: bool,
-    title: String,
-    artist: String,
-    title_label: gtk::Label,
-    artist_label: gtk::Label,
-    title_scroller: gtk::ScrolledWindow,
-    artist_scroller: gtk::ScrolledWindow,
-    marquees: Vec<glib::SourceId>,
+    title: Marquee,
+    artist: Marquee,
 }
 
 #[derive(Debug)]
@@ -88,17 +83,17 @@ impl Component for MediaInfoModel {
             .max_length
             .max(config.min_length)
             .min(i32::MAX as u32) as i32;
-        let (title_label, title_scroller) = scrolling_label("label-small-bold-variant", max_length);
-        let (artist_label, artist_scroller) = scrolling_label("label-small-bold", max_length);
-        artist_scroller.set_visible(false);
+        let title = bar_marquee("label-small-bold-variant", max_length);
+        let artist = bar_marquee("label-small-bold", max_length);
+        artist.widget().set_visible(false);
 
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .valign(gtk::Align::Center)
             .width_request(min_length)
             .build();
-        content.append(&title_scroller);
-        content.append(&artist_scroller);
+        content.append(title.widget());
+        content.append(artist.widget());
 
         let rotation = match (orientation, config.vertical_text_direction) {
             (gtk::Orientation::Vertical, VerticalTextDirection::TopToBottom) => Rotation::Clockwise,
@@ -127,21 +122,11 @@ impl Component for MediaInfoModel {
 
         spawn_active_player_watcher(&sender, false, MediaInfoCommandOutput::Player);
 
-        let marquees = vec![
-            start_marquee(&title_scroller),
-            start_marquee(&artist_scroller),
-        ];
-
         let model = MediaInfoModel {
             player: None,
             show_artist: config.show_artist,
-            title: String::new(),
-            artist: String::new(),
-            title_label,
-            artist_label,
-            title_scroller,
-            artist_scroller,
-            marquees,
+            title,
+            artist,
         };
 
         let widgets = view_output!();
@@ -191,48 +176,21 @@ impl MediaInfoModel {
             None => (String::new(), String::new()),
         };
 
-        if title == self.title && artist == self.artist {
-            return;
-        }
-        self.title = title;
-        self.artist = artist;
-
-        self.title_label.set_label(&self.title);
-        self.artist_label.set_label(&self.artist);
-        self.artist_scroller
-            .set_visible(self.show_artist && !self.artist.trim().is_empty());
-
-        // Start the new text from the beginning.
-        self.title_scroller.hadjustment().set_value(0.0);
-        self.artist_scroller.hadjustment().set_value(0.0);
+        // Changed text starts over from the beginning; unchanged text keeps going.
+        self.title.set_text(&title);
+        self.artist.set_text(&artist);
+        self.artist
+            .widget()
+            .set_visible(self.show_artist && !artist.trim().is_empty());
     }
 }
 
-impl Drop for MediaInfoModel {
-    fn drop(&mut self) {
-        for id in self.marquees.drain(..) {
-            id.remove();
-        }
-    }
-}
-
-/// A centered one-line label in a scrolled window that is as wide as the text,
-/// up to `max_width`, and scrolls (with a marquee) past that.
-fn scrolling_label(css_class: &str, max_width: i32) -> (gtk::Label, gtk::ScrolledWindow) {
-    let label = gtk::Label::builder()
-        .css_classes([css_class])
-        .single_line_mode(true)
-        .halign(gtk::Align::Center)
-        .xalign(0.5)
-        .build();
-    let scroller = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::External)
-        .vscrollbar_policy(gtk::PolicyType::Never)
-        .propagate_natural_width(true)
-        .propagate_natural_height(true)
-        .max_content_width(max_width)
-        .overflow(gtk::Overflow::Hidden)
-        .child(&label)
-        .build();
-    (label, scroller)
+/// A marquee as wide as its text, up to `max_width`, scrolling past that.
+fn bar_marquee(css_class: &str, max_width: i32) -> Marquee {
+    let marquee = Marquee::new(css_class);
+    let scroller = marquee.widget();
+    scroller.set_propagate_natural_width(true);
+    scroller.set_propagate_natural_height(true);
+    scroller.set_max_content_width(max_width);
+    marquee
 }

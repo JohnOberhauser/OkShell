@@ -1,11 +1,10 @@
 use okshell_common::WatcherToken;
-use okshell_utils::marquee::start_marquee;
+use okshell_utils::marquee::Marquee;
 use okshell_utils::media::{
     PlayerEvent, format_duration, loop_icon, next_loop_mode, next_playback_state,
     next_shuffle_mode, play_pause_icon, shuffle_icon, spawn_media_player_watcher,
 };
 use relm4::gtk::glib;
-use relm4::gtk::pango;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::cell::Cell;
@@ -17,10 +16,8 @@ use wayle_media::types::{LoopMode, PlaybackState, ShuffleMode};
 
 pub(crate) struct MediaPlayerModel {
     pub player: Arc<Player>,
-    track_name: String,
-    track_name_scroll_source: Option<glib::SourceId>,
-    artist_name: String,
-    artist_name_scroll_source: Option<glib::SourceId>,
+    track: Marquee,
+    artist: Marquee,
     current_track_time: String,
     track_length: String,
     scale_value_changed_signal: Option<glib::SignalHandlerId>,
@@ -75,40 +72,14 @@ impl Component for MediaPlayerModel {
             set_orientation: gtk::Orientation::Vertical,
             set_hexpand: true,
 
-            #[name = "track_scroll_window"]
-            gtk::ScrolledWindow {
-                set_policy: (gtk::PolicyType::External, gtk::PolicyType::Never),
-                set_overflow: gtk::Overflow::Hidden,
+            #[local_ref]
+            track_scroller -> gtk::ScrolledWindow {
                 set_hexpand: true,
-
-                #[name = "track"]
-                gtk::Label {
-                    add_css_class: "label-small-bold-variant",
-                    #[watch]
-                    set_label: model.track_name.as_str(),
-                    set_xalign: 0.5,
-                    set_wrap: false,
-                    set_max_width_chars: -1,
-                    set_ellipsize: pango::EllipsizeMode::None,
-                },
             },
 
-            #[name = "artist_scroll_window"]
-            gtk::ScrolledWindow {
-                set_policy: (gtk::PolicyType::External, gtk::PolicyType::Never),
-                set_overflow: gtk::Overflow::Hidden,
+            #[local_ref]
+            artist_scroller -> gtk::ScrolledWindow {
                 set_hexpand: true,
-
-                #[name = "artist"]
-                gtk::Label {
-                    add_css_class: "label-small-bold",
-                    #[watch]
-                    set_label: model.artist_name.as_str(),
-                    set_xalign: 0.5,
-                    set_wrap: false,
-                    set_max_width_chars: -1,
-                    set_ellipsize: pango::EllipsizeMode::None,
-                },
             },
 
             gtk::Box {
@@ -282,12 +253,15 @@ impl Component for MediaPlayerModel {
         let shuffle_mode = params.player.shuffle_mode.get();
         let loop_mode = params.player.loop_mode.get();
 
+        let track = Marquee::new("label-small-bold-variant");
+        let artist = Marquee::new("label-small-bold");
+        let track_scroller = track.widget().clone();
+        let artist_scroller = artist.widget().clone();
+
         let mut model = MediaPlayerModel {
             player: params.player,
-            track_name: "".to_string(),
-            track_name_scroll_source: None,
-            artist_name: "".to_string(),
-            artist_name_scroll_source: None,
+            track,
+            artist,
             current_track_time,
             track_length,
             scale_value_changed_signal: None,
@@ -306,9 +280,6 @@ impl Component for MediaPlayerModel {
         };
 
         let widgets = view_output!();
-
-        model.track_name_scroll_source = Some(start_marquee(&widgets.track_scroll_window));
-        model.artist_name_scroll_source = Some(start_marquee(&widgets.artist_scroll_window));
 
         model.scale_value_changed_signal = Some(setup_scale_seek(&widgets.scale, &sender));
 
@@ -410,15 +381,9 @@ impl Component for MediaPlayerModel {
                 let title = self.player.metadata.title.get();
                 let artist = self.player.metadata.artist.get();
 
-                if self.track_name != title {
-                    self.track_name = title;
-                    widgets.track_scroll_window.hadjustment().set_value(0.0);
-                }
-
-                if self.artist_name != artist {
-                    self.artist_name = artist;
-                    widgets.artist_scroll_window.hadjustment().set_value(0.0);
-                }
+                // Changed text starts over from the beginning.
+                self.track.set_text(&title);
+                self.artist.set_text(&artist);
             }
             MediaPlayerCommandOutput::Player(PlayerEvent::LoopModeChanged) => {
                 self.loop_mode = self.player.loop_mode.get();
@@ -503,15 +468,4 @@ fn setup_scale_seek(
 
         pending_source.set(Some(source_id));
     })
-}
-
-impl Drop for MediaPlayerModel {
-    fn drop(&mut self) {
-        if let Some(id) = self.track_name_scroll_source.take() {
-            id.remove();
-        }
-        if let Some(id) = self.artist_name_scroll_source.take() {
-            id.remove();
-        }
-    }
 }
