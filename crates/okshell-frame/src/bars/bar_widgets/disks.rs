@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use okshell_services::sys_info_service;
-use okshell_utils::sys_info::spawn_disk_watcher;
+use okshell_utils::sys_info::{format_used_of_total, spawn_disk_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -67,14 +67,18 @@ impl Component for DisksUsageModel {
         &mut self,
         message: Self::CommandOutput,
         _sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             DisksUsageCommandOutput::DisksStateChanged => {
                 let disks = sys_info_service().disks.get();
                 if let Some(disk) = disks.iter().find(|d| d.mount_point == Path::new("/")) {
-                    let usage = disk.usage_percent as f64;
-                    self.ring.set_value(usage);
+                    self.ring.set_value(disk.usage_percent as f64);
+                    root.set_tooltip_text(Some(&format!(
+                        "{} ({:.0}%)",
+                        format_used_of_total(disk.used_bytes, disk.total_bytes),
+                        disk.usage_percent
+                    )));
                 }
             }
         }

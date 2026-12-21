@@ -65,12 +65,18 @@ impl Component for CpuUsageModel {
         &mut self,
         message: Self::CommandOutput,
         _sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             CpuUsageCommandOutput::CpuStateChanged => {
-                let usage = sys_info_service().cpu.get().usage_percent as f64;
-                self.ring.set_value(usage);
+                let cpu = sys_info_service().cpu.get();
+                self.ring.set_value(cpu.usage_percent as f64);
+
+                let mut tooltip = format!("{:.0}%", cpu.usage_percent);
+                if let Some(temp) = cpu.temperature_celsius {
+                    tooltip.push_str(&format!("  {temp:.0}°C"));
+                }
+                root.set_tooltip_text(Some(&tooltip));
             }
         }
     }

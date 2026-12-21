@@ -1,5 +1,5 @@
 use okshell_services::sys_info_service;
-use okshell_utils::sys_info::spawn_memory_watcher;
+use okshell_utils::sys_info::{format_used_of_total, spawn_memory_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -65,12 +65,17 @@ impl Component for MemoryUsageModel {
         &mut self,
         message: Self::CommandOutput,
         _sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             MemoryUsageCommandOutput::MemoryStateChanged => {
-                let usage = sys_info_service().memory.get().usage_percent as f64;
-                self.ring.set_value(usage);
+                let memory = sys_info_service().memory.get();
+                self.ring.set_value(memory.usage_percent as f64);
+                root.set_tooltip_text(Some(&format!(
+                    "{} ({:.0}%)",
+                    format_used_of_total(memory.used_bytes, memory.total_bytes),
+                    memory.usage_percent
+                )));
             }
         }
     }

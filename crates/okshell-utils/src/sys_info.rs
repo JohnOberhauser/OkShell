@@ -2,6 +2,17 @@ use okshell_common::watch;
 use okshell_services::sys_info_service;
 use relm4::{Component, ComponentSender};
 
+const BYTES_PER_GB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+/// For example "12.3 / 32 GB".
+pub fn format_used_of_total(used_bytes: u64, total_bytes: u64) -> String {
+    format!(
+        "{:.1} / {:.0} GB",
+        used_bytes as f64 / BYTES_PER_GB,
+        total_bytes as f64 / BYTES_PER_GB
+    )
+}
+
 pub fn spawn_cpu_watcher<C>(
     sender: &ComponentSender<C>,
     map_state: impl Fn() -> C::CommandOutput + Send + Sync + 'static,
@@ -60,4 +71,16 @@ pub fn spawn_network_usage_watcher<C>(
     watch!(sender, [network.watch(),], |out| {
         let _ = out.send(map_state());
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_used_of_total_shows_gigabytes() {
+        let gb = 1024 * 1024 * 1024;
+        assert_eq!(format_used_of_total(gb * 3 / 2, gb * 32), "1.5 / 32 GB");
+        assert_eq!(format_used_of_total(0, 0), "0.0 / 0 GB");
+    }
 }
