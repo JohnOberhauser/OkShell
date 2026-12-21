@@ -1,3 +1,4 @@
+use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::{format_used_of_total, spawn_memory_watcher};
 use relm4::gtk::prelude::*;
@@ -71,11 +72,12 @@ impl Component for MemoryUsageModel {
             MemoryUsageCommandOutput::MemoryStateChanged => {
                 let memory = sys_info_service().memory.get();
                 self.ring.set_value(memory.usage_percent as f64);
-                root.set_tooltip_text(Some(&format!(
+                let usage = format!(
                     "{} ({:.0}%)",
                     format_used_of_total(memory.used_bytes, memory.total_bytes),
                     memory.usage_percent
-                )));
+                );
+                root.set_tooltip_text(Some(&t!("sysinfo-tooltip-memory", usage = usage)));
             }
         }
     }

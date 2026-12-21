@@ -529,6 +529,15 @@ sysinfo-network = Network
 sysinfo-download = Download:
 sysinfo-upload = Upload:
 
+## System info bar widget tooltips
+
+# $usage is already formatted, e.g. "45%  62°C" or "12.3 / 32 GB (38%)".
+sysinfo-tooltip-cpu = CPU: { $usage }
+sysinfo-tooltip-memory = Memory: { $usage }
+sysinfo-tooltip-disk = Disk: { $usage }
+# $download and $upload are speeds, e.g. "12.4 MB/s".
+sysinfo-tooltip-network = Network: ↓ { $download }  ↑ { $upload }
+
 ## Theme picker menu widget
 
 theme-picker-color-scheme = Color Scheme

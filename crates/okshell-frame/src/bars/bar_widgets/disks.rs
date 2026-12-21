@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::{format_used_of_total, spawn_disk_watcher};
 use relm4::gtk::prelude::*;
@@ -74,11 +75,12 @@ impl Component for DisksUsageModel {
                 let disks = sys_info_service().disks.get();
                 if let Some(disk) = disks.iter().find(|d| d.mount_point == Path::new("/")) {
                     self.ring.set_value(disk.usage_percent as f64);
-                    root.set_tooltip_text(Some(&format!(
+                    let usage = format!(
                         "{} ({:.0}%)",
                         format_used_of_total(disk.used_bytes, disk.total_bytes),
                         disk.usage_percent
-                    )));
+                    );
+                    root.set_tooltip_text(Some(&t!("sysinfo-tooltip-disk", usage = usage)));
                 }
             }
         }

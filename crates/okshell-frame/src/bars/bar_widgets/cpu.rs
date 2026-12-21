@@ -1,3 +1,4 @@
+use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::spawn_cpu_watcher;
 use relm4::gtk::prelude::*;
@@ -72,11 +73,11 @@ impl Component for CpuUsageModel {
                 let cpu = sys_info_service().cpu.get();
                 self.ring.set_value(cpu.usage_percent as f64);
 
-                let mut tooltip = format!("{:.0}%", cpu.usage_percent);
+                let mut usage = format!("{:.0}%", cpu.usage_percent);
                 if let Some(temp) = cpu.temperature_celsius {
-                    tooltip.push_str(&format!("  {temp:.0}°C"));
+                    usage.push_str(&format!("  {temp:.0}°C"));
                 }
-                root.set_tooltip_text(Some(&tooltip));
+                root.set_tooltip_text(Some(&t!("sysinfo-tooltip-cpu", usage = usage)));
             }
         }
     }

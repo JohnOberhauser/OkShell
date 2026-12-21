@@ -1,4 +1,5 @@
 use okshell_config::schema::bars::NetworkUsageConfig;
+use okshell_i18n::t;
 use okshell_utils::network_usage::{NetworkUsage, format_rate, rate_percent};
 use okshell_utils::sys_info::spawn_network_usage_watcher;
 use relm4::gtk::prelude::*;
@@ -82,10 +83,10 @@ impl Component for NetworkUsageModel {
                     rate_percent(usage.download_rate, self.max_speed_mbps),
                     rate_percent(usage.upload_rate, self.max_speed_mbps),
                 );
-                root.set_tooltip_text(Some(&format!(
-                    "↓ {}  ↑ {}",
-                    format_rate(usage.download_rate),
-                    format_rate(usage.upload_rate)
+                root.set_tooltip_text(Some(&t!(
+                    "sysinfo-tooltip-network",
+                    download = format_rate(usage.download_rate),
+                    upload = format_rate(usage.upload_rate)
                 )));
             }
         }
