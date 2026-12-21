@@ -103,6 +103,8 @@ theme-color-scheme-section = Color scheme
 theme-customize-colors = Customize colors
 theme-customize-colors-description = Choose which of this scheme's colors are used where.
 theme-customize-colors-unavailable = Default and Wallpaper have no fixed set of colors to choose from.
+# Tooltip of the icon that marks the user's own color schemes.
+theme-custom-tooltip = Your own scheme
 theme-create = Make your own
 theme-create-description = Start a new scheme, or a copy of the selected one.
 theme-create-failed = The new scheme couldn't be saved. See the log for details.

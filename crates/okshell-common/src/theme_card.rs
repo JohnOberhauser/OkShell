@@ -1,10 +1,13 @@
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_i18n::t;
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::gdk;
 use relm4::gtk::glib::markup_escape_text;
+#[allow(deprecated)]
+use relm4::gtk::prelude::StyleContextExt;
 use relm4::gtk::prelude::{BoxExt, DrawingAreaExtManual, OrientableExt, WidgetExt};
 use relm4::prelude::FactoryComponent;
 use relm4::{FactorySender, gtk};
@@ -14,6 +17,8 @@ pub struct ThemeCardModel {
     pub theme: Themes,
     pub is_selected: bool,
     pub colors: Option<[String; 7]>,
+    /// Colors the custom theme icon to suit the card's own background.
+    custom_icon_css: gtk::CssProvider,
 }
 
 #[derive(Debug, Clone)]
@@ -160,6 +165,18 @@ impl FactoryComponent for ThemeCardModel {
                 },
             },
 
+            #[name = "custom_icon"]
+            add_overlay = &gtk::Image {
+                set_icon_name: Some("edit-symbolic"),
+                set_halign: gtk::Align::End,
+                set_valign: gtk::Align::End,
+                set_pixel_size: 16,
+                set_margin_end: 8,
+                set_margin_bottom: 8,
+                set_visible: matches!(self.theme, Themes::Custom(_)),
+                set_tooltip_text: Some(&t!("theme-custom-tooltip")),
+            },
+
             add_controller = gtk::GestureClick::builder().button(1).build() {
                 connect_released[sender] => move |_, _, _, _| {
                     sender.input(ThemeCardInput::Clicked);
@@ -179,6 +196,7 @@ impl FactoryComponent for ThemeCardModel {
             is_selected: theme == active_theme,
             theme,
             colors,
+            custom_icon_css: gtk::CssProvider::new(),
         }
     }
 
@@ -191,6 +209,13 @@ impl FactoryComponent for ThemeCardModel {
     ) -> Self::Widgets {
         let widgets = view_output!();
 
+        // Deprecated, but the only way to style a single widget with a color that
+        // isn't known in advance. The priority puts it above OkShell's stylesheet.
+        #[allow(deprecated)]
+        widgets
+            .custom_icon
+            .style_context()
+            .add_provider(&self.custom_icon_css, gtk::STYLE_PROVIDER_PRIORITY_USER + 1);
         self.set_draw_funcs(&widgets);
 
         widgets
@@ -239,6 +264,9 @@ impl ThemeCardModel {
                     let _ = cr.paint();
                 }
             });
+
+            self.custom_icon_css
+                .load_from_string(&format!("image {{ color: {}; }}", colors[1]));
 
             // Swatches
             let swatches = [
