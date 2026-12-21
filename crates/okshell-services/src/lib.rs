@@ -1,6 +1,8 @@
 mod networking;
+mod privacy;
 
 pub use networking::NetworkingService;
+pub use privacy::{PrivacyService, PrivacyState, SensorUsage};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tracing::{info, warn};
@@ -68,6 +70,9 @@ pub async fn init_services(
         .units(temperature_unit)
         .build();
 
+    PRIVACY_SERVICE
+        .set(PrivacyService::start(audio.clone(), hyprland.clone()))
+        .ok();
     AUDIO_SERVICE.set(audio).ok();
     BATTERY_SERVICE.set(Arc::new(battery)).ok();
     BLUETOOTH_SERVICE.set(Arc::new(bluetooth)).ok();
@@ -224,6 +229,15 @@ pub fn power_profile_service() -> Arc<PowerProfilesService> {
     POWER_PROFILE_SERVICE
         .get()
         .expect("PowerProfilesService not initialized")
+        .clone()
+}
+
+static PRIVACY_SERVICE: OnceLock<Arc<PrivacyService>> = OnceLock::new();
+
+pub fn privacy_service() -> Arc<PrivacyService> {
+    PRIVACY_SERVICE
+        .get()
+        .expect("PrivacyService not initialized")
         .clone()
 }
 

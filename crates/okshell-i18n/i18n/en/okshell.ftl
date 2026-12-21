@@ -317,6 +317,12 @@ network-usage-max-speed-description = Speed at which the indicator is full, in M
 bar-notifications-show-alert-dot = Show alert dot
 bar-notifications-show-alert-dot-description = Show a red dot on the icon while there are notifications.
 
+## Bar page: privacy widget
+
+bar-privacy-microphone = Show microphone use
+bar-privacy-camera = Show camera use
+bar-privacy-screen = Show screen capture
+
 ## Bar page: tray widget
 
 bar-tray-reverse-expand-direction = Reverse expand direction
@@ -616,6 +622,16 @@ sysinfo-battery-unknown = Unknown
 sysinfo-battery-hours-minutes = { $hours }h { $minutes }m
 sysinfo-battery-minutes = { $minutes }m
 
+## Privacy bar widget
+
+# $names lists apps, or for the screen, what is captured.
+privacy-tooltip-microphone = Microphone in use
+privacy-tooltip-microphone-names = Microphone in use: { $names }
+privacy-tooltip-camera = Camera in use
+privacy-tooltip-camera-names = Camera in use: { $names }
+privacy-tooltip-screen = Screen is being captured
+privacy-tooltip-screen-names = Being captured: { $names }
+
 ## System info bar widget tooltips
 
 # $usage is already formatted, e.g. "45%  62°C" or "12.3 / 32 GB (38%)".
@@ -771,6 +787,7 @@ bar-widget-network-usage = Network Usage
 bar-widget-night-light = Night Light
 bar-widget-notifications = Notifications
 bar-widget-power-profile = Power Profile
+bar-widget-privacy = Privacy
 bar-widget-quick-settings = Quick Settings
 bar-widget-reboot = Reboot
 bar-widget-recording-indicator = Recording Indicator

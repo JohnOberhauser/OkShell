@@ -17,6 +17,7 @@ use crate::bar_settings::network_usage_config::{
 use crate::bar_settings::notifications_config::{
     NotificationsConfigModel, NotificationsConfigOutput,
 };
+use crate::bar_settings::privacy_config::{PrivacyConfigModel, PrivacyConfigOutput};
 use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
@@ -44,6 +45,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
             | BarWidget::MediaInfo(_)
             | BarWidget::NetworkUsage(_)
             | BarWidget::Notifications(_)
+            | BarWidget::Privacy(_)
             | BarWidget::QuickSettings(_)
             | BarWidget::Spacer(_)
             | BarWidget::Tray(_)
@@ -106,6 +108,13 @@ pub(crate) fn build_config_page<M: 'static>(
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
                     NotificationsConfigOutput::Changed(c) => on_change(BarWidget::Notifications(c)),
+                }),
+        )),
+        BarWidget::Privacy(config) => Some(page(
+            PrivacyConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    PrivacyConfigOutput::Changed(c) => on_change(BarWidget::Privacy(c)),
                 }),
         )),
         BarWidget::QuickSettings(config) => Some(page(

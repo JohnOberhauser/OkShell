@@ -10,8 +10,9 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 futures.workspace = true
+rustix.workspace = true
 tokio.workspace = true
-tokio-stream.workspace = true
+tokio-stream = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 wayle-audio.workspace = true
 wayle-battery.workspace = true

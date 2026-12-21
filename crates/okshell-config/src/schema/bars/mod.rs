@@ -55,6 +55,7 @@ impl Default for Bars {
                     BarWidget::NightLight,
                     BarWidget::RemovableDisks,
                     BarWidget::Tray(TrayConfig::default()),
+                    BarWidget::Privacy(PrivacyConfig::default()),
                     BarWidget::RecordingIndicator,
                 ],
                 center_widgets: vec![

@@ -5,6 +5,7 @@ mod media_controls;
 mod media_info;
 mod network_usage;
 mod notifications;
+mod privacy;
 mod quick_settings;
 mod tray;
 
@@ -15,6 +16,7 @@ pub use media_controls::*;
 pub use media_info::*;
 pub use network_usage::*;
 pub use notifications::*;
+pub use privacy::*;
 pub use quick_settings::*;
 pub use tray::*;
 
@@ -52,6 +54,7 @@ widget_enum! {
         NightLight => "bar-widget-night-light",
         Notifications(NotificationsConfig) => "bar-widget-notifications",
         PowerProfile => "bar-widget-power-profile",
+        Privacy(PrivacyConfig) => "bar-widget-privacy",
         QuickSettings(QuickSettingsConfig) => "bar-widget-quick-settings",
         Reboot => "bar-widget-reboot",
         RecordingIndicator => "bar-widget-recording-indicator",

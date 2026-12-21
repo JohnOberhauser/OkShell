@@ -9,6 +9,7 @@ mod media_info_config;
 mod monitor_chip;
 pub(crate) mod network_usage_config;
 mod notifications_config;
+mod privacy_config;
 mod quick_settings_config;
 mod tray_config;
 mod widget_config;

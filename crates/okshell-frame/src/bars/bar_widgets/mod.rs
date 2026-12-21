@@ -25,6 +25,7 @@ pub(crate) mod network_usage;
 pub(crate) mod night_light;
 pub(crate) mod notifications;
 pub(crate) mod power_profile;
+pub(crate) mod privacy;
 pub(crate) mod quick_settings;
 pub(crate) mod reboot;
 pub(crate) mod recording_indicator;
