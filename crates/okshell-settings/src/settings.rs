@@ -1,6 +1,7 @@
 use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
 use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
 use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
+use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSettingsModel};
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::theme_settings::theme_settings::{
@@ -20,7 +21,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 7] = [
+const SECTIONS: [Section; 8] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -56,7 +57,16 @@ const SECTIONS: [Section; 7] = [
         label: || t!("night-light-page-title"),
         icon: "nightlight-symbolic",
     },
+    Section {
+        name: "network",
+        label: || t!("network-page-title"),
+        icon: "network-wireless-signal-excellent-symbolic",
+    },
 ];
+
+/// The first section that changes the system rather than OkShell's config.
+/// It and the ones after it are listed under their own heading.
+const FIRST_SYSTEM_SECTION: &str = "network";
 
 pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
@@ -66,12 +76,17 @@ pub(crate) struct SettingsWindowModel {
     bar_settings_controller: Controller<BarSettingsModel>,
     menu_settings_controller: Controller<MenuSettingsModel>,
     notification_settings_controller: Controller<NotificationSettingsModel>,
+    network_settings_controller: Controller<NetworkSettingsModel>,
+    /// The sidebar buttons, by section name.
+    section_buttons: Vec<(&'static str, gtk::ToggleButton)>,
 }
 
 #[derive(Debug)]
 pub(crate) enum SettingsWindowInput {
     /// A sidebar item was clicked (including the one already selected).
     SectionClicked(&'static str),
+    /// Switch to a section from outside the window.
+    ShowSection(&'static str),
 }
 
 #[derive(Debug)]
@@ -147,7 +162,7 @@ impl Component for SettingsWindowModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = SettingsWindowModel {
+        let mut model = SettingsWindowModel {
             general_settings_controller: GeneralSettingsModel::builder()
                 .launch(GeneralSettingsInit {})
                 .detach(),
@@ -169,6 +184,8 @@ impl Component for SettingsWindowModel {
             notification_settings_controller: NotificationSettingsModel::builder()
                 .launch(NotificationSettingsInit {})
                 .detach(),
+            network_settings_controller: NetworkSettingsModel::builder().launch(()).detach(),
+            section_buttons: Vec::new(),
         };
 
         let widgets = view_output!();
@@ -184,6 +201,17 @@ impl Component for SettingsWindowModel {
         // The first button is the radio group leader and starts active.
         let mut group_leader: Option<gtk::ToggleButton> = None;
         for section in &SECTIONS {
+            if section.name == FIRST_SYSTEM_SECTION {
+                let divider = gtk::Separator::new(gtk::Orientation::Horizontal);
+                divider.set_margin_top(8);
+                widgets.sidebar_buttons.append(&divider);
+
+                let heading = gtk::Label::new(Some(&t!("settings-system-group")));
+                heading.set_css_classes(&["label-small", "settings-sidebar-heading"]);
+                heading.set_halign(gtk::Align::Start);
+                widgets.sidebar_buttons.append(&heading);
+            }
+
             let button = sidebar_button(&(section.label)(), section.icon);
             button.set_group(group_leader.as_ref());
 
@@ -202,6 +230,7 @@ impl Component for SettingsWindowModel {
             });
 
             widgets.sidebar_buttons.append(&button);
+            model.section_buttons.push((section.name, button.clone()));
             if group_leader.is_none() {
                 button.set_active(true);
                 group_leader = Some(button);
@@ -226,7 +255,17 @@ impl Component for SettingsWindowModel {
                 self.theme_settings_controller
                     .emit(ThemeSettingsInput::ResetNavigation);
             }
+            SettingsWindowInput::SectionClicked("network") => {
+                self.network_settings_controller
+                    .emit(NetworkSettingsInput::ResetNavigation);
+            }
             SettingsWindowInput::SectionClicked(_) => {}
+            SettingsWindowInput::ShowSection(name) => {
+                if let Some((_, button)) = self.section_buttons.iter().find(|(n, _)| *n == name) {
+                    // Same as clicking it, so it also goes to the first page.
+                    button.emit_clicked();
+                }
+            }
         }
     }
 }
@@ -250,6 +289,7 @@ impl SettingsWindowModel {
                 .widget()
                 .clone()
                 .upcast(),
+            "network" => self.network_settings_controller.widget().clone().upcast(),
             other => unreachable!("no settings page for sidebar section {other:?}"),
         }
     }

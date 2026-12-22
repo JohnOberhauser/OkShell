@@ -50,7 +50,7 @@ pub fn set_network_icon(image: &gtk::Image) {
     }
 }
 
-fn get_wifi_icon(network: &Arc<NetworkService>) -> Option<&'static str> {
+pub fn get_wifi_icon(network: &Arc<NetworkService>) -> Option<&'static str> {
     if let Some(wifi) = network.wifi.get() {
         if !wifi.enabled.get() {
             return Some("network-wireless-disabled-symbolic");
@@ -174,7 +174,7 @@ pub fn set_network_label(label: &gtk::Label) {
     }
 }
 
-fn get_wifi_label(network: &Arc<NetworkService>) -> Option<String> {
+pub fn get_wifi_label(network: &Arc<NetworkService>) -> Option<String> {
     if let Some(wifi) = network.wifi.get() {
         if !wifi.enabled.get() {
             return Some(t!("network-not-connected"));

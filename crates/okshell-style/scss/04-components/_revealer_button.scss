@@ -15,3 +15,9 @@ image.revealer-button-icon-label-icon {
 .revealer-button-content.revealed {
     opacity: 1;
 }
+
+// The network menu's wired connection: looks like the revealer buttons around
+// it, but can't be clicked.
+.network-wired-row {
+    padding: var(--padding-md);
+}

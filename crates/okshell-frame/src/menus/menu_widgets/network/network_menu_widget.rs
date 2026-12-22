@@ -1,3 +1,4 @@
+use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
@@ -6,6 +7,7 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 };
 use crate::menus::menu_widgets::network::network_revealed_content::{
     NetworkRevealedContentInit, NetworkRevealedContentInput, NetworkRevealedContentModel,
+    NetworkRevealedContentOutput,
 };
 use okshell_common::WatcherToken;
 use okshell_config::schema::menus::NetworkMenuWidgetConfig;
@@ -16,6 +18,7 @@ use okshell_utils::network::{
     spawn_wifi_watcher, spawn_wired_watcher, spawn_wireguard_tunnels_watcher,
     spawn_wireguard_watcher,
 };
+use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
@@ -42,12 +45,15 @@ pub(crate) enum NetworkMenuWidgetInput {
     RevealerRowRevealed,
     RevealerRowHidden,
     ActionButtonClicked,
+    OpenSettingsClicked,
     ResetChildren,
     ParentRevealChanged(bool),
 }
 
 #[derive(Debug)]
-pub(crate) enum NetworkMenuWidgetOutput {}
+pub(crate) enum NetworkMenuWidgetOutput {
+    CloseMenu,
+}
 
 pub(crate) struct NetworkMenuWidgetInit {
     pub config: NetworkMenuWidgetConfig,
@@ -99,7 +105,11 @@ impl Component for NetworkMenuWidgetModel {
 
         let network_revealed_content = NetworkRevealedContentModel::builder()
             .launch(NetworkRevealedContentInit {})
-            .detach();
+            .forward(sender.input_sender(), |msg| match msg {
+                NetworkRevealedContentOutput::OpenSettings => {
+                    NetworkMenuWidgetInput::OpenSettingsClicked
+                }
+            });
 
         let revealer_row =
             RevealerRowModel::<RevealerRowLabelModel, NetworkRevealedContentModel>::builder()
@@ -208,6 +218,12 @@ impl Component for NetworkMenuWidgetModel {
                         let _ = networking.set_enabled(enable).await;
                     });
                 }
+            }
+            NetworkMenuWidgetInput::OpenSettingsClicked => {
+                let _ = sender.output(NetworkMenuWidgetOutput::CloseMenu);
+                okshell_settings::open_network_settings();
+                // If it was already open, it may be on another workspace.
+                hyprland_focus::focus_class(SETTINGS_CLASS);
             }
             NetworkMenuWidgetInput::ResetChildren => {
                 self.scan_token.reset();

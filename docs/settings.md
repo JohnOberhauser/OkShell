@@ -18,6 +18,11 @@ You can also edit the yaml config file directly in `~/.config/okshell/profiles/d
 The default.yaml file is created automatically after changing any setting. If you have not changed a setting yet, it will not exist.
 :::
 
+### Network
+
+Settings -> Network shows the details of the current connection, and lets you manage saved networks and WireGuard connections.
+These settings belong to NetworkManager, so they are not part of the yaml config or its profiles.
+
 ### Profiles
 
 If you want to experiment with different settings, you can create multiple profiles.

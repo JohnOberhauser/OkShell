@@ -438,6 +438,41 @@ night-light-turn-on-description = 24-hour time the night light turns on.
 night-light-turn-off = Turn off
 night-light-turn-off-description = 24-hour time the night light turns off. Can be earlier than the on time, for overnight.
 
+## Network page
+
+network-page-title = Network
+# Sidebar heading above the pages that change the system, not OkShell itself.
+settings-system-group = System
+network-settings-status-section = Status
+network-settings-ipv4 = IPv4 address
+network-settings-ipv6 = IPv6 address
+network-settings-gateway = Gateway
+network-settings-dns = DNS
+network-settings-mac = MAC address
+network-settings-speed = Link speed
+network-settings-speed-value = { $speed } Mbit/s
+network-settings-saved-section = Saved networks
+network-settings-no-saved = No saved networks
+network-settings-connected = Connected
+network-settings-wireguard-section = WireGuard
+network-settings-no-wireguard = No WireGuard connections
+network-settings-import-failed = That file couldn't be imported.
+network-settings-advanced = Advanced settings
+network-settings-advanced-description = Opens NetworkManager's connection editor.
+network-settings-advanced-open = Open
+network-settings-autoconnect = Connect automatically
+network-settings-autoconnect-description = Connect to this network whenever it's available.
+network-settings-change-password = Change password
+network-settings-new-password = New password
+network-settings-save-password = Save
+network-settings-password-saved = Saved. It's used the next time this network connects.
+network-settings-password-failed = The password couldn't be saved. Wi-Fi passwords usually have 8 to 63 characters.
+network-settings-forget = Forget
+network-settings-forget-confirm = Forget this network?
+network-settings-load-failed = This network's settings couldn't be loaded.
+network-settings-save-failed = The change couldn't be saved.
+network-settings-forget-failed = This network couldn't be removed.
+
 ## Power actions (bar buttons and quick actions)
 
 power-logout-confirm = Are you sure you want to log out?
@@ -520,6 +555,7 @@ network-password = Password
 network-error-connecting = Error Connecting
 network-no-connection = No Connection
 network-active-network = Active Network
+network-open-settings = Network settings
 network-wireguard-connections = Wireguard Connections
 network-import-from-file = Import from file
 network-no-wireguard-connections = No Available WG Connections

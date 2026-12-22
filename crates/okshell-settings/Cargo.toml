@@ -10,12 +10,16 @@ license.workspace = true
 [dependencies]
 dirs.workspace = true
 fontconfig.workspace = true
+futures.workspace = true
 okshell-cache.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
 okshell-i18n.workspace = true
 okshell-matugen.workspace = true
+okshell-services.workspace = true
 okshell-style.workspace = true
 reactive_graph.workspace = true
 relm4.workspace = true
+tokio.workspace = true
 tracing.workspace = true
+wayle-network.workspace = true

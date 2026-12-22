@@ -20,9 +20,10 @@ use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
 use okshell_i18n::t;
+use okshell_services::network_profiles::import_wireguard;
 use okshell_services::network_service;
 use okshell_utils::network::{
-    get_wifi_icon_for_strength, set_network_icon, set_network_label,
+    get_wifi_icon, get_wifi_icon_for_strength, get_wifi_label,
     spawn_available_wifi_networks_watcher, spawn_network_watcher, spawn_wifi_watcher,
     spawn_wired_watcher, spawn_wireguard_tunnels_watcher, spawn_wireguard_watcher,
 };
@@ -31,7 +32,9 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::gtk::{Justification, RevealerTransitionType};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::sync::Arc;
+use tracing::error;
 use wayle_network::core::access_point::{AccessPoint, Ssid};
+use wayle_network::types::states::NetworkStatus;
 use wayle_network::wireguard::WireGuardTunnel;
 
 pub(crate) struct NetworkRevealedContentModel {
@@ -42,6 +45,8 @@ pub(crate) struct NetworkRevealedContentModel {
     wifi_watcher_token: WatcherToken,
     wired_watcher_token: WatcherToken,
     wireguard_watcher_token: WatcherToken,
+    wifi_connected: bool,
+    wired_connected: bool,
     available_network_count: i16,
     available_wg_count: i16,
     scanning: bool,
@@ -57,7 +62,9 @@ pub(crate) enum NetworkRevealedContentInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum NetworkRevealedContentOutput {}
+pub(crate) enum NetworkRevealedContentOutput {
+    OpenSettings,
+}
 
 pub(crate) struct NetworkRevealedContentInit {}
 
@@ -84,19 +91,78 @@ impl Component for NetworkRevealedContentModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 10,
 
-            #[name = "active_network_container"]
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 10,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold-variant",
-                    set_label: &t!("network-active-network"),
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 10,
                     set_hexpand: true,
-                    set_justify: Justification::Center,
+                    set_halign: gtk::Align::Center,
+
+                    gtk::Box {
+                        set_width_request: 30,
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-large-bold-variant",
+                        set_label: &t!("network-active-network"),
+                        set_justify: Justification::Center,
+                    },
+
+                    gtk::Button {
+                        add_css_class: "ok-button-surface",
+                        set_tooltip_text: Some(&t!("network-open-settings")),
+                        connect_clicked[sender] => move |_| {
+                            let _ = sender.output(NetworkRevealedContentOutput::OpenSettings);
+                        },
+
+                        gtk::Image {
+                            set_hexpand: true,
+                            set_vexpand: true,
+                            set_halign: gtk::Align::Center,
+                            set_valign: gtk::Align::Center,
+                            set_icon_name: Some("settings-symbolic"),
+                        }
+                    },
                 },
 
-                model.active_network_button.widget().clone() {}
+                gtk::Label {
+                    add_css_class: "label-medium",
+                    set_label: &t!("network-not-connected"),
+                    set_hexpand: true,
+                    set_justify: Justification::Center,
+                    #[watch]
+                    set_visible: !model.wifi_connected && !model.wired_connected,
+                },
+
+                // Not a button: a disconnected cable has no way to
+                // reconnect from here.
+                gtk::Box {
+                    add_css_class: "network-wired-row",
+                    #[watch]
+                    set_visible: model.wired_connected,
+
+                    gtk::Image {
+                        add_css_class: "revealer-button-icon-label-icon",
+                        set_margin_end: 12,
+                        set_icon_name: Some("network-wired-symbolic"),
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-small",
+                        set_label: &t!("network-wired"),
+                        set_halign: gtk::Align::Start,
+                        set_hexpand: true,
+                    },
+                },
+
+                #[local_ref]
+                active_network_widget -> gtk::Box {
+                    #[watch]
+                    set_visible: model.wifi_connected,
+                },
             },
 
             gtk::Box {
@@ -317,11 +383,14 @@ impl Component for NetworkRevealedContentModel {
             wifi_watcher_token: WatcherToken::new(),
             wired_watcher_token: WatcherToken::new(),
             wireguard_watcher_token: WatcherToken::new(),
+            wifi_connected: false,
+            wired_connected: false,
             available_network_count: 0,
             available_wg_count: 0,
             scanning: false,
         };
 
+        let active_network_widget = model.active_network_button.widget();
         let widgets = view_output!();
 
         ComponentParts { model, widgets }
@@ -339,13 +408,23 @@ impl Component for NetworkRevealedContentModel {
                 let network = network_service();
                 let wifi = network.wifi.get();
                 let wifi_exists = wifi.is_some();
-                let has_ssid = wifi.map(|w| w.ssid.get().is_some()).unwrap_or(false);
+                self.wifi_connected = wifi.is_some_and(|w| w.ssid.get().is_some());
+                self.wired_connected = network
+                    .wired
+                    .get()
+                    .is_some_and(|w| w.connectivity.get() == NetworkStatus::Connected);
 
-                widgets
-                    .active_network_container
-                    .set_visible(wifi_exists && has_ssid);
-                set_network_label(&self.active_network_button.model().content.widgets().label);
-                set_network_icon(&self.active_network_button.model().content.widgets().image);
+                // Always about Wi-Fi, even while wired is the primary
+                // connection: the button's action disconnects Wi-Fi.
+                let button = self.active_network_button.model();
+                if let Some(label) = get_wifi_label(&network) {
+                    button.content.widgets().label.set_label(&label);
+                }
+                button
+                    .content
+                    .widgets()
+                    .image
+                    .set_icon_name(get_wifi_icon(&network));
 
                 widgets
                     .available_networks_container
@@ -427,42 +506,9 @@ impl Component for NetworkRevealedContentModel {
                         if let Ok(file) = result {
                             if let Some(path) = file.path() {
                                 tokio::spawn(async move {
-                                    // The commit for wireguard in wayle-services doesn't work
-                                    // for importing yet.  When it does, switch to using that instead
-                                    // of nmcli.  Or maybe just keep this since we know it works?
-                                    let _ = tokio::process::Command::new("nmcli")
-                                        .args([
-                                            "connection",
-                                            "import",
-                                            "type",
-                                            "wireguard",
-                                            "file",
-                                            &path.to_string_lossy(),
-                                        ])
-                                        .output()
-                                        .await;
-
-                                    // let Some(wg) = network_service().wireguard.get() else {
-                                    //     return;
-                                    // };
-
-                                    // let name = path
-                                    //     .file_stem()
-                                    //     .and_then(|s| s.to_str())
-                                    //     .unwrap_or("wireguard");
-
-                                    // let content = match tokio::fs::read_to_string(&path).await {
-                                    //     Ok(c) => c,
-                                    //     Err(e) => {
-                                    //         tracing::error!(
-                                    //             "Failed to read {}: {e}",
-                                    //             path.display()
-                                    //         );
-                                    //         return;
-                                    //     }
-                                    // };
-
-                                    // let result = wg.import(name, content.as_str()).await;
+                                    if let Err(e) = import_wireguard(&path).await {
+                                        error!(error = %e, "cannot import WireGuard config");
+                                    }
                                 });
                             }
                         }

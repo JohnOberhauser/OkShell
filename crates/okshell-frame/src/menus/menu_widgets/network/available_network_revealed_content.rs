@@ -1,12 +1,12 @@
 use okshell_i18n::t;
+use okshell_services::network_profiles::connect_wifi;
 use okshell_services::network_service;
 use okshell_utils::key_mode::wire_entry_focus;
 use relm4::gtk::Justification;
-use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use std::ops::Not;
 use std::sync::Arc;
+use tracing::warn;
 use wayle_network::core::access_point::{AccessPoint, SecurityType};
 
 #[derive(Debug, Clone)]
@@ -15,13 +15,14 @@ pub(crate) struct AvailableNetworkRevealedContentModel {
     connecting: bool,
     error: bool,
     show_password: bool,
+    /// Shown for new networks, and for saved ones once connecting fails, in
+    /// case their password changed.
     show_password_entry: bool,
 }
 
 #[derive(Debug)]
 pub(crate) enum AvailableNetworkRevealedContentInput {
     Connect,
-    ErrorConnecting,
     TogglePasswordVisibility,
     Reset,
 }
@@ -34,7 +35,10 @@ pub(crate) struct AvailableNetworkRevealedContentInit {
 }
 
 #[derive(Debug)]
-pub(crate) enum AvailableNetworkRevealedContentCommandOutput {}
+pub(crate) enum AvailableNetworkRevealedContentCommandOutput {
+    /// Whether connecting succeeded.
+    ConnectFinished(bool),
+}
 
 #[relm4::component(pub)]
 impl Component for AvailableNetworkRevealedContentModel {
@@ -109,18 +113,8 @@ impl Component for AvailableNetworkRevealedContentModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let network = network_service();
-        let ssid = params.access_point.ssid.get().clone();
-
-        let has_security = params.access_point.security.get() != SecurityType::None;
-
-        let is_saved = network
-            .settings
-            .connections_for_ssid(&ssid)
-            .is_empty()
-            .not();
-
-        let show_password_entry = !is_saved && has_security;
+        let show_password_entry =
+            has_security(&params.access_point) && !is_saved(&params.access_point);
 
         let model = AvailableNetworkRevealedContentModel {
             access_point: params.access_point,
@@ -149,37 +143,25 @@ impl Component for AvailableNetworkRevealedContentModel {
                 if self.connecting {
                     return;
                 }
-                let network = network_service();
-                if let Some(wifi) = network.wifi.get() {
-                    let password = if !self.show_password_entry {
-                        None
-                    } else {
-                        Some(widgets.password_entry.text().to_string())
-                    };
-                    let object_path = self.access_point.object_path().clone();
-                    let sender_clone = sender.clone();
-                    self.connecting = true;
-                    self.error = false;
-                    tokio::spawn(async move {
-                        match wifi.connect(object_path, password).await {
-                            Ok(_) => {
-                                // this widget should be removed upon success, so do nothing here
-                            }
-                            Err(_) => {
-                                glib::idle_add_once(move || {
-                                    sender_clone.input(
-                                        AvailableNetworkRevealedContentInput::ErrorConnecting,
-                                    );
-                                });
-                            }
-                        }
-                    });
-                }
-            }
-            AvailableNetworkRevealedContentInput::ErrorConnecting => {
-                self.connecting = false;
-                self.error = true;
-                widgets.password_entry.set_text("");
+                let text = widgets.password_entry.text().to_string();
+                // Left empty for a saved network, try the saved password again.
+                let password = if !self.show_password_entry
+                    || (text.is_empty() && is_saved(&self.access_point))
+                {
+                    None
+                } else {
+                    Some(text)
+                };
+                let access_point = self.access_point.clone();
+                self.connecting = true;
+                self.error = false;
+                sender.oneshot_command(async move {
+                    let result = connect_wifi(&access_point, password).await;
+                    if let Err(e) = &result {
+                        warn!(error = %e, "cannot connect to Wi-Fi network");
+                    }
+                    AvailableNetworkRevealedContentCommandOutput::ConnectFinished(result.is_ok())
+                });
             }
             AvailableNetworkRevealedContentInput::TogglePasswordVisibility => {
                 self.show_password = !self.show_password;
@@ -194,4 +176,35 @@ impl Component for AvailableNetworkRevealedContentModel {
 
         self.update_view(widgets, sender);
     }
+
+    fn update_cmd_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::CommandOutput,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match message {
+            AvailableNetworkRevealedContentCommandOutput::ConnectFinished(connected) => {
+                self.connecting = false;
+                self.error = !connected;
+                self.show_password_entry = has_security(&self.access_point)
+                    && (!connected || !is_saved(&self.access_point));
+                widgets.password_entry.set_text("");
+            }
+        }
+
+        self.update_view(widgets, sender);
+    }
+}
+
+fn has_security(access_point: &AccessPoint) -> bool {
+    access_point.security.get() != SecurityType::None
+}
+
+fn is_saved(access_point: &AccessPoint) -> bool {
+    !network_service()
+        .settings
+        .connections_for_ssid(&access_point.ssid.get())
+        .is_empty()
 }

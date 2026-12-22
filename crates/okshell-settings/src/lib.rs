@@ -1,4 +1,4 @@
-use crate::settings::{SettingsWindowInit, SettingsWindowModel};
+use crate::settings::{SettingsWindowInit, SettingsWindowInput, SettingsWindowModel};
 use relm4::gtk::prelude::{GtkWindowExt, WidgetExt};
 use relm4::{Component, ComponentController};
 use std::cell::RefCell;
@@ -6,6 +6,7 @@ use std::cell::RefCell;
 mod bar_settings;
 mod general_settings;
 mod menu_settings;
+mod network_settings;
 mod night_light_settings;
 mod notification_settings;
 mod reorder_list;
@@ -39,6 +40,16 @@ pub fn open_settings() {
 
     SETTINGS_ROOT.with(|w| {
         *w.borrow_mut() = Some(controller);
+    });
+}
+
+/// Opens the settings window on its network page.
+pub fn open_network_settings() {
+    open_settings();
+    SETTINGS_ROOT.with(|w| {
+        if let Some(c) = w.borrow().as_ref() {
+            c.emit(SettingsWindowInput::ShowSection("network"));
+        }
     });
 }
 

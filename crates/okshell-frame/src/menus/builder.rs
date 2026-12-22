@@ -24,7 +24,7 @@ use crate::menus::menu_widgets::media_player::media_players::{
     MediaPlayersInit, MediaPlayersModel,
 };
 use crate::menus::menu_widgets::network::network_menu_widget::{
-    NetworkMenuWidgetInit, NetworkMenuWidgetModel,
+    NetworkMenuWidgetInit, NetworkMenuWidgetModel, NetworkMenuWidgetOutput,
 };
 use crate::menus::menu_widgets::notifications::notifications::{
     NotificationsInit, NotificationsModel, NotificationsOutput,
@@ -141,7 +141,9 @@ pub fn build_widget(
                 .launch(NetworkMenuWidgetInit {
                     config: config.clone(),
                 })
-                .detach(),
+                .forward(sender.output_sender(), |msg| match msg {
+                    NetworkMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
+                }),
         ),
         MenuWidget::NetworkUsage(config) => Box::new(
             NetworkUsageModel::builder()
