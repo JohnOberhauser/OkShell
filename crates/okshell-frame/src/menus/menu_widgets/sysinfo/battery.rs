@@ -21,6 +21,7 @@ pub(crate) struct BatteryModel {
     icon_name: &'static str,
     charge_label: String,
     status_label: String,
+    power_title: String,
     power_label: String,
     time_title: String,
     /// `None` when there is no estimate, e.g. while fully charged.
@@ -131,7 +132,8 @@ impl Component for BatteryModel {
 
                     gtk::Label {
                         add_css_class: "label-medium-bold",
-                        set_label: &t!("sysinfo-battery-power"),
+                        #[watch]
+                        set_label: model.power_title.as_str(),
                         set_margin_end: 12,
                     },
 
@@ -182,6 +184,7 @@ impl Component for BatteryModel {
             icon_name: get_battery_icon(0.0),
             charge_label: String::new(),
             status_label: String::new(),
+            power_title: String::new(),
             power_label: String::new(),
             time_title: String::new(),
             time_label: None,
@@ -231,6 +234,12 @@ impl BatteryModel {
             _ => get_battery_icon(percent),
         };
         self.charge_label = format!("{:.0}%", percent);
+        self.power_title = match state {
+            DeviceState::Charging => t!("sysinfo-battery-charge-rate"),
+            DeviceState::Discharging | DeviceState::Empty => t!("sysinfo-battery-power-draw"),
+            // Neither charging nor discharging, so the rate has no direction.
+            _ => t!("sysinfo-battery-power"),
+        };
         self.power_label = format!("{:.1} W", battery.energy_rate.get().abs());
         self.status_label = match state {
             DeviceState::Charging => t!("sysinfo-battery-charging"),

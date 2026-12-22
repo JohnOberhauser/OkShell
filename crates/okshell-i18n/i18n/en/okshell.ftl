@@ -608,6 +608,10 @@ sysinfo-upload = Upload:
 sysinfo-battery = Battery
 sysinfo-battery-charge = Charge:
 sysinfo-battery-status = Status:
+# The battery's wattage: draw while discharging, charge rate while charging,
+# and plain power otherwise, e.g. when fully charged.
+sysinfo-battery-power-draw = Power draw:
+sysinfo-battery-charge-rate = Charge rate:
 sysinfo-battery-power = Power:
 sysinfo-battery-time-left = Time left:
 sysinfo-battery-time-to-full = Until full:
