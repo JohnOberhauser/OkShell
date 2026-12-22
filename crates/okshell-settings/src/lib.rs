@@ -15,6 +15,7 @@ mod rows;
 pub mod settings;
 mod settings_clamp;
 mod settings_navigator;
+mod sound_settings;
 mod theme_settings;
 mod wallpaper_settings;
 mod widget_row;
@@ -53,6 +54,11 @@ pub fn open_network_settings() {
 /// Opens the settings window on its Bluetooth page.
 pub fn open_bluetooth_settings() {
     open_section("bluetooth");
+}
+
+/// Opens the settings window on its sound page.
+pub fn open_sound_settings() {
+    open_section("sound");
 }
 
 fn open_section(name: &'static str) {

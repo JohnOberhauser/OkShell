@@ -7,6 +7,7 @@ use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, M
 use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSettingsModel};
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
+use crate::sound_settings::sound_settings::SoundSettingsModel;
 use crate::theme_settings::theme_settings::{
     ThemeSettingsInit, ThemeSettingsInput, ThemeSettingsModel,
 };
@@ -24,7 +25,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 9] = [
+const SECTIONS: [Section; 10] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -70,6 +71,11 @@ const SECTIONS: [Section; 9] = [
         label: || t!("bluetooth-title"),
         icon: "bluetooth-active-symbolic",
     },
+    Section {
+        name: "sound",
+        label: || t!("sound-settings-title"),
+        icon: "audio-volume-high-symbolic",
+    },
 ];
 
 /// The first section that changes the system rather than OkShell's config.
@@ -86,6 +92,7 @@ pub(crate) struct SettingsWindowModel {
     notification_settings_controller: Controller<NotificationSettingsModel>,
     network_settings_controller: Controller<NetworkSettingsModel>,
     bluetooth_settings_controller: Controller<BluetoothSettingsModel>,
+    sound_settings_controller: Controller<SoundSettingsModel>,
     /// The sidebar buttons, by section name.
     section_buttons: Vec<(&'static str, gtk::ToggleButton)>,
 }
@@ -195,6 +202,7 @@ impl Component for SettingsWindowModel {
                 .detach(),
             network_settings_controller: NetworkSettingsModel::builder().launch(()).detach(),
             bluetooth_settings_controller: BluetoothSettingsModel::builder().launch(()).detach(),
+            sound_settings_controller: SoundSettingsModel::builder().launch(()).detach(),
             section_buttons: Vec::new(),
         };
 
@@ -305,6 +313,7 @@ impl SettingsWindowModel {
                 .upcast(),
             "network" => self.network_settings_controller.widget().clone().upcast(),
             "bluetooth" => self.bluetooth_settings_controller.widget().clone().upcast(),
+            "sound" => self.sound_settings_controller.widget().clone().upcast(),
             other => unreachable!("no settings page for sidebar section {other:?}"),
         }
     }

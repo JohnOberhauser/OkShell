@@ -2,6 +2,7 @@ use gtk4::gdk;
 use gtk4::prelude::{BoxExt, GtkWindowExt, OrientableExt, RangeExt, WidgetExt};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_common::WatcherToken;
+use okshell_services::audio_devices::volume_level;
 use okshell_services::audio_service;
 use okshell_utils::audio::{
     get_audio_out_icon, spawn_default_output_watcher, spawn_output_device_volume_mute_watcher,
@@ -117,7 +118,7 @@ impl Component for VolumeOsdModel {
         match message {
             VolumeOsdInput::UpdateDevice(device) => {
                 self.icon_name = get_audio_out_icon(&device).to_string();
-                self.slider_value = device.volume.get().average();
+                self.slider_value = volume_level(&device.volume.get());
 
                 let token = self.hide_token.reset();
                 sender.command(|out, shutdown| {

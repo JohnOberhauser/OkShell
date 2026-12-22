@@ -68,3 +68,12 @@ pub(crate) fn nav_row(
     button.connect_clicked(move |_| on_click());
     button
 }
+
+/// A title with a control at the end.
+pub(crate) fn control_row(title: &str, control: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    row.add_css_class("settings-row");
+    row.append(&title_label(title));
+    row.append(control);
+    row
+}

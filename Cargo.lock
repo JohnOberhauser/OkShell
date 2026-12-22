@@ -3630,6 +3630,8 @@ dependencies = [
  "anyhow",
  "futures",
  "rustix 1.1.6",
+ "serde",
+ "serde_json",
  "tokio",
  "tokio-stream",
  "tracing",
@@ -3685,6 +3687,7 @@ dependencies = [
  "relm4",
  "tokio",
  "tracing",
+ "wayle-audio",
  "wayle-bluetooth",
  "wayle-network",
 ]

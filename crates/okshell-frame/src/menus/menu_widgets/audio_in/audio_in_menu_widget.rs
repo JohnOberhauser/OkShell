@@ -1,3 +1,4 @@
+use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
@@ -6,18 +7,20 @@ use crate::common_widgets::revealer_row::revealer_row_slider::{
 };
 use crate::menus::menu_widgets::audio_in::audio_in_revealed_content::{
     AudioInRevealedContentInit, AudioInRevealedContentInput, AudioInRevealedContentModel,
+    AudioInRevealedContentOutput,
 };
 use okshell_common::WatcherToken;
 use okshell_config::schema::menus::AudioInputMenuWidgetConfig;
+use okshell_services::audio_devices::{volume_level, with_level};
 use okshell_services::audio_service;
 use okshell_utils::audio::{
     get_audio_in_icon, spawn_default_input_watcher, spawn_input_device_volume_mute_watcher,
 };
+use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::sync::Arc;
 use wayle_audio::core::device::input::InputDevice;
-use wayle_audio::volume::types::Volume;
 
 pub(crate) struct AudioInMenuWidgetModel {
     always_expanded: bool,
@@ -28,6 +31,7 @@ pub(crate) struct AudioInMenuWidgetModel {
 #[derive(Debug)]
 pub(crate) enum AudioInMenuWidgetInput {
     ActionButtonClicked,
+    OpenSettingsClicked,
     RevealerRowRevealed,
     RevealerRowHidden,
     ParentRevealChanged(bool),
@@ -36,7 +40,9 @@ pub(crate) enum AudioInMenuWidgetInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum AudioInMenuWidgetOutput {}
+pub(crate) enum AudioInMenuWidgetOutput {
+    CloseMenu,
+}
 
 pub(crate) struct AudioInMenuWidgetInit {
     pub config: AudioInputMenuWidgetConfig,
@@ -83,7 +89,11 @@ impl Component for AudioInMenuWidgetModel {
 
         let revealed_content = AudioInRevealedContentModel::builder()
             .launch(AudioInRevealedContentInit {})
-            .detach();
+            .forward(sender.input_sender(), |msg| match msg {
+                AudioInRevealedContentOutput::OpenSettings => {
+                    AudioInMenuWidgetInput::OpenSettingsClicked
+                }
+            });
 
         let revealer_row =
             RevealerRowModel::<RevealerRowSliderModel, AudioInRevealedContentModel>::builder()
@@ -117,10 +127,16 @@ impl Component for AudioInMenuWidgetModel {
         &mut self,
         _widgets: &mut Self::Widgets,
         message: Self::Input,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
+            AudioInMenuWidgetInput::OpenSettingsClicked => {
+                let _ = sender.output(AudioInMenuWidgetOutput::CloseMenu);
+                okshell_settings::open_sound_settings();
+                // If it was already open, it may be on another workspace.
+                hyprland_focus::focus_class(SETTINGS_CLASS);
+            }
             AudioInMenuWidgetInput::ActionButtonClicked => {
                 if let Some(default) = audio_service().default_input.get() {
                     tokio::spawn(async move {
@@ -156,14 +172,16 @@ impl Component for AudioInMenuWidgetModel {
                 self.revealer_row
                     .model()
                     .content
-                    .emit(RevealerRowSliderInput::SetValue(
-                        device.volume.get().average(),
-                    ))
+                    .emit(RevealerRowSliderInput::SetValue(volume_level(
+                        &device.volume.get(),
+                    )))
             }
             AudioInMenuWidgetInput::SetVolume(volume) => {
                 if let Some(default) = audio_service().default_input.get() {
                     tokio::spawn(async move {
-                        let _ = default.set_volume(Volume::stereo(volume, volume)).await;
+                        let _ = default
+                            .set_volume(with_level(&default.volume.get(), volume))
+                            .await;
                     });
                 }
             }

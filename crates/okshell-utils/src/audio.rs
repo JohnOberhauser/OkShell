@@ -1,4 +1,5 @@
 use okshell_common::{watch, watch_cancellable};
+use okshell_services::audio_devices::{volume_level, with_level};
 use okshell_services::audio_service;
 use okshell_sounds::play_audio_volume_change;
 use relm4::{Component, ComponentSender};
@@ -6,13 +7,12 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use wayle_audio::core::device::input::InputDevice;
 use wayle_audio::core::device::output::OutputDevice;
-use wayle_audio::volume::types::Volume;
 
 pub fn get_audio_out_icon(device: &Arc<OutputDevice>) -> &'static str {
     if device.muted.get() {
         return "audio-volume-muted-symbolic";
     }
-    let percentage = device.volume.get().average_percentage().round() as u16;
+    let percentage = (volume_level(&device.volume.get()) * 100.0).round() as u16;
     if percentage > 66 {
         "audio-volume-high-symbolic"
     } else if percentage > 33 {
@@ -28,7 +28,7 @@ pub fn get_audio_in_icon(device: &Arc<InputDevice>) -> &'static str {
     if device.muted.get() {
         return "microphone-sensitivity-muted-symbolic";
     }
-    let percentage = device.volume.get().average_percentage().round() as u16;
+    let percentage = (volume_level(&device.volume.get()) * 100.0).round() as u16;
     if percentage > 66 {
         "microphone-sensitivity-high-symbolic"
     } else if percentage > 33 {
@@ -44,9 +44,9 @@ pub async fn increase_output_volume() {
     if let Some(output) = audio_service().default_output.get() {
         let current_volume = output.volume.get();
         let max_volume: f64 = 1.0;
-        let new_volume = max_volume.min(current_volume.average() + 0.05);
+        let new_volume = max_volume.min(volume_level(&current_volume) + 0.05);
         let _ = output
-            .set_volume(Volume::stereo(new_volume, new_volume))
+            .set_volume(with_level(&current_volume, new_volume))
             .await;
     }
     play_audio_volume_change();
@@ -56,9 +56,9 @@ pub async fn decrease_output_volume() {
     if let Some(output) = audio_service().default_output.get() {
         let current_volume = output.volume.get();
         let min_volume: f64 = 0.0;
-        let new_volume = min_volume.max(current_volume.average() - 0.05);
+        let new_volume = min_volume.max(volume_level(&current_volume) - 0.05);
         let _ = output
-            .set_volume(Volume::stereo(new_volume, new_volume))
+            .set_volume(with_level(&current_volume, new_volume))
             .await;
     }
     play_audio_volume_change();
@@ -75,9 +75,9 @@ pub async fn increase_input_volume() {
     if let Some(input) = audio_service().default_input.get() {
         let current_volume = input.volume.get();
         let max_volume: f64 = 1.0;
-        let new_volume = max_volume.min(current_volume.average() + 0.05);
+        let new_volume = max_volume.min(volume_level(&current_volume) + 0.05);
         let _ = input
-            .set_volume(Volume::stereo(new_volume, new_volume))
+            .set_volume(with_level(&current_volume, new_volume))
             .await;
     }
 }
@@ -86,9 +86,9 @@ pub async fn decrease_input_volume() {
     if let Some(input) = audio_service().default_input.get() {
         let current_volume = input.volume.get();
         let min_volume: f64 = 0.0;
-        let new_volume = min_volume.max(current_volume.average() - 0.05);
+        let new_volume = min_volume.max(volume_level(&current_volume) - 0.05);
         let _ = input
-            .set_volume(Volume::stereo(new_volume, new_volume))
+            .set_volume(with_level(&current_volume, new_volume))
             .await;
     }
 }

@@ -513,6 +513,26 @@ bluetooth-settings-forget = Forget
 bluetooth-settings-forget-confirm = Forget this device?
 bluetooth-settings-failed = The change couldn't be made.
 
+## Sound page
+
+sound-settings-title = Sound
+sound-settings-output-section = Output
+sound-settings-input-section = Input
+sound-settings-device = Device
+sound-settings-volume = Volume
+sound-settings-mute = Mute
+sound-settings-unmute = Unmute
+sound-settings-balance = Balance
+sound-settings-left = Left
+sound-settings-right = Right
+# The connector or part of a device that's used, e.g. speakers or headphones.
+sound-settings-port = Port
+sound-settings-playing-section = Playing
+sound-settings-nothing-playing = Nothing is playing
+sound-settings-recording-section = Using the microphone
+sound-settings-modes-section = Device modes
+sound-settings-mode-failed = The mode couldn't be changed.
+
 ## Power actions (bar buttons and quick actions)
 
 power-logout-confirm = Are you sure you want to log out?
@@ -581,6 +601,9 @@ bluetooth-pairing = Pairing…
 bluetooth-forget = Forget
 bluetooth-forgetting = Forgetting…
 bluetooth-open-settings = Bluetooth settings
+sound-open-settings = Sound settings
+audio-output-devices = Output Devices
+audio-input-devices = Input Devices
 bluetooth-error-pairing = Couldn't pair with this device
 bluetooth-error-pairing-canceled = Pairing was canceled
 bluetooth-error-pairing-refused = Pairing failed. Check the code and try again.

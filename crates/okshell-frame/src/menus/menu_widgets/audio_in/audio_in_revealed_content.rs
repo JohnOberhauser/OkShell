@@ -8,9 +8,11 @@ use okshell_common::dynamic_box::dynamic_box::{
 use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
+use okshell_i18n::t;
 use okshell_services::audio_service;
 use okshell_utils::audio::spawn_input_devices_watcher;
 use relm4::gtk::RevealerTransitionType;
+use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::sync::Arc;
 use wayle_audio::core::device::input::InputDevice;
@@ -28,7 +30,9 @@ pub(crate) enum AudioInRevealedContentInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum AudioInRevealedContentOutput {}
+pub(crate) enum AudioInRevealedContentOutput {
+    OpenSettings,
+}
 
 pub(crate) struct AudioInRevealedContentInit {}
 
@@ -47,6 +51,42 @@ impl Component for AudioInRevealedContentModel {
     view! {
         #[root]
         gtk::Box {
+            set_orientation: gtk::Orientation::Vertical,
+            set_spacing: 10,
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 10,
+                set_hexpand: true,
+                set_halign: gtk::Align::Center,
+
+                gtk::Box {
+                    set_width_request: 30,
+                },
+
+                gtk::Label {
+                    add_css_class: "label-large-bold-variant",
+                    set_label: &t!("audio-input-devices"),
+                    set_justify: gtk::Justification::Center,
+                },
+
+                gtk::Button {
+                    add_css_class: "ok-button-surface",
+                    set_tooltip_text: Some(&t!("sound-open-settings")),
+                    connect_clicked[sender] => move |_| {
+                        let _ = sender.output(AudioInRevealedContentOutput::OpenSettings);
+                    },
+
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("settings-symbolic"),
+                    }
+                },
+            },
+
             model.devices_dynamic_box_controller.widget().clone() {},
         }
     }

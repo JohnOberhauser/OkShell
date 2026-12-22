@@ -24,3 +24,36 @@
 .ok-progress-bar trough progress {
   min-height: 8px;
 }
+
+// A GtkScale that shows where its value is with a handle.
+.ok-progress-bar.with-handle {
+  // Room for the handle, which is larger than the trough.
+  padding: 5px;
+
+  trough slider {
+    min-width: 18px;
+    min-height: 18px;
+    margin: -5px;
+    border-radius: var(--radius-widget);
+    background: var(--primary);
+    // Sets it apart from the filled part.
+    box-shadow: 0 0 0 2px var(--surface-container-low);
+  }
+
+  trough slider:hover,
+  trough slider:active {
+    background: var(--on-surface);
+  }
+
+  &:disabled trough slider {
+    background: var(--outline);
+  }
+
+  mark indicator {
+    all: unset;
+    min-width: 2px;
+    min-height: 4px;
+    margin: 4px 0;
+    background: var(--outline);
+  }
+}

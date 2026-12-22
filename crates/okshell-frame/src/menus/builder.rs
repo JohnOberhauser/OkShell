@@ -3,10 +3,10 @@ use crate::menus::menu_widgets::app_launcher::app_launcher::{
     AppLauncherInit, AppLauncherModel, AppLauncherOutput,
 };
 use crate::menus::menu_widgets::audio_in::audio_in_menu_widget::{
-    AudioInMenuWidgetInit, AudioInMenuWidgetModel,
+    AudioInMenuWidgetInit, AudioInMenuWidgetModel, AudioInMenuWidgetOutput,
 };
 use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
-    AudioOutMenuWidgetInit, AudioOutMenuWidgetModel,
+    AudioOutMenuWidgetInit, AudioOutMenuWidgetModel, AudioOutMenuWidgetOutput,
 };
 use crate::menus::menu_widgets::bluetooth::bluetooth_menu_widget::{
     BluetoothMenuWidgetInit, BluetoothMenuWidgetModel, BluetoothMenuWidgetOutput,
@@ -82,14 +82,18 @@ pub fn build_widget(
                 .launch(AudioInMenuWidgetInit {
                     config: config.clone(),
                 })
-                .detach(),
+                .forward(sender.output_sender(), |msg| match msg {
+                    AudioInMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
+                }),
         ),
         MenuWidget::AudioOutput(config) => Box::new(
             AudioOutMenuWidgetModel::builder()
                 .launch(AudioOutMenuWidgetInit {
                     config: config.clone(),
                 })
-                .detach(),
+                .forward(sender.output_sender(), |msg| match msg {
+                    AudioOutMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
+                }),
         ),
         MenuWidget::Battery => Box::new(BatteryModel::builder().launch(BatteryInit {}).detach()),
         MenuWidget::Bluetooth(config) => Box::new(
