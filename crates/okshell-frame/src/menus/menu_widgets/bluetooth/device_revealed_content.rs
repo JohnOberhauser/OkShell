@@ -1,8 +1,8 @@
 use okshell_common::WatcherToken;
 use okshell_i18n::t;
+use okshell_services::bluetooth_devices::{BluetoothFailure, connect_device, pair_device};
 use okshell_utils::bluetooth::spawn_bluetooth_device_watcher;
 use relm4::gtk::Justification;
-use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
@@ -12,30 +12,21 @@ pub(crate) struct DeviceRevealedContentModel {
     device: Arc<Device>,
     paired: bool,
     connected: bool,
-    trusted: bool,
     is_pairing: bool,
     is_forgetting: bool,
-    is_trusting: bool,
-    is_untrusting: bool,
     is_connecting: bool,
     is_disconnecting: bool,
+    /// Why the last action failed.
+    error: Option<String>,
     device_watcher_token: WatcherToken,
 }
 
 #[derive(Debug)]
 pub(crate) enum DeviceRevealedContentInput {
     PairClicked,
-    DonePairing,
     ForgetClicked,
-    DoneForgetting,
-    TrustClicked,
-    DoneTrusting,
-    UntrustClicked,
-    DoneUntrusting,
     ConnectClicked,
-    DoneConnecting,
     DisconnectClicked,
-    DoneDisconnecting,
     UpdateState,
     ParentRevealed(bool),
 }
@@ -50,6 +41,11 @@ pub(crate) struct DeviceRevealedContentInit {
 #[derive(Debug)]
 pub(crate) enum DeviceRevealedContentCommandOutput {
     DeviceUpdated,
+    Paired(Result<(), BluetoothFailure>),
+    Connected(Result<(), BluetoothFailure>),
+    /// Whether it worked.
+    Disconnected(bool),
+    Forgotten(bool),
 }
 
 #[relm4::component(pub)]
@@ -64,6 +60,16 @@ impl Component for DeviceRevealedContentModel {
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
+
+            gtk::Label {
+                add_css_class: "label-medium-bold-error",
+                set_wrap: true,
+                set_justify: Justification::Center,
+                #[watch]
+                set_visible: model.error.is_some(),
+                #[watch]
+                set_label: model.error.as_deref().unwrap_or_default(),
+            },
 
             gtk::Button {
                 add_css_class: "ok-button-primary",
@@ -107,54 +113,6 @@ impl Component for DeviceRevealedContentModel {
                         t!("bluetooth-disconnecting")
                     } else {
                         t!("common-disconnect")
-                    },
-                    set_hexpand: true,
-                    set_justify: Justification::Center,
-                }
-            },
-
-            gtk::Button {
-                add_css_class: "ok-button-primary",
-                #[watch]
-                set_visible: model.paired && !model.trusted,
-                #[watch]
-                set_sensitive: !model.is_trusting,
-                set_hexpand: true,
-                connect_clicked[sender] => move |_| {
-                    sender.input(DeviceRevealedContentInput::TrustClicked);
-                },
-
-                gtk::Label {
-                    add_css_class: "label-medium-bold-primary",
-                    #[watch]
-                    set_label: &if model.is_trusting {
-                        t!("bluetooth-trusting")
-                    } else {
-                        t!("bluetooth-trust")
-                    },
-                    set_hexpand: true,
-                    set_justify: Justification::Center,
-                }
-            },
-
-            gtk::Button {
-                add_css_class: "ok-button-primary",
-                #[watch]
-                set_visible: model.paired && model.trusted,
-                #[watch]
-                set_sensitive: !model.is_untrusting,
-                set_hexpand: true,
-                connect_clicked[sender] => move |_| {
-                    sender.input(DeviceRevealedContentInput::UntrustClicked);
-                },
-
-                gtk::Label {
-                    add_css_class: "label-medium-bold-primary",
-                    #[watch]
-                    set_label: &if model.is_untrusting {
-                        t!("bluetooth-untrusting")
-                    } else {
-                        t!("bluetooth-untrust")
                     },
                     set_hexpand: true,
                     set_justify: Justification::Center,
@@ -229,13 +187,11 @@ impl Component for DeviceRevealedContentModel {
             device,
             paired: params.device.paired.get(),
             connected: params.device.connected.get(),
-            trusted: params.device.trusted.get(),
             is_pairing: false,
             is_forgetting: false,
-            is_trusting: false,
-            is_untrusting: false,
             is_connecting: false,
             is_disconnecting: false,
+            error: None,
             device_watcher_token,
         };
 
@@ -251,90 +207,44 @@ impl Component for DeviceRevealedContentModel {
         sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
-        let sender_clone = sender.clone();
         match message {
             DeviceRevealedContentInput::PairClicked => {
                 let device = self.device.clone();
                 self.is_pairing = true;
-                tokio::spawn(async move {
-                    let _ = device.pair().await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DonePairing);
-                    });
+                self.error = None;
+                sender.oneshot_command(async move {
+                    DeviceRevealedContentCommandOutput::Paired(pair_device(&device).await)
                 });
-            }
-            DeviceRevealedContentInput::DonePairing => {
-                self.is_pairing = false;
             }
             DeviceRevealedContentInput::ForgetClicked => {
                 let device = self.device.clone();
                 self.is_forgetting = true;
-                tokio::spawn(async move {
-                    let _ = device.forget().await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DoneForgetting);
-                    });
+                self.error = None;
+                sender.oneshot_command(async move {
+                    DeviceRevealedContentCommandOutput::Forgotten(device.forget().await.is_ok())
                 });
-            }
-            DeviceRevealedContentInput::DoneForgetting => {
-                self.is_forgetting = false;
-            }
-            DeviceRevealedContentInput::TrustClicked => {
-                let device = self.device.clone();
-                self.is_trusting = true;
-                tokio::spawn(async move {
-                    let _ = device.set_trusted(true).await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DoneTrusting);
-                    });
-                });
-            }
-            DeviceRevealedContentInput::DoneTrusting => {
-                self.is_trusting = false;
-            }
-            DeviceRevealedContentInput::UntrustClicked => {
-                let device = self.device.clone();
-                self.is_untrusting = true;
-                tokio::spawn(async move {
-                    let _ = device.set_trusted(false).await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DoneUntrusting);
-                    });
-                });
-            }
-            DeviceRevealedContentInput::DoneUntrusting => {
-                self.is_untrusting = false;
             }
             DeviceRevealedContentInput::ConnectClicked => {
                 let device = self.device.clone();
                 self.is_connecting = true;
-                tokio::spawn(async move {
-                    let _ = device.connect().await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DoneConnecting);
-                    });
+                self.error = None;
+                sender.oneshot_command(async move {
+                    DeviceRevealedContentCommandOutput::Connected(connect_device(&device).await)
                 });
-            }
-            DeviceRevealedContentInput::DoneConnecting => {
-                self.is_connecting = false;
             }
             DeviceRevealedContentInput::DisconnectClicked => {
                 let device = self.device.clone();
                 self.is_disconnecting = true;
-                tokio::spawn(async move {
-                    let _ = device.disconnect().await;
-                    glib::idle_add_once(move || {
-                        sender.input(DeviceRevealedContentInput::DoneDisconnecting);
-                    });
+                self.error = None;
+                sender.oneshot_command(async move {
+                    DeviceRevealedContentCommandOutput::Disconnected(
+                        device.disconnect().await.is_ok(),
+                    )
                 });
-            }
-            DeviceRevealedContentInput::DoneDisconnecting => {
-                self.is_disconnecting = false;
             }
             DeviceRevealedContentInput::UpdateState => {
                 self.paired = self.device.paired.get();
                 self.connected = self.device.connected.get();
-                self.trusted = self.device.trusted.get();
             }
             DeviceRevealedContentInput::ParentRevealed(revealed) => {
                 let token = self.device_watcher_token.reset();
@@ -343,15 +253,18 @@ impl Component for DeviceRevealedContentModel {
                     spawn_bluetooth_device_watcher(&self.device, token, &sender, || {
                         DeviceRevealedContentCommandOutput::DeviceUpdated
                     });
+                } else {
+                    self.error = None;
                 }
             }
         }
 
-        self.update_view(widgets, sender_clone);
+        self.update_view(widgets, sender);
     }
 
-    fn update_cmd(
+    fn update_cmd_with_view(
         &mut self,
+        widgets: &mut Self::Widgets,
         message: Self::CommandOutput,
         sender: ComponentSender<Self>,
         _root: &Self::Root,
@@ -360,6 +273,35 @@ impl Component for DeviceRevealedContentModel {
             DeviceRevealedContentCommandOutput::DeviceUpdated => {
                 sender.input(DeviceRevealedContentInput::UpdateState);
             }
+            DeviceRevealedContentCommandOutput::Paired(result) => {
+                self.is_pairing = false;
+                self.error = result.err().map(|failure| match failure {
+                    BluetoothFailure::Canceled => t!("bluetooth-error-pairing-canceled"),
+                    BluetoothFailure::Refused => t!("bluetooth-error-pairing-refused"),
+                    BluetoothFailure::NoResponse => t!("bluetooth-error-no-response"),
+                    BluetoothFailure::Other => t!("bluetooth-error-pairing"),
+                });
+            }
+            DeviceRevealedContentCommandOutput::Connected(result) => {
+                self.is_connecting = false;
+                self.error = result.err().map(|failure| match failure {
+                    BluetoothFailure::Refused => t!("bluetooth-error-connecting-refused"),
+                    BluetoothFailure::NoResponse => t!("bluetooth-error-no-response"),
+                    BluetoothFailure::Canceled | BluetoothFailure::Other => {
+                        t!("bluetooth-error-connecting")
+                    }
+                });
+            }
+            DeviceRevealedContentCommandOutput::Disconnected(done) => {
+                self.is_disconnecting = false;
+                self.error = (!done).then(|| t!("bluetooth-error-disconnecting"));
+            }
+            DeviceRevealedContentCommandOutput::Forgotten(done) => {
+                self.is_forgetting = false;
+                self.error = (!done).then(|| t!("bluetooth-error-forgetting"));
+            }
         }
+
+        self.update_view(widgets, sender);
     }
 }

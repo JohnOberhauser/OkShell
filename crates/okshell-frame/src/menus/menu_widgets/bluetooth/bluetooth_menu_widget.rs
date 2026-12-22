@@ -1,3 +1,4 @@
+use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
@@ -6,6 +7,7 @@ use crate::common_widgets::revealer_row::revealer_row_label::{
 };
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
+    BluetoothRevealedContentOutput,
 };
 use crate::menus::menu_widgets::bluetooth::discovery::{
     acquire_discovery, release_discovery, restart_discovery,
@@ -16,6 +18,7 @@ use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
     set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher,
 };
+use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::prelude::WidgetExt;
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, Sender, gtk,
@@ -36,11 +39,14 @@ pub(crate) enum BluetoothMenuWidgetInput {
     RevealerRowRevealed,
     RevealerRowHidden,
     ActionButtonClicked,
+    OpenSettingsClicked,
     ParentRevealChanged(bool),
 }
 
 #[derive(Debug)]
-pub(crate) enum BluetoothMenuWidgetOutput {}
+pub(crate) enum BluetoothMenuWidgetOutput {
+    CloseMenu,
+}
 
 pub(crate) struct BluetoothMenuWidgetInit {
     pub config: BluetoothMenuWidgetConfig,
@@ -84,7 +90,11 @@ impl Component for BluetoothMenuWidgetModel {
 
         let bluetooth_revealed_content = BluetoothRevealedContentModel::builder()
             .launch(BluetoothRevealedContentInit {})
-            .detach();
+            .forward(sender.input_sender(), |msg| match msg {
+                BluetoothRevealedContentOutput::OpenSettings => {
+                    BluetoothMenuWidgetInput::OpenSettingsClicked
+                }
+            });
 
         let revealer_row =
             RevealerRowModel::<RevealerRowLabelModel, BluetoothRevealedContentModel>::builder()
@@ -119,7 +129,7 @@ impl Component for BluetoothMenuWidgetModel {
         &mut self,
         _widgets: &mut Self::Widgets,
         message: Self::Input,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
@@ -150,6 +160,12 @@ impl Component for BluetoothMenuWidgetModel {
                     // Always-expanded rows start discovery when the menu opens.
                     self.revealer_row.emit(RevealerRowInput::SetRevealed(true));
                 }
+            }
+            BluetoothMenuWidgetInput::OpenSettingsClicked => {
+                let _ = sender.output(BluetoothMenuWidgetOutput::CloseMenu);
+                okshell_settings::open_bluetooth_settings();
+                // If it was already open, it may be on another workspace.
+                hyprland_focus::focus_class(SETTINGS_CLASS);
             }
             BluetoothMenuWidgetInput::ActionButtonClicked => {
                 let bluetooth = bluetooth_service();

@@ -473,6 +473,46 @@ network-settings-load-failed = This network's settings couldn't be loaded.
 network-settings-save-failed = The change couldn't be saved.
 network-settings-forget-failed = This network couldn't be removed.
 
+## Bluetooth page
+
+bluetooth-settings-unavailable = No Bluetooth adapter found
+bluetooth-settings-this-pc-section = This PC
+bluetooth-settings-pc-name = Name
+bluetooth-settings-pc-name-description = What other devices see. Leave empty to use the default name.
+bluetooth-settings-discoverable = Discoverable
+bluetooth-settings-discoverable-description = Lets other devices find this PC for a few minutes.
+bluetooth-settings-devices-section = Paired devices
+bluetooth-settings-devices-note = Pair new devices from the Bluetooth menu.
+bluetooth-settings-connected = Connected
+# $battery is a percentage.
+bluetooth-settings-connected-battery = Connected, { $battery }%
+bluetooth-settings-blocked = Blocked
+bluetooth-settings-device-name = Name
+bluetooth-settings-device-name-description = Leave empty to use the device's own name.
+bluetooth-settings-save = Save
+bluetooth-settings-trusted = Connect without asking
+bluetooth-settings-trusted-description = Let this device connect by itself.
+bluetooth-settings-wake = Wake from suspend
+bluetooth-settings-wake-description = Let this device wake this PC.
+bluetooth-settings-block = Block
+bluetooth-settings-block-description = Disconnect this device and ignore it.
+bluetooth-settings-address = Address
+bluetooth-settings-battery = Battery
+bluetooth-settings-battery-value = { $battery }%
+bluetooth-settings-type = Type
+bluetooth-settings-type-headphones = Headphones
+bluetooth-settings-type-speaker = Speaker
+bluetooth-settings-type-phone = Phone
+bluetooth-settings-type-computer = Computer
+bluetooth-settings-type-keyboard = Keyboard
+bluetooth-settings-type-mouse = Mouse
+bluetooth-settings-type-gamepad = Game controller
+bluetooth-settings-type-tablet = Drawing tablet
+bluetooth-settings-type-printer = Printer
+bluetooth-settings-forget = Forget
+bluetooth-settings-forget-confirm = Forget this device?
+bluetooth-settings-failed = The change couldn't be made.
+
 ## Power actions (bar buttons and quick actions)
 
 power-logout-confirm = Are you sure you want to log out?
@@ -536,14 +576,33 @@ bluetooth-discovered-devices = Discovered Devices
 bluetooth-no-devices-found = No Devices Found
 bluetooth-connecting = Connecting…
 bluetooth-disconnecting = Disconnecting…
-bluetooth-trust = Trust
-bluetooth-trusting = Trusting…
-bluetooth-untrust = Untrust
-bluetooth-untrusting = Untrusting…
 bluetooth-pair = Pair
 bluetooth-pairing = Pairing…
 bluetooth-forget = Forget
 bluetooth-forgetting = Forgetting…
+bluetooth-open-settings = Bluetooth settings
+bluetooth-error-pairing = Couldn't pair with this device
+bluetooth-error-pairing-canceled = Pairing was canceled
+bluetooth-error-pairing-refused = Pairing failed. Check the code and try again.
+bluetooth-error-connecting = Couldn't connect to this device
+bluetooth-error-connecting-refused = The device refused. Try forgetting it and pairing again.
+bluetooth-error-no-response = No response. Make sure the device is on and nearby.
+bluetooth-error-disconnecting = Couldn't disconnect this device
+bluetooth-error-forgetting = Couldn't forget this device
+
+## Bluetooth pairing dialog
+
+# $name is the other device's name.
+bluetooth-pairing-title = Pair with { $name }?
+bluetooth-pairing-unknown-device = unknown device
+bluetooth-pairing-compare = Only continue if the device shows the same code.
+bluetooth-pairing-authorize = This device wants to pair with your PC.
+bluetooth-pairing-enter = Enter the device's code. It's on its screen or in its manual, and is often 0000 or 1234.
+bluetooth-pairing-type-on-device = Type this code on the device, then press Enter there.
+bluetooth-pairing-invalid-code = That code isn't valid
+bluetooth-pairing-allow-title = Let { $name } connect?
+bluetooth-pairing-allow = This device is set to ask before it connects.
+bluetooth-pairing-allow-button = Allow
 
 ## Clipboard menu
 

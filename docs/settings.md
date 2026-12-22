@@ -23,6 +23,11 @@ The default.yaml file is created automatically after changing any setting. If yo
 Settings -> Network shows the details of the current connection, and lets you manage saved networks and WireGuard connections.
 These settings belong to NetworkManager, so they are not part of the yaml config or its profiles.
 
+### Bluetooth
+
+Settings -> Bluetooth lets you make this PC discoverable, rename it, and manage paired devices.
+Pair new devices from the Bluetooth menu.
+
 ### Profiles
 
 If you want to experiment with different settings, you can create multiple profiles.

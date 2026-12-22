@@ -22,4 +22,5 @@ reactive_graph.workspace = true
 relm4.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+wayle-bluetooth.workspace = true
 wayle-network.workspace = true

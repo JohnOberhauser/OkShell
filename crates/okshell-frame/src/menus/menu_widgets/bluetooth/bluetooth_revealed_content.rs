@@ -32,7 +32,9 @@ pub(crate) enum BluetoothRevealedContentInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum BluetoothRevealedContentOutput {}
+pub(crate) enum BluetoothRevealedContentOutput {
+    OpenSettings,
+}
 
 pub(crate) struct BluetoothRevealedContentInit {}
 
@@ -59,11 +61,37 @@ impl Component for BluetoothRevealedContentModel {
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 10,
 
-                gtk::Label {
-                    add_css_class: "label-large-bold-variant",
-                    set_label: &t!("bluetooth-paired-devices"),
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 10,
                     set_hexpand: true,
-                    set_justify: Justification::Center,
+                    set_halign: gtk::Align::Center,
+
+                    gtk::Box {
+                        set_width_request: 30,
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-large-bold-variant",
+                        set_label: &t!("bluetooth-paired-devices"),
+                        set_justify: Justification::Center,
+                    },
+
+                    gtk::Button {
+                        add_css_class: "ok-button-surface",
+                        set_tooltip_text: Some(&t!("bluetooth-open-settings")),
+                        connect_clicked[sender] => move |_| {
+                            let _ = sender.output(BluetoothRevealedContentOutput::OpenSettings);
+                        },
+
+                        gtk::Image {
+                            set_hexpand: true,
+                            set_vexpand: true,
+                            set_halign: gtk::Align::Center,
+                            set_valign: gtk::Align::Center,
+                            set_icon_name: Some("settings-symbolic"),
+                        }
+                    },
                 },
 
                 gtk::Label {

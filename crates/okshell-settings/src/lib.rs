@@ -4,12 +4,14 @@ use relm4::{Component, ComponentController};
 use std::cell::RefCell;
 
 mod bar_settings;
+mod bluetooth_settings;
 mod general_settings;
 mod menu_settings;
 mod network_settings;
 mod night_light_settings;
 mod notification_settings;
 mod reorder_list;
+mod rows;
 pub mod settings;
 mod settings_clamp;
 mod settings_navigator;
@@ -45,10 +47,19 @@ pub fn open_settings() {
 
 /// Opens the settings window on its network page.
 pub fn open_network_settings() {
+    open_section("network");
+}
+
+/// Opens the settings window on its Bluetooth page.
+pub fn open_bluetooth_settings() {
+    open_section("bluetooth");
+}
+
+fn open_section(name: &'static str) {
     open_settings();
     SETTINGS_ROOT.with(|w| {
         if let Some(c) = w.borrow().as_ref() {
-            c.emit(SettingsWindowInput::ShowSection("network"));
+            c.emit(SettingsWindowInput::ShowSection(name));
         }
     });
 }

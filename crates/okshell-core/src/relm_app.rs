@@ -1,6 +1,7 @@
 use crate::ipc::init_ipc_shell_service;
 use crate::monitors;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use okshell_bluetooth::PairingDialogModel;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bars::{BarsStoreFields, FrameStoreFields};
 use okshell_config::schema::config::ConfigStoreFields;
@@ -37,6 +38,7 @@ pub(crate) struct WindowGroup {
 pub(crate) struct Shell {
     window_groups: HashMap<String, WindowGroup>,
     _lock_screen_manager: Controller<LockScreenManagerModel>,
+    _bluetooth_pairing: Controller<PairingDialogModel>,
     _polkit: Controller<PolkitPromptModel>,
     _sound_alerts: Controller<SoundAlertsModel>,
     _style_manager: Controller<StyleManagerModel>,
@@ -116,6 +118,8 @@ impl Component for Shell {
             .launch(LockScreenManagerInit {})
             .detach();
 
+        let bluetooth_pairing = PairingDialogModel::builder().launch(()).detach();
+
         let polkit = PolkitPromptModel::builder().launch(()).detach();
 
         let sound_alerts = SoundAlertsModel::builder().launch(()).detach();
@@ -150,6 +154,7 @@ impl Component for Shell {
         let mut model = Shell {
             window_groups,
             _lock_screen_manager: lock_screen_manager,
+            _bluetooth_pairing: bluetooth_pairing,
             _polkit: polkit,
             _sound_alerts: sound_alerts,
             _style_manager: style_manager,

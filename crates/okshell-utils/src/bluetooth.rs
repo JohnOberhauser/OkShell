@@ -88,12 +88,12 @@ pub fn spawn_bluetooth_device_watcher<C>(
 {
     let paired = device.paired.clone();
     let connected = device.connected.clone();
-    let trusted = device.trusted.clone();
+    let alias = device.alias.clone();
 
     watch_cancellable!(
         sender,
         cancellation_token,
-        [paired.watch(), connected.watch(), trusted.watch(),],
+        [paired.watch(), connected.watch(), alias.watch()],
         |out| {
             let _ = out.send(map_state());
         }

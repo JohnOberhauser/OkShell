@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/okshell-auth",
+    "crates/okshell-bluetooth",
     "crates/okshell-cache",
     "crates/okshell-cli-style",
     "crates/okshell-clipboard",
@@ -71,6 +72,7 @@ nix = { version = "0.32.0", features = ["signal", "user"] }
 notify = "9.0.1"
 notify-rust = "4.19.0"
 okshell-auth = { path = "crates/okshell-auth" }
+okshell-bluetooth = { path = "crates/okshell-bluetooth" }
 okshell-cache = { path = "crates/okshell-cache" }
 okshell-cli-style = { path = "crates/okshell-cli-style" }
 okshell-clipboard = { path = "crates/okshell-clipboard" }

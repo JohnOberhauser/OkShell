@@ -155,6 +155,9 @@ impl Component for DeviceRevealerButtonModel {
                 }
             }
             DeviceRevealerButtonInput::DeviceUpdated => {
+                self.revealer_button_controller.model().content.emit(
+                    RevealerButtonIconLabelInput::SetLabel(self.device.alias.get()),
+                );
                 if !self.device.connected.get() {
                     self.revealer_button_controller.model().content.emit(
                         RevealerButtonIconLabelInput::SetSecondaryIconName("".to_string()),

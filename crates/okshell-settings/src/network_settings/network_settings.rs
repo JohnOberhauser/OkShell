@@ -4,6 +4,7 @@
 //! changes NetworkManager's state.
 
 use crate::network_settings::saved_network_page::SavedNetworkPageModel;
+use crate::rows::{clear, detail_row, nav_row, note_row, title_label};
 use crate::settings_navigator::SettingsNavigator;
 use okshell_common::{WatcherToken, watch, watch_cancellable};
 use okshell_i18n::t;
@@ -459,7 +460,14 @@ impl NetworkSettingsModel {
                         .any(|device| device.addresses.profile_uuid.as_ref() == Some(&uuid)),
                 ),
             };
-            list.append(&profile_row(&profile, icon, connected, sender));
+            let sender = sender.clone();
+            let status = connected.then(|| t!("network-settings-connected"));
+            list.append(&nav_row(
+                icon,
+                &profile_name(&profile),
+                status.as_deref(),
+                move || sender.input(NetworkSettingsInput::OpenProfile(uuid.clone())),
+            ));
         }
 
         if widgets.saved_list.first_child().is_none() {
@@ -558,72 +566,4 @@ fn choose_wireguard_file(root: &gtk::Box, sender: &ComponentSender<NetworkSettin
             }
         },
     );
-}
-
-fn clear(list: &gtk::Box) {
-    while let Some(child) = list.first_child() {
-        list.remove(&child);
-    }
-}
-
-fn title_label(text: &str) -> gtk::Label {
-    let label = gtk::Label::new(Some(text));
-    label.set_css_classes(&["label-medium", "settings-row-title"]);
-    label.set_halign(gtk::Align::Start);
-    label.set_valign(gtk::Align::Center);
-    label.set_hexpand(true);
-    label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    label
-}
-
-fn dim_label(text: &str) -> gtk::Label {
-    let label = gtk::Label::new(Some(text));
-    label.set_css_classes(&["label-small", "settings-row-subtitle"]);
-    label
-}
-
-/// A row with only a dim text, for empty lists.
-fn note_row(text: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    row.add_css_class("settings-row");
-    row.append(&dim_label(text));
-    row
-}
-
-fn detail_row(title: &str, value: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    row.add_css_class("settings-row");
-    row.append(&title_label(title));
-
-    let value = dim_label(value);
-    value.set_selectable(true);
-    value.set_justify(gtk::Justification::Right);
-    value.set_valign(gtk::Align::Center);
-    row.append(&value);
-    row
-}
-
-fn profile_row(
-    profile: &ConnectionSettings,
-    icon: &str,
-    connected: bool,
-    sender: &ComponentSender<NetworkSettingsModel>,
-) -> gtk::Button {
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    content.append(&gtk::Image::from_icon_name(icon));
-    content.append(&title_label(&profile_name(profile)));
-    if connected {
-        content.append(&dim_label(&t!("network-settings-connected")));
-    }
-    content.append(&gtk::Image::from_icon_name("menu-right-symbolic"));
-
-    let button = gtk::Button::new();
-    button.set_css_classes(&["settings-row", "settings-nav-row"]);
-    button.set_child(Some(&content));
-    let sender = sender.clone();
-    let uuid = profile.uuid.get();
-    button.connect_clicked(move |_| {
-        sender.input(NetworkSettingsInput::OpenProfile(uuid.clone()));
-    });
-    button
 }

@@ -2,3 +2,9 @@
   -gtk-icon-size: 48px;
   color: var(--on-surface)
 }
+
+// A code to compare or copy, so spaced out to be easy to read.
+.bluetooth-pairing-code {
+  letter-spacing: 6px;
+  color: var(--on-surface);
+}

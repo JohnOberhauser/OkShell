@@ -1,0 +1,19 @@
+[package]
+name = "okshell-bluetooth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "OkShell Bluetooth pairing dialog."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+futures.workspace = true
+gtk4-layer-shell.workspace = true
+okshell-common.workspace = true
+okshell-i18n.workspace = true
+okshell-services.workspace = true
+relm4.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+wayle-bluetooth.workspace = true

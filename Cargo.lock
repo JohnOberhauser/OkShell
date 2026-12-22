@@ -3260,6 +3260,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "okshell-bluetooth"
+version = "0.22.0"
+dependencies = [
+ "futures",
+ "gtk4-layer-shell",
+ "okshell-common",
+ "okshell-i18n",
+ "okshell-services",
+ "relm4",
+ "tokio",
+ "tracing",
+ "wayle-bluetooth",
+]
+
+[[package]]
 name = "okshell-cache"
 version = "0.22.0"
 dependencies = [
@@ -3348,6 +3363,7 @@ dependencies = [
  "anyhow",
  "dirs",
  "gtk4-layer-shell",
+ "okshell-bluetooth",
  "okshell-cache",
  "okshell-common",
  "okshell-config",
@@ -3669,6 +3685,7 @@ dependencies = [
  "relm4",
  "tokio",
  "tracing",
+ "wayle-bluetooth",
  "wayle-network",
 ]
 

@@ -9,7 +9,7 @@ use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
     AudioOutMenuWidgetInit, AudioOutMenuWidgetModel,
 };
 use crate::menus::menu_widgets::bluetooth::bluetooth_menu_widget::{
-    BluetoothMenuWidgetInit, BluetoothMenuWidgetModel,
+    BluetoothMenuWidgetInit, BluetoothMenuWidgetModel, BluetoothMenuWidgetOutput,
 };
 use crate::menus::menu_widgets::calendar::{CalendarInit, CalendarModel};
 use crate::menus::menu_widgets::clipboard::clipboard::{
@@ -97,7 +97,9 @@ pub fn build_widget(
                 .launch(BluetoothMenuWidgetInit {
                     config: config.clone(),
                 })
-                .detach(),
+                .forward(sender.output_sender(), |msg| match msg {
+                    BluetoothMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
+                }),
         ),
         MenuWidget::Calendar => Box::new(CalendarModel::builder().launch(CalendarInit {}).detach()),
         MenuWidget::Clipboard => {

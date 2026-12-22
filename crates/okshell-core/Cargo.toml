@@ -12,6 +12,7 @@ anyhow.workspace = true
 any_spawner.workspace = true
 dirs.workspace = true
 gtk4-layer-shell.workspace = true
+okshell-bluetooth.workspace = true
 okshell-cache.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true

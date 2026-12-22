@@ -1,4 +1,7 @@
 use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
+use crate::bluetooth_settings::bluetooth_settings::{
+    BluetoothSettingsInput, BluetoothSettingsModel,
+};
 use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
 use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
 use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSettingsModel};
@@ -21,7 +24,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 8] = [
+const SECTIONS: [Section; 9] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -62,6 +65,11 @@ const SECTIONS: [Section; 8] = [
         label: || t!("network-page-title"),
         icon: "network-wireless-signal-excellent-symbolic",
     },
+    Section {
+        name: "bluetooth",
+        label: || t!("bluetooth-title"),
+        icon: "bluetooth-active-symbolic",
+    },
 ];
 
 /// The first section that changes the system rather than OkShell's config.
@@ -77,6 +85,7 @@ pub(crate) struct SettingsWindowModel {
     menu_settings_controller: Controller<MenuSettingsModel>,
     notification_settings_controller: Controller<NotificationSettingsModel>,
     network_settings_controller: Controller<NetworkSettingsModel>,
+    bluetooth_settings_controller: Controller<BluetoothSettingsModel>,
     /// The sidebar buttons, by section name.
     section_buttons: Vec<(&'static str, gtk::ToggleButton)>,
 }
@@ -185,6 +194,7 @@ impl Component for SettingsWindowModel {
                 .launch(NotificationSettingsInit {})
                 .detach(),
             network_settings_controller: NetworkSettingsModel::builder().launch(()).detach(),
+            bluetooth_settings_controller: BluetoothSettingsModel::builder().launch(()).detach(),
             section_buttons: Vec::new(),
         };
 
@@ -259,6 +269,10 @@ impl Component for SettingsWindowModel {
                 self.network_settings_controller
                     .emit(NetworkSettingsInput::ResetNavigation);
             }
+            SettingsWindowInput::SectionClicked("bluetooth") => {
+                self.bluetooth_settings_controller
+                    .emit(BluetoothSettingsInput::ResetNavigation);
+            }
             SettingsWindowInput::SectionClicked(_) => {}
             SettingsWindowInput::ShowSection(name) => {
                 if let Some((_, button)) = self.section_buttons.iter().find(|(n, _)| *n == name) {
@@ -290,6 +304,7 @@ impl SettingsWindowModel {
                 .clone()
                 .upcast(),
             "network" => self.network_settings_controller.widget().clone().upcast(),
+            "bluetooth" => self.bluetooth_settings_controller.widget().clone().upcast(),
             other => unreachable!("no settings page for sidebar section {other:?}"),
         }
     }
