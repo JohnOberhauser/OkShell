@@ -14,6 +14,7 @@ yay -Syu okshell
 
 ```
 pacman -Syu \
+accountsservice \
 bluez \
 gtk4 \
 gtk4-layer-shell \

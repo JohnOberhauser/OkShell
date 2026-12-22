@@ -4,12 +4,14 @@ pub mod media_site;
 pub mod network_profiles;
 mod networking;
 mod privacy;
+mod user;
 
 pub use networking::NetworkingService;
 pub use privacy::{PrivacyService, PrivacyState, SensorUsage};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tracing::{info, warn};
+pub use user::{UserInfo, UserService};
 use wayle_audio::AudioService;
 use wayle_battery::BatteryService;
 use wayle_bluetooth::BluetoothService;
@@ -103,6 +105,7 @@ pub async fn init_services(
     POWER_PROFILE_SERVICE.set(power_profiles).ok();
     SYS_INFO_SERVICE.set(Arc::new(sysinfo)).ok();
     SYS_TRAY_SERVICE.set(systray).ok();
+    USER_SERVICE.set(UserService::new().await).ok();
     WEATHER_SERVICE.set(Arc::new(weather)).ok();
 
     info!("Done");
@@ -260,6 +263,15 @@ pub fn sys_tray_service() -> Arc<SystemTrayService> {
     SYS_TRAY_SERVICE
         .get()
         .expect("SystemTrayService not initialized")
+        .clone()
+}
+
+static USER_SERVICE: OnceLock<Arc<UserService>> = OnceLock::new();
+
+pub fn user_service() -> Arc<UserService> {
+    USER_SERVICE
+        .get()
+        .expect("UserService not initialized")
         .clone()
 }
 

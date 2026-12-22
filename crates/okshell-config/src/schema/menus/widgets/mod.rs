@@ -53,6 +53,7 @@ widget_enum! {
         ScreenRecording => "menu-widget-screen-recording",
         Spacer(SpacerConfig) => "menu-widget-spacer",
         ThemePicker => "menu-widget-theme-picker",
+        User => "menu-widget-user",
         Wallpaper => "menu-widget-wallpaper",
         Weather => "menu-widget-weather",
         WeatherDailyGraph => "menu-widget-weather-daily-graph",

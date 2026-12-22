@@ -108,6 +108,7 @@ Screenshots
 Screen Recording  
 Spacer  
 Theme Picker  
+User  
 Wallpaper  
 Weather  
 Weather Daily Graph  

@@ -20,5 +20,6 @@ pub(crate) mod screenshot;
 pub(crate) mod spacer;
 pub(crate) mod sysinfo;
 pub(crate) mod theme_picker;
+pub(crate) mod user;
 pub(crate) mod wallpaper;
 pub(crate) mod weather;

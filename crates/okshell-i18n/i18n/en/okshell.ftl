@@ -947,6 +947,7 @@ menu-widget-screenshots = Screenshots
 menu-widget-screen-recording = Screen Recording
 menu-widget-spacer = Spacer
 menu-widget-theme-picker = Theme Picker
+menu-widget-user = User
 menu-widget-wallpaper = Wallpaper
 menu-widget-weather = Weather
 menu-widget-weather-daily-graph = Weather Daily Graph

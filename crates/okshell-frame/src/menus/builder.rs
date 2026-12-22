@@ -50,6 +50,7 @@ use crate::menus::menu_widgets::sysinfo::network_usage::{NetworkUsageInit, Netwo
 use crate::menus::menu_widgets::theme_picker::theme_picker_menu_widget::{
     ThemePickerMenuWidgetInit, ThemePickerMenuWidgetModel,
 };
+use crate::menus::menu_widgets::user::{UserInit, UserModel};
 use crate::menus::menu_widgets::wallpaper::wallpaper_menu_widget::{
     WallpaperMenuWidgetInit, WallpaperMenuWidgetModel,
 };
@@ -216,6 +217,7 @@ pub fn build_widget(
                 .launch(ThemePickerMenuWidgetInit {})
                 .detach(),
         ),
+        MenuWidget::User => Box::new(UserModel::builder().launch(UserInit {}).detach()),
         MenuWidget::Wallpaper => Box::new(
             WallpaperMenuWidgetModel::builder()
                 .launch(WallpaperMenuWidgetInit {
