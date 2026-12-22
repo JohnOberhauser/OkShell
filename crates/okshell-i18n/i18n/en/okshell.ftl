@@ -763,6 +763,13 @@ sysinfo-tooltip-disk = Disk: { $usage }
 # $download and $upload are speeds, e.g. "12.4 MB/s".
 sysinfo-tooltip-network = Network: ↓ { $download }  ↑ { $upload }
 
+## User menu widget
+
+# Time since boot, e.g. "Up 2d 3h 20m".
+user-uptime-days = Up { $days }d { $hours }h { $minutes }m
+user-uptime-hours = Up { $hours }h { $minutes }m
+user-uptime-minutes = Up { $minutes }m
+
 ## Theme picker menu widget
 
 theme-picker-color-scheme = Color Scheme

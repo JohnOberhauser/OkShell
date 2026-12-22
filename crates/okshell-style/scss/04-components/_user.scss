@@ -1,6 +1,7 @@
-// With the 40px avatar, fills the revealer rows' 48px icon column and height.
 .user-menu-widget {
-  padding: 4px;
+  border: solid var(--border-width) var(--outline);
+  border-radius: var(--radius-widget);
+  padding: 12px;
 }
 
 .user-menu-widget-avatar {
@@ -10,4 +11,9 @@
 
 .user-menu-widget-initial {
   color: var(--on-primary);
+}
+
+.user-menu-widget-detail > image {
+  color: var(--primary);
+  -gtk-icon-size: var(--icon-sm);
 }

@@ -63,7 +63,8 @@ impl Default for Menus {
             quick_settings_menu: Menu {
                 position: Position::Left,
                 widgets: vec![
-                    MenuWidget::Clock,
+                    MenuWidget::User,
+                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Network(NetworkMenuWidgetConfig::default()),
                     MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
                     MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig::default()),
