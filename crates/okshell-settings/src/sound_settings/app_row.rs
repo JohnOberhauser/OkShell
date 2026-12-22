@@ -4,6 +4,7 @@ use crate::rows::{dim_label, title_label};
 use crate::sound_settings::controls::{Choice, VolumeControl, apply};
 use okshell_common::watch;
 use okshell_services::audio_devices::{AudioDevice, AudioDirection, volume_level, with_level};
+use okshell_services::media_site::stream_site;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
@@ -90,6 +91,8 @@ impl Component for AppRowModel {
         let subtitle = dim_label("");
         subtitle.set_halign(gtk::Align::Start);
         subtitle.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        show_full_text_on_hover(&title);
+        show_full_text_on_hover(&subtitle);
         let names = gtk::Box::new(gtk::Orientation::Vertical, 0);
         names.set_valign(gtk::Align::Center);
         names.append(&title);
@@ -157,11 +160,15 @@ impl AppRowModel {
         let stream = &self.stream;
         let name = stream.name.get();
         let app = stream.application_name.get().filter(|app| !app.is_empty());
-        self.title.set_label(app.as_deref().unwrap_or(&name));
-        // Tells apart several from the same app.
-        self.subtitle.set_label(&name);
-        self.subtitle
-            .set_visible(!name.is_empty() && app.is_some_and(|app| app != name));
+        // The second line tells apart several from the same app.
+        let (title, subtitle) = match (app, stream_site(stream)) {
+            (Some(app), Some((site, track))) => (format!("{app} | {site}"), track),
+            (Some(app), None) if app != name => (app, name),
+            _ => (name, String::new()),
+        };
+        self.title.set_label(&title);
+        self.subtitle.set_label(&subtitle);
+        self.subtitle.set_visible(!subtitle.is_empty());
 
         self.volume
             .set(volume_level(&stream.volume.get()), stream.muted.get());
@@ -176,4 +183,13 @@ impl AppRowModel {
             self.devices.iter().position(|d| d.key().index == current),
         );
     }
+}
+
+/// A tooltip with the label's text, only while it's cut off.
+fn show_full_text_on_hover(label: &gtk::Label) {
+    label.set_has_tooltip(true);
+    label.connect_query_tooltip(|label, _, _, _, tooltip| {
+        tooltip.set_text(Some(&label.text()));
+        label.layout().is_ellipsized()
+    });
 }

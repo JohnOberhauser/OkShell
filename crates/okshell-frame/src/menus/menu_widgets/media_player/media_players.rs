@@ -1,5 +1,7 @@
 use crate::menus::menu_widgets::media_player::media_player::{MediaPlayerInit, MediaPlayerModel};
+use okshell_common::watch;
 use okshell_services::media_service;
+use okshell_services::media_site::{player_site, site_changes};
 use okshell_utils::media::{select_adjacent_player, spawn_media_players_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
@@ -28,6 +30,8 @@ pub(crate) struct MediaPlayersInit {}
 pub(crate) enum MediaPlayersCommandOutput {
     PlayersChanged,
     ActivePlayerChanged,
+    /// The site a browser plays from may have changed.
+    SiteChanged,
 }
 
 #[relm4::component(pub)]
@@ -114,6 +118,10 @@ impl Component for MediaPlayersModel {
             || MediaPlayersCommandOutput::ActivePlayerChanged,
         );
 
+        watch!(sender, [site_changes()], |out| {
+            let _ = out.send(MediaPlayersCommandOutput::SiteChanged);
+        });
+
         let players = media_service().player_list.get();
 
         let model = MediaPlayersModel {
@@ -147,7 +155,8 @@ impl Component for MediaPlayersModel {
 
                 // Update button sensitivity
                 if let Some(active) = &active_player {
-                    self.active_player_name = active.identity.get();
+                    self.active_player_name =
+                        player_site(active).unwrap_or_else(|| active.identity.get());
                     if let Some(idx) = players.iter().position(|p| p.id == active.id) {
                         self.previous_button_sensitive = idx > 0;
                         self.next_button_sensitive = idx + 1 < players.len();
@@ -215,7 +224,8 @@ impl Component for MediaPlayersModel {
 
                 sender.input(MediaPlayersInput::UpdateState);
             }
-            MediaPlayersCommandOutput::ActivePlayerChanged => {
+            MediaPlayersCommandOutput::ActivePlayerChanged
+            | MediaPlayersCommandOutput::SiteChanged => {
                 sender.input(MediaPlayersInput::UpdateState);
             }
         }
