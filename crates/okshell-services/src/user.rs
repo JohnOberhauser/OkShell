@@ -4,8 +4,8 @@
 //! is always a name to show.
 
 use futures::StreamExt;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use tracing::warn;
@@ -30,6 +30,11 @@ trait AccountsUser {
     #[zbus(signal)]
     fn changed(&self) -> zbus::Result<()>;
 
+    fn set_real_name(&self, name: &str) -> zbus::Result<()>;
+
+    /// Copies the image at this absolute path. An empty path removes the icon.
+    fn set_icon_file(&self, filename: &str) -> zbus::Result<()>;
+
     #[zbus(property)]
     fn user_name(&self) -> zbus::Result<String>;
 
@@ -39,6 +44,9 @@ trait AccountsUser {
     #[zbus(property)]
     fn icon_file(&self) -> zbus::Result<String>;
 }
+
+/// Where AccountsService keeps the avatars it was given.
+const ICON_DIR: &str = "/var/lib/AccountsService/icons";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UserInfo {
@@ -53,6 +61,14 @@ impl UserInfo {
     /// The full name, or the username when there isn't one.
     pub fn display_name(&self) -> &str {
         self.real_name.as_deref().unwrap_or(&self.username)
+    }
+
+    /// Whether the avatar was set through AccountsService, so it can be removed
+    /// there. Otherwise it's a file of the user's own, like `~/.face`.
+    pub fn has_removable_avatar(&self) -> bool {
+        self.avatar
+            .as_ref()
+            .is_some_and(|path| path.starts_with(ICON_DIR) && path.exists())
     }
 
     fn new(username: String, real_name: &str, avatar: &str) -> Self {
@@ -85,6 +101,8 @@ fn gecos_name(gecos: &str) -> &str {
 }
 
 pub struct UserService {
+    /// Unset when AccountsService is unavailable.
+    proxy: OnceLock<AccountsUserProxy<'static>>,
     info: watch::Sender<UserInfo>,
 }
 
@@ -93,6 +111,7 @@ impl UserService {
     /// doesn't update.
     pub async fn new() -> Arc<Self> {
         let service = Arc::new(Self {
+            proxy: OnceLock::new(),
             info: watch::Sender::new(UserInfo::from_passwd()),
         });
         if let Err(err) = service.connect().await {
@@ -118,6 +137,7 @@ impl UserService {
         // Subscribe before the first read so no change is missed.
         let mut changes = proxy.receive_changed().await?;
         self.info.send_replace(read_user(&proxy).await?);
+        self.proxy.set(proxy.clone()).ok();
 
         let service = self.clone();
         tokio::spawn(async move {
@@ -133,6 +153,32 @@ impl UserService {
         });
 
         Ok(())
+    }
+
+    /// Whether the user can be changed.
+    pub fn available(&self) -> bool {
+        self.proxy.get().is_some()
+    }
+
+    pub async fn set_real_name(&self, name: &str) -> zbus::Result<()> {
+        self.proxy()?.set_real_name(name).await
+    }
+
+    /// Uses a copy of the image at `path` as the avatar, or none.
+    pub async fn set_avatar(&self, path: Option<&Path>) -> zbus::Result<()> {
+        let path = match path {
+            Some(path) => path
+                .to_str()
+                .ok_or_else(|| zbus::Error::Failure("avatar path isn't UTF-8".into()))?,
+            None => "",
+        };
+        self.proxy()?.set_icon_file(path).await
+    }
+
+    fn proxy(&self) -> zbus::Result<&AccountsUserProxy<'static>> {
+        self.proxy
+            .get()
+            .ok_or_else(|| zbus::Error::Failure("AccountsService unavailable".into()))
     }
 
     pub fn info(&self) -> UserInfo {

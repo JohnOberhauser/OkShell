@@ -533,6 +533,23 @@ sound-settings-recording-section = Using the microphone
 sound-settings-modes-section = Device modes
 sound-settings-mode-failed = The mode couldn't be changed.
 
+## User page
+
+user-settings-title = User
+user-settings-unavailable = AccountsService isn't available, so these can't be changed.
+user-settings-picture = Picture
+user-settings-picture-description = Shown in OkShell and on login screens that support it.
+user-settings-picture-choose = Choose
+user-settings-picture-remove = Remove
+user-settings-picture-dialog-title = Choose a picture
+user-settings-picture-filter = Images
+user-settings-name = Full name
+user-settings-name-description = Leave empty to use the username, { $username }.
+user-settings-save = Save
+# Replaces "Save" on the button once the name is saved.
+user-settings-saved = Saved
+user-settings-failed = The change couldn't be made.
+
 ## Power actions (bar buttons and quick actions)
 
 power-logout-confirm = Are you sure you want to log out?

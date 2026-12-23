@@ -1,4 +1,5 @@
 pub mod animated_list;
+pub mod avatar;
 pub mod box_with_resize;
 pub mod dynamic_box;
 pub mod notification;

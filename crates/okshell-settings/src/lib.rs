@@ -17,6 +17,7 @@ mod settings_clamp;
 mod settings_navigator;
 mod sound_settings;
 mod theme_settings;
+mod user_settings;
 mod wallpaper_settings;
 mod widget_row;
 

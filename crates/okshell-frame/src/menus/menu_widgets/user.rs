@@ -1,32 +1,26 @@
+use okshell_common::avatar::Avatar;
 use okshell_common::watch;
 use okshell_i18n::t;
 use okshell_services::{UserInfo, user_service};
-use relm4::gtk::{self, gdk, gdk_pixbuf, gio, glib, prelude::*};
+use relm4::gtk::{self, glib, prelude::*};
 use relm4::{Component, ComponentParts, ComponentSender};
-use std::path::PathBuf;
 use std::time::Duration;
 
 const AVATAR_SIZE: i32 = 64;
-/// Decoded larger than shown, so the avatar stays sharp on scaled outputs.
-const AVATAR_DECODE_SIZE: i32 = AVATAR_SIZE * 3;
 
 #[derive(Debug)]
 pub(crate) struct UserModel {
-    info: UserInfo,
+    avatar: Avatar,
     os_name: String,
     os_icon: &'static str,
     compositor: String,
     uptime: String,
     uptime_timer: Option<glib::SourceId>,
-    avatar: Option<gdk::Texture>,
-    /// Identifies the newest avatar load, so a slow older one can't replace it.
-    avatar_generation: u64,
 }
 
 #[derive(Debug)]
 pub(crate) enum UserInput {
     UpdateUptime,
-    AvatarLoaded(u64, Option<gdk::Texture>),
 }
 
 #[derive(Debug)]
@@ -54,33 +48,7 @@ impl Component for UserModel {
             set_hexpand: true,
             set_spacing: 16,
 
-            gtk::Box {
-                add_css_class: "user-menu-widget-avatar",
-                set_overflow: gtk::Overflow::Hidden,
-                set_size_request: (AVATAR_SIZE, AVATAR_SIZE),
-                // Set explicitly, or the initial's hexpand would propagate up here.
-                set_hexpand: false,
-                set_halign: gtk::Align::Start,
-                set_valign: gtk::Align::Center,
-
-                gtk::Image {
-                    set_pixel_size: AVATAR_SIZE,
-                    #[watch]
-                    set_visible: model.avatar.is_some(),
-                    #[watch]
-                    set_paintable: model.avatar.as_ref(),
-                },
-
-                gtk::Label {
-                    add_css_class: "label-xxl-bold",
-                    add_css_class: "user-menu-widget-initial",
-                    set_hexpand: true,
-                    #[watch]
-                    set_visible: model.avatar.is_none(),
-                    #[watch]
-                    set_label: &initial(model.info.display_name()),
-                },
-            },
+            model.avatar.widget().clone() {},
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
@@ -156,15 +124,13 @@ impl Component for UserModel {
         });
 
         let model = UserModel {
-            info: service.info(),
+            avatar: Avatar::new(AVATAR_SIZE, "label-xxl-bold"),
             os_name: glib::os_info("PRETTY_NAME")
                 .map_or_else(|| "Linux".to_owned(), |name| name.to_string()),
             os_icon: os_icon(glib::os_info("ID").as_deref().unwrap_or_default()),
             compositor: compositor_name(|key| std::env::var(key).ok()),
             uptime: uptime_label(),
             uptime_timer: Some(uptime_timer),
-            avatar: None,
-            avatar_generation: 0,
         };
 
         let widgets = view_output!();
@@ -175,37 +141,19 @@ impl Component for UserModel {
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             UserInput::UpdateUptime => self.uptime = uptime_label(),
-            UserInput::AvatarLoaded(generation, avatar) => {
-                if generation == self.avatar_generation {
-                    self.avatar = avatar;
-                }
-            }
         }
     }
 
     fn update_cmd(
         &mut self,
         message: Self::CommandOutput,
-        sender: ComponentSender<Self>,
+        _sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
             UserCommandOutput::UserChanged(info) => {
-                self.avatar_generation += 1;
-                let generation = self.avatar_generation;
-                let path = info.avatar.clone();
-                self.info = info;
-
-                glib::spawn_future_local(async move {
-                    let avatar = match path {
-                        Some(path) => load_avatar(path).await,
-                        None => None,
-                    };
-                    // The menu may have closed while the image was decoding.
-                    let _ = sender
-                        .input_sender()
-                        .send(UserInput::AvatarLoaded(generation, avatar));
-                });
+                self.avatar
+                    .set_user(info.display_name(), info.avatar.clone());
             }
         }
     }
@@ -293,54 +241,6 @@ fn split_minutes(minutes: u64) -> (u64, u64, u64) {
     (minutes / 1440, minutes / 60 % 24, minutes % 60)
 }
 
-/// Shown in place of a missing avatar.
-fn initial(name: &str) -> String {
-    name.chars()
-        .next()
-        .map(|c| c.to_uppercase().collect())
-        .unwrap_or_default()
-}
-
-/// Decodes the image on a worker thread, cropped to a centered square. `None`
-/// if it's missing or unreadable.
-async fn load_avatar(path: PathBuf) -> Option<gdk::Texture> {
-    gio::spawn_blocking(move || {
-        let (_, width, height) = gdk_pixbuf::Pixbuf::file_info(&path)?;
-        // Scale the shorter side to the target; -1 keeps the aspect ratio.
-        let (scaled_width, scaled_height) = if width < height {
-            (AVATAR_DECODE_SIZE, -1)
-        } else {
-            (-1, AVATAR_DECODE_SIZE)
-        };
-        let pixbuf =
-            gdk_pixbuf::Pixbuf::from_file_at_scale(&path, scaled_width, scaled_height, true)
-                .ok()?;
-        let side = pixbuf.width().min(pixbuf.height());
-        // A subpixbuf shares its parent's pixels; copy to get only the square.
-        let square = pixbuf
-            .new_subpixbuf(
-                (pixbuf.width() - side) / 2,
-                (pixbuf.height() - side) / 2,
-                side,
-                side,
-            )
-            .copy()?;
-        let format = if square.has_alpha() {
-            gdk::MemoryFormat::R8g8b8a8
-        } else {
-            gdk::MemoryFormat::R8g8b8
-        };
-        let bytes = square.pixel_bytes()?;
-        Some(
-            gdk::MemoryTexture::new(side, side, format, &bytes, square.rowstride() as usize)
-                .upcast(),
-        )
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,12 +282,5 @@ mod tests {
     fn minutes_split_into_days_hours_and_minutes() {
         assert_eq!(split_minutes(59), (0, 0, 59));
         assert_eq!(split_minutes(2 * 1440 + 3 * 60 + 4), (2, 3, 4));
-    }
-
-    #[test]
-    fn initial_is_the_uppercased_first_letter() {
-        assert_eq!(initial("sam"), "S");
-        assert_eq!(initial("élan"), "É");
-        assert_eq!(initial(""), "");
     }
 }
