@@ -11,6 +11,7 @@ use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
 use crate::menus::menu_widgets::bluetooth::bluetooth_menu_widget::{
     BluetoothMenuWidgetInit, BluetoothMenuWidgetModel, BluetoothMenuWidgetOutput,
 };
+use crate::menus::menu_widgets::brightness::{BrightnessInit, BrightnessModel};
 use crate::menus::menu_widgets::calendar::{CalendarInit, CalendarModel};
 use crate::menus::menu_widgets::clipboard::clipboard::{
     ClipboardInit, ClipboardModel, ClipboardOutput,
@@ -105,6 +106,11 @@ pub fn build_widget(
                 .forward(sender.output_sender(), |msg| match msg {
                     BluetoothMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
                 }),
+        ),
+        MenuWidget::Brightness => Box::new(
+            BrightnessModel::builder()
+                .launch(BrightnessInit {})
+                .detach(),
         ),
         MenuWidget::Calendar => Box::new(CalendarModel::builder().launch(CalendarInit {}).detach()),
         MenuWidget::Clipboard => {

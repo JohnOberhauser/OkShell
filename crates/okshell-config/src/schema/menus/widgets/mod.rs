@@ -33,6 +33,7 @@ widget_enum! {
         AudioOutput(AudioOutputMenuWidgetConfig) => "menu-widget-audio-output",
         Battery => "menu-widget-battery",
         Bluetooth(BluetoothMenuWidgetConfig) => "menu-widget-bluetooth",
+        Brightness => "menu-widget-brightness",
         Calendar => "menu-widget-calendar",
         Clipboard => "menu-widget-clipboard",
         Clock => "menu-widget-clock",

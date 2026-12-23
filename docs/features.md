@@ -81,6 +81,7 @@ Audio Input
 Audio Output  
 Battery  
 Bluetooth  
+Brightness  
 Calendar  
 Clipboard  
 Clock  

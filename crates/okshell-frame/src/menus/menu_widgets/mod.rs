@@ -2,6 +2,7 @@ pub(crate) mod app_launcher;
 pub(crate) mod audio_in;
 pub(crate) mod audio_out;
 pub(crate) mod bluetooth;
+pub(crate) mod brightness;
 pub(crate) mod calendar;
 pub(crate) mod clipboard;
 pub(crate) mod clock;

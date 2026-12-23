@@ -3765,6 +3765,7 @@ dependencies = [
  "tracing",
  "wayle-audio",
  "wayle-bluetooth",
+ "wayle-brightness",
  "wayle-hyprland",
  "wayle-media",
  "wayle-network",

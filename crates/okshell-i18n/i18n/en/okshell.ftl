@@ -970,6 +970,7 @@ menu-widget-audio-input = Audio Input
 menu-widget-audio-output = Audio Output
 menu-widget-battery = Battery
 menu-widget-bluetooth = Bluetooth
+menu-widget-brightness = Brightness
 menu-widget-calendar = Calendar
 menu-widget-clipboard = Clipboard
 menu-widget-clock = Clock
