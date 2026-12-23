@@ -1156,6 +1156,7 @@ power-profile-unknown = Unknown
 lockscreen-scan-fingerprint = Scan fingerprint
 lockscreen-use-password = Use password instead
 lockscreen-authentication-failed = Authentication Failed
+lockscreen-caps-lock-on = Caps Lock is on
 polkit-authentication-failed = Authentication failed. Try again.
 wallpaper-grid-empty = No wallpapers available
 # Button for a notification's default action.

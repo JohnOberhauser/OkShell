@@ -63,6 +63,8 @@ pub struct LockScreenModel {
     revealed: bool,
     stack_state: StackState,
     fingerprint_state: FingerprintState,
+    caps_lock: bool,
+    caps_lock_handler: Option<(gdk::Device, glib::SignalHandlerId)>,
     _effects: EffectScope,
 }
 
@@ -81,6 +83,7 @@ pub enum LockScreenInput {
     PasswordSuccess,
     PasswordFailed,
     WallpaperChanged,
+    CapsLockChanged(bool),
 }
 
 #[derive(Debug)]
@@ -220,40 +223,56 @@ impl Component for LockScreenModel {
                         },
 
                         add_named[Some("password")] = &gtk::Box {
-                            add_css_class: "lockscreen-entry-wrapper",
                             set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: false,
-                            set_vexpand: false,
+                            set_spacing: 12,
                             set_valign: gtk::Align::Center,
 
-                            #[name = "password_entry"]
-                            gtk::Entry {
-                                add_css_class: "lockscreen-entry",
-                                set_width_request: 400,
+                            gtk::Box {
+                                add_css_class: "lockscreen-entry-wrapper",
+                                set_orientation: gtk::Orientation::Vertical,
                                 set_hexpand: false,
-                                #[watch]
-                                set_placeholder_text: Some(model.place_holder_text.as_str()),
-                                #[watch]
-                                set_visibility: model.show_password,
-                                #[watch]
-                                set_icon_from_icon_name: (
-                                    gtk::EntryIconPosition::Secondary,
-                                    Some(
-                                        if model.show_password {
-                                            "eye-symbolic"
-                                        } else {
-                                            "eye-off-symbolic"
+                                set_vexpand: false,
+
+                                #[name = "password_entry"]
+                                gtk::Entry {
+                                    add_css_class: "lockscreen-entry",
+                                    set_width_request: 400,
+                                    set_hexpand: false,
+                                    #[watch]
+                                    set_placeholder_text: Some(model.place_holder_text.as_str()),
+                                    #[watch]
+                                    set_visibility: model.show_password,
+                                    #[watch]
+                                    set_icon_from_icon_name: (
+                                        gtk::EntryIconPosition::Secondary,
+                                        Some(
+                                            if model.show_password {
+                                                "eye-symbolic"
+                                            } else {
+                                                "eye-off-symbolic"
+                                            }
+                                        )
+                                    ),
+                                    set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
+                                    connect_icon_press[sender] => move |_, pos| {
+                                        if pos == gtk::EntryIconPosition::Secondary {
+                                            sender.input(LockScreenInput::TogglePasswordVisibility);
                                         }
-                                    )
-                                ),
-                                set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
-                                connect_icon_press[sender] => move |_, pos| {
-                                    if pos == gtk::EntryIconPosition::Secondary {
-                                        sender.input(LockScreenInput::TogglePasswordVisibility);
-                                    }
+                                    },
+                                    connect_activate[sender] => move |_| {
+                                        sender.input(LockScreenInput::AttemptLogin);
+                                    },
                                 },
-                                connect_activate[sender] => move |_| {
-                                    sender.input(LockScreenInput::AttemptLogin);
+                            },
+
+                            // Emptied rather than hidden, so the entry doesn't move when it appears.
+                            gtk::Label {
+                                set_css_classes: &["label-medium-bold", "lockscreen-label"],
+                                #[watch]
+                                set_label: &if model.caps_lock {
+                                    t!("lockscreen-caps-lock-on")
+                                } else {
+                                    String::new()
                                 },
                             },
                         },
@@ -322,6 +341,20 @@ impl Component for LockScreenModel {
             sender_clone.input(LockScreenInput::WallpaperChanged);
         });
 
+        // The compositor reports the modifiers when the window gets keyboard focus, so this also
+        // catches caps lock having been on before the screen was locked.
+        let keyboard = WidgetExt::display(&root)
+            .default_seat()
+            .and_then(|seat| seat.keyboard());
+        let caps_lock = keyboard.as_ref().is_some_and(|k| k.is_caps_locked());
+        let caps_lock_handler = keyboard.map(|keyboard| {
+            let sender = sender.clone();
+            let id = keyboard.connect_caps_lock_state_notify(move |keyboard| {
+                sender.input(LockScreenInput::CapsLockChanged(keyboard.is_caps_locked()));
+            });
+            (keyboard, id)
+        });
+
         let model = LockScreenModel {
             show_password: false,
             place_holder_text: String::new(),
@@ -332,6 +365,8 @@ impl Component for LockScreenModel {
             revealed: false,
             stack_state: StackState::Nothing,
             fingerprint_state: FingerprintState::Normal,
+            caps_lock,
+            caps_lock_handler,
             _effects: effects,
         };
 
@@ -465,6 +500,9 @@ impl Component for LockScreenModel {
             LockScreenInput::WallpaperChanged => {
                 set_wallpaper_picture(&widgets.wallpaper);
             }
+            LockScreenInput::CapsLockChanged(caps_lock) => {
+                self.caps_lock = caps_lock;
+            }
         }
 
         self.update_view(widgets, sender);
@@ -492,6 +530,10 @@ impl Drop for LockScreenModel {
     fn drop(&mut self) {
         if let Some(id) = self.timer_id.take() {
             id.remove();
+        }
+        // The keyboard outlives the lock screen.
+        if let Some((keyboard, id)) = self.caps_lock_handler.take() {
+            keyboard.disconnect(id);
         }
     }
 }
