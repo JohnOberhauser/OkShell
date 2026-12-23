@@ -150,6 +150,13 @@ hl.config({
 })
 ```
 
+### Idle Management
+
+OkShell can lock the session when you're away, and suspend once it has been locked for a while.
+It also locks before sleep and on `loginctl lock-session`, and apps such as video players can keep the session from locking.
+
+Idle management is off by default. Turn it on in Settings -> Idle.
+
 ### Polkit Agent
 
 Okshell comes with a polkit agent.

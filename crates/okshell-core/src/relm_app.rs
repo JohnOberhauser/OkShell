@@ -119,6 +119,9 @@ impl Component for Shell {
             .launch(LockScreenManagerInit {})
             .detach();
 
+        // After the lock screen, which has to be ready when idle locks.
+        okshell_idle::manager::start();
+
         let bluetooth_pairing = PairingDialogModel::builder().launch(()).detach();
 
         let polkit = PolkitPromptModel::builder().launch(()).detach();

@@ -3,6 +3,7 @@ use crate::bluetooth_settings::bluetooth_settings::{
     BluetoothSettingsInput, BluetoothSettingsModel,
 };
 use crate::general_settings::{GeneralSettingsInit, GeneralSettingsModel};
+use crate::idle_settings::IdleSettingsModel;
 use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, MenuSettingsModel};
 use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSettingsModel};
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
@@ -26,7 +27,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 11] = [
+const SECTIONS: [Section; 12] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -63,6 +64,11 @@ const SECTIONS: [Section; 11] = [
         icon: "nightlight-symbolic",
     },
     Section {
+        name: "idle",
+        label: || t!("idle-page-title"),
+        icon: "system-suspend-symbolic",
+    },
+    Section {
         name: "network",
         label: || t!("network-page-title"),
         icon: "network-wireless-signal-excellent-symbolic",
@@ -92,6 +98,7 @@ pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
     wallpaper_settings_controller: Controller<WallpaperSettingsModel>,
     night_light_settings_controller: Controller<NightLightSettingsModel>,
+    idle_settings_controller: Controller<IdleSettingsModel>,
     theme_settings_controller: Controller<ThemeSettingsModel>,
     bar_settings_controller: Controller<BarSettingsModel>,
     menu_settings_controller: Controller<MenuSettingsModel>,
@@ -195,6 +202,7 @@ impl Component for SettingsWindowModel {
             night_light_settings_controller: NightLightSettingsModel::builder()
                 .launch(NightLightSettingsInit {})
                 .detach(),
+            idle_settings_controller: IdleSettingsModel::builder().launch(()).detach(),
             theme_settings_controller: ThemeSettingsModel::builder()
                 .launch(ThemeSettingsInit {})
                 .detach(),
@@ -312,6 +320,7 @@ impl SettingsWindowModel {
                 .widget()
                 .clone()
                 .upcast(),
+            "idle" => self.idle_settings_controller.widget().clone().upcast(),
             "bar" => self.bar_settings_controller.widget().clone().upcast(),
             "menus" => self.menu_settings_controller.widget().clone().upcast(),
             "notifications" => self

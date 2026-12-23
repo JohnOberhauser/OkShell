@@ -80,8 +80,7 @@ pub fn lock_and_sleep(action: SleepAction) {
         return;
     }
     glib::spawn_future_local(async move {
-        if lock_and_wait().await {
-            glib::timeout_future(LOCK_FADE).await;
+        if lock_for_sleep().await {
             // tokio's process needs its runtime, which the main thread isn't in.
             if let Err(e) = relm4::spawn(run_systemctl(action.verb())).await {
                 error!(error = %e, "sleep task failed");
@@ -94,6 +93,18 @@ pub fn lock_and_sleep(action: SleepAction) {
         }
         IN_PROGRESS.set(false);
     });
+}
+
+/// Lock the session and wait until the lock screen covers the desktop, so it's
+/// safe to sleep. Returns whether the session is locked.
+///
+/// Must be called on the GTK main thread.
+pub async fn lock_for_sleep() -> bool {
+    let locked = lock_and_wait().await;
+    if locked {
+        glib::timeout_future(LOCK_FADE).await;
+    }
+    locked
 }
 
 /// Lock the session and wait for the compositor to confirm it.

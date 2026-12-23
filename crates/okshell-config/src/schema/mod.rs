@@ -4,6 +4,7 @@ pub mod bars;
 pub mod common;
 pub mod config;
 pub mod general;
+pub mod idle;
 pub mod menus;
 pub mod night_light;
 pub mod notifications;

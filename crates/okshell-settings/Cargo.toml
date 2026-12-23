@@ -15,6 +15,7 @@ okshell-cache.workspace = true
 okshell-common.workspace = true
 okshell-config.workspace = true
 okshell-i18n.workspace = true
+okshell-idle.workspace = true
 okshell-matugen.workspace = true
 okshell-services.workspace = true
 okshell-style.workspace = true

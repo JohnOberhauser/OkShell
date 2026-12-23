@@ -3,14 +3,22 @@ name = "okshell-idle"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "OkShell idle inhibitor."
+description = "OkShell idle management."
 repository.workspace = true
 license.workspace = true
 
 [dependencies]
+anyhow.workspace = true
+futures.workspace = true
 libc.workspace = true
+okshell-config.workspace = true
+okshell-session.workspace = true
+reactive_graph.workspace = true
+relm4.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
 tracing.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
+zbus.workspace = true

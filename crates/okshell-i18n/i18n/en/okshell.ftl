@@ -462,6 +462,22 @@ night-light-turn-on-description = 24-hour time the night light turns on.
 night-light-turn-off = Turn off
 night-light-turn-off-description = 24-hour time the night light turns off. Can be earlier than the on time, for overnight.
 
+## Idle page
+
+idle-page-title = Idle
+idle-conflict = Another program, such as hypridle, is already managing idle. Stop it so they don't both act.
+idle-enabled = Manage idle
+idle-enabled-description = Use OkShell instead of a program like hypridle. Also locks before sleep, and lets apps such as video players keep the screen from locking.
+idle-when-idle-section = When idle
+idle-lock = Lock automatically
+idle-lock-description = Lock the session when there is no input.
+idle-lock-after = Lock after
+idle-lock-after-description = Minutes without input.
+idle-suspend = Suspend when locked
+idle-suspend-description = Suspend when there is no input on the lock screen, however it was locked.
+idle-suspend-after = Suspend after
+idle-suspend-after-description = Minutes without input, counted from when the session was locked.
+
 ## Network page
 
 network-page-title = Network

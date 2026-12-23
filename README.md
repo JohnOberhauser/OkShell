@@ -51,6 +51,7 @@ OkShell is a customizable desktop shell for Hyprland. It is built in Rust using 
 - Wallpaper management
 - Screenshot / screen recording tool
 - Lock screen
+- Idle management
 - Polkit agent
 - Clipboard manager
 - Notifications

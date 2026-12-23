@@ -3470,12 +3470,20 @@ dependencies = [
 name = "okshell-idle"
 version = "0.22.0"
 dependencies = [
+ "anyhow",
+ "futures",
  "libc 1.0.0-alpha.5",
+ "okshell-config",
+ "okshell-session",
+ "reactive_graph",
+ "relm4",
  "tokio",
  "tokio-stream",
  "tracing",
  "wayland-client",
  "wayland-protocols",
+ "wayland-protocols-wlr",
+ "zbus 6.7.0",
 ]
 
 [[package]]
@@ -3685,6 +3693,7 @@ dependencies = [
  "okshell-common",
  "okshell-config",
  "okshell-i18n",
+ "okshell-idle",
  "okshell-matugen",
  "okshell-services",
  "okshell-style",

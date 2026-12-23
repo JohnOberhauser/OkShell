@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::bars::Bars;
 use crate::schema::general::General;
+use crate::schema::idle::Idle;
 use crate::schema::menus::Menus;
 use crate::schema::night_light::NightLight;
 use crate::schema::notifications::Notifications;
@@ -22,4 +23,5 @@ pub struct Config {
     pub notifications: Notifications,
     pub wallpaper: Wallpaper,
     pub night_light: NightLight,
+    pub idle: Idle,
 }

@@ -6,6 +6,7 @@ use std::cell::RefCell;
 mod bar_settings;
 mod bluetooth_settings;
 mod general_settings;
+mod idle_settings;
 mod menu_settings;
 mod network_settings;
 mod night_light_settings;
