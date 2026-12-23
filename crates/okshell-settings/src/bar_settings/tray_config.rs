@@ -10,6 +10,7 @@ pub struct TrayConfigModel {
 
 #[derive(Debug)]
 pub enum TrayConfigInput {
+    AlwaysExpandedChanged(bool),
     ReverseExpandDirectionChanged(bool),
 }
 
@@ -35,6 +36,43 @@ impl Component for TrayConfigModel {
                 add_css_class: "settings-row",
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 16,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_hexpand: true,
+                    set_valign: gtk::Align::Center,
+
+                    gtk::Label {
+                        set_css_classes: &["label-medium", "settings-row-title"],
+                        set_label: &t!("bar-tray-always-expanded"),
+                        set_halign: gtk::Align::Start,
+                    },
+                    gtk::Label {
+                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                        set_label: &t!("bar-tray-always-expanded-description"),
+                        set_halign: gtk::Align::Start,
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                    },
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    set_active: model.config.always_expanded,
+                    connect_active_notify[sender] => move |s| {
+                        sender.input(TrayConfigInput::AlwaysExpandedChanged(s.is_active()));
+                    },
+                },
+            },
+
+            gtk::Box {
+                add_css_class: "settings-row",
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 16,
+                // Nothing expands when the items are always shown.
+                #[watch]
+                set_sensitive: !model.config.always_expanded,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
@@ -81,6 +119,12 @@ impl Component for TrayConfigModel {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
+            TrayConfigInput::AlwaysExpandedChanged(always_expanded) => {
+                if self.config.always_expanded == always_expanded {
+                    return;
+                }
+                self.config.always_expanded = always_expanded;
+            }
             TrayConfigInput::ReverseExpandDirectionChanged(reverse) => {
                 if self.config.reverse_expand_direction == reverse {
                     return;

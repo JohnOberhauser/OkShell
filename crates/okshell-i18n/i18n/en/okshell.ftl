@@ -337,6 +337,8 @@ bar-privacy-screen = Show screen capture
 
 ## Bar page: tray widget
 
+bar-tray-always-expanded = Always expanded
+bar-tray-always-expanded-description = Always show the tray items and hide the tray button.
 bar-tray-reverse-expand-direction = Reverse expand direction
 bar-tray-reverse-expand-direction-description = Expand tray items to the left (or upward on vertical bars) instead of to the right (or downward).
 

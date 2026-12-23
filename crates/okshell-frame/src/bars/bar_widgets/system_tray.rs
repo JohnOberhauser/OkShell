@@ -17,6 +17,7 @@ pub(crate) struct SystemTrayModel {
     revealed: bool,
     orientation: Orientation,
     reversed: bool,
+    always_expanded: bool,
 }
 
 #[derive(Debug)]
@@ -73,6 +74,7 @@ impl Component for SystemTrayModel {
             #[name = "button"]
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
+                set_visible: !model.always_expanded,
                 set_hexpand: false,
                 set_vexpand: false,
                 connect_clicked[sender] => move |_| {
@@ -109,6 +111,7 @@ impl Component for SystemTrayModel {
         };
 
         let reversed = params.config.reverse_expand_direction;
+        let always_expanded = params.config.always_expanded;
 
         let transition_type = match (params.orientation, reversed) {
             (Orientation::Vertical, false) => RevealerTransitionType::SwingDown,
@@ -133,9 +136,10 @@ impl Component for SystemTrayModel {
 
         let model = SystemTrayModel {
             dynamic_box: dynamic,
-            revealed: false,
+            revealed: always_expanded,
             orientation: params.orientation,
             reversed,
+            always_expanded,
         };
 
         let widgets = view_output!();
