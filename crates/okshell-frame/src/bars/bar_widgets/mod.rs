@@ -15,6 +15,7 @@ pub(crate) mod hyprland_dock_item;
 pub(crate) mod hyprland_layout;
 pub(crate) mod hyprland_workspace;
 pub(crate) mod hyprland_workspaces;
+pub(crate) mod idle_inhibitor;
 pub(crate) mod lock;
 pub(crate) mod logout;
 pub(crate) mod media_controls;

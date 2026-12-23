@@ -47,6 +47,7 @@ widget_enum! {
         HyprlandLayoutSwitcher => "bar-widget-hyprland-layout-switcher",
         HyprlandWorkspaces(HyprlandWorkspacesConfig) => "bar-widget-hyprland-workspaces",
         HyprPicker => "bar-widget-hypr-picker",
+        IdleInhibitor => "bar-widget-idle-inhibitor",
         Lock => "bar-widget-lock",
         Logout => "bar-widget-logout",
         MediaControls(MediaControlsConfig) => "bar-widget-media-controls",

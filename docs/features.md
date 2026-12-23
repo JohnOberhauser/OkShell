@@ -28,6 +28,7 @@ Hyprland Dock
 Hyprland Layout Switcher  
 Hyprland Workspaces  
 HyprPicker  
+Idle Inhibitor  
 Lock  
 Logout  
 Media Controls  

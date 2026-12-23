@@ -965,6 +965,7 @@ bar-widget-hyprland-dock = Hyprland Dock
 bar-widget-hyprland-layout-switcher = Hyprland Layout Switcher
 bar-widget-hyprland-workspaces = Hyprland Workspaces
 bar-widget-hypr-picker = HyprPicker
+bar-widget-idle-inhibitor = Idle Inhibitor
 bar-widget-lock = Lock
 bar-widget-logout = Logout
 bar-widget-media-controls = Media Controls

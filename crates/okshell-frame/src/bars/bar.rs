@@ -18,6 +18,7 @@ use crate::bars::bar_widgets::hyprland_layout::{HyprlandLayoutInit, HyprlandLayo
 use crate::bars::bar_widgets::hyprland_workspaces::{
     HyprlandWorkspacesInit, HyprlandWorkspacesModel,
 };
+use crate::bars::bar_widgets::idle_inhibitor::{IdleInhibitorInit, IdleInhibitorModel};
 use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::media_controls::{MediaControlsInit, MediaControlsModel};
@@ -844,6 +845,11 @@ impl BarModel {
                     .forward(sender.output_sender(), |msg| match msg {
                         NetworkUsageOutput::Clicked => BarOutput::SystemInfoClicked,
                     }),
+            ),
+            BarWidget::IdleInhibitor => Box::new(
+                IdleInhibitorModel::builder()
+                    .launch(IdleInhibitorInit { orientation })
+                    .detach(),
             ),
             BarWidget::NightLight => Box::new(
                 NightLightModel::builder()
