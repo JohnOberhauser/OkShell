@@ -10,15 +10,10 @@ use crate::bars::bar_widgets::clipboard::{ClipboardInit, ClipboardModel, Clipboa
 use crate::bars::bar_widgets::clock::{ClockInit, ClockModel, ClockOutput};
 use crate::bars::bar_widgets::cpu::{CpuUsageInit, CpuUsageModel, CpuUsageOutput};
 use crate::bars::bar_widgets::disks::{DisksUsageInit, DisksUsageModel, DisksUsageOutput};
+use crate::bars::bar_widgets::dock::{DockInit, DockModel, DockOutput};
 use crate::bars::bar_widgets::hypr_picker::{HyprPickerInit, HyprPickerModel};
-use crate::bars::bar_widgets::hyprland_dock::{
-    HyprlandDockInit, HyprlandDockModel, HyprlandDockOutput,
-};
-use crate::bars::bar_widgets::hyprland_layout::{HyprlandLayoutInit, HyprlandLayoutModel};
-use crate::bars::bar_widgets::hyprland_workspaces::{
-    HyprlandWorkspacesInit, HyprlandWorkspacesModel,
-};
 use crate::bars::bar_widgets::idle_inhibitor::{IdleInhibitorInit, IdleInhibitorModel};
+use crate::bars::bar_widgets::layout_switcher::{LayoutSwitcherInit, LayoutSwitcherModel};
 use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::media_controls::{MediaControlsInit, MediaControlsModel};
@@ -48,6 +43,7 @@ use crate::bars::bar_widgets::sleep::{SleepInit, SleepModel, SleepOutput};
 use crate::bars::bar_widgets::system_tray::{SystemTrayInit, SystemTrayModel};
 use crate::bars::bar_widgets::vpn_indicator::{VpnIndicatorInit, VpnIndicatorModel};
 use crate::bars::bar_widgets::wallpaper::{WallpaperInit, WallpaperModel, WallpaperOutput};
+use crate::bars::bar_widgets::workspaces::{WorkspacesInit, WorkspacesModel};
 use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::scoped_effects::EffectScope;
@@ -766,27 +762,27 @@ impl BarModel {
                         SleepOutput::CloseMenu => BarOutput::CloseMenu,
                     }),
             ),
-            BarWidget::HyprlandDock => Box::new(
-                HyprlandDockModel::builder()
-                    .launch(HyprlandDockInit {
+            BarWidget::Dock => Box::new(
+                DockModel::builder()
+                    .launch(DockInit {
                         orientation,
                         bar_type,
                     })
                     .forward(sender.output_sender(), |msg| match msg {
-                        HyprlandDockOutput::AppLauncherClicked => BarOutput::AppLauncherClicked,
+                        DockOutput::AppLauncherClicked => BarOutput::AppLauncherClicked,
                     }),
             ),
-            BarWidget::HyprlandLayoutSwitcher => Box::new(
-                HyprlandLayoutModel::builder()
-                    .launch(HyprlandLayoutInit {
+            BarWidget::LayoutSwitcher => Box::new(
+                LayoutSwitcherModel::builder()
+                    .launch(LayoutSwitcherInit {
                         orientation,
                         monitor,
                     })
                     .detach(),
             ),
-            BarWidget::HyprlandWorkspaces(config) => Box::new(
-                HyprlandWorkspacesModel::builder()
-                    .launch(HyprlandWorkspacesInit {
+            BarWidget::Workspaces(config) => Box::new(
+                WorkspacesModel::builder()
+                    .launch(WorkspacesInit {
                         orientation,
                         config: config.clone(),
                     })

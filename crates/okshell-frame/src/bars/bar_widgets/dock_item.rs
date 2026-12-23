@@ -23,7 +23,7 @@ use tracing::error;
 const MAX_MENU_ITEM_LENGTH: usize = 25;
 
 #[derive(Debug, Clone)]
-pub(crate) struct HyprlandDockItemModel {
+pub(crate) struct DockItemModel {
     pub(crate) class: String,
     app_info: Option<DesktopAppInfo>,
     pub(crate) client_count: i16,
@@ -37,7 +37,7 @@ pub(crate) struct HyprlandDockItemModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockItemInput {
+pub(crate) enum DockItemInput {
     LeftClicked,
     RightClicked,
     ThemeChanged(String, Themes, bool, f64, f64, f64),
@@ -49,9 +49,9 @@ pub(crate) enum HyprlandDockItemInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockItemOutput {}
+pub(crate) enum DockItemOutput {}
 
-pub(crate) struct HyprlandDockItemInit {
+pub(crate) struct DockItemInit {
     pub(crate) class: String,
     pub(crate) client_count: i16,
     pub(crate) bar_type: BarType,
@@ -60,7 +60,7 @@ pub(crate) struct HyprlandDockItemInit {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockItemCommandOutput {}
+pub(crate) enum DockItemCommandOutput {}
 
 #[relm4::widget_template(pub)]
 impl WidgetTemplate for IndicatorDot {
@@ -87,17 +87,17 @@ impl WidgetTemplate for IndicatorLine {
 }
 
 #[relm4::component(pub)]
-impl Component for HyprlandDockItemModel {
-    type CommandOutput = HyprlandDockItemCommandOutput;
-    type Input = HyprlandDockItemInput;
-    type Output = HyprlandDockItemOutput;
-    type Init = HyprlandDockItemInit;
+impl Component for DockItemModel {
+    type CommandOutput = DockItemCommandOutput;
+    type Input = DockItemInput;
+    type Output = DockItemOutput;
+    type Init = DockItemInit;
 
     view! {
         #[root]
         #[name = "root"]
         gtk::Box {
-            add_css_class: "hyprland-dock-item",
+            add_css_class: "dock-item",
 
             gtk::Overlay {
                 add_overlay = &gtk::Box {
@@ -204,11 +204,11 @@ impl Component for HyprlandDockItemModel {
                     set_hexpand: false,
                     set_vexpand: false,
                     connect_clicked[sender] => move |_| {
-                        sender.input(HyprlandDockItemInput::LeftClicked);
+                        sender.input(DockItemInput::LeftClicked);
                     },
                     add_controller = gtk::GestureClick::builder().button(3).build() {
                         connect_released[sender] => move |_, _, _, _| {
-                            sender.input(HyprlandDockItemInput::RightClicked);
+                            sender.input(DockItemInput::RightClicked);
                         },
                     },
 
@@ -234,7 +234,7 @@ impl Component for HyprlandDockItemModel {
 
         let app_info = resolve_app_info(&class, params.pinned_desktop_id.as_deref());
 
-        let model = HyprlandDockItemModel {
+        let model = DockItemModel {
             class,
             app_info,
             client_count,
@@ -263,7 +263,7 @@ impl Component for HyprlandDockItemModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandDockItemInput::LeftClicked => {
+            DockItemInput::LeftClicked => {
                 let mut matching = windows_of(&self.class);
                 matching.sort_by(|a, b| a.id.cmp(&b.id));
 
@@ -290,7 +290,7 @@ impl Component for HyprlandDockItemModel {
                 // Select the app.  Try to select a window on this workspace, otherwise any window.
                 window_focus::focus_app(&self.class);
             }
-            HyprlandDockItemInput::RightClicked => {
+            DockItemInput::RightClicked => {
                 let matching = windows_of(&self.class);
 
                 let action_group = gio::SimpleActionGroup::new();
@@ -373,7 +373,7 @@ impl Component for HyprlandDockItemModel {
 
                 self.popover = Some(popover);
             }
-            HyprlandDockItemInput::ThemeChanged(
+            DockItemInput::ThemeChanged(
                 theme,
                 color_theme,
                 apply_theme,
@@ -394,18 +394,18 @@ impl Component for HyprlandDockItemModel {
                     contrast_strength,
                 );
             }
-            HyprlandDockItemInput::ClientCountChanged(count) => {
+            DockItemInput::ClientCountChanged(count) => {
                 self.client_count = count;
             }
-            HyprlandDockItemInput::Selected(window) => {
+            DockItemInput::Selected(window) => {
                 self.is_selected = true;
                 self.last_selected_window = Some(window);
             }
-            HyprlandDockItemInput::Unselected => {
+            DockItemInput::Unselected => {
                 self.is_selected = false;
                 self.last_selected_window = None;
             }
-            HyprlandDockItemInput::PinnedChanged(pinned_desktop_id) => {
+            DockItemInput::PinnedChanged(pinned_desktop_id) => {
                 // Follow the pinned desktop file, e.g. when the item was created for a running
                 // window before being pinned from the launcher under a different entry.
                 if let Some(id) = &pinned_desktop_id
@@ -434,7 +434,7 @@ impl Component for HyprlandDockItemModel {
     }
 }
 
-impl HyprlandDockItemModel {
+impl DockItemModel {
     fn apply_icon(&self, image: &gtk::Image) {
         let icons = config_manager().config().theme().icons();
         set_icon(
@@ -458,7 +458,7 @@ impl HyprlandDockItemModel {
             if let Some(focused) = compositor.focused_window().await
                 && windows_of(&class).iter().any(|w| w.id == focused)
             {
-                sender.input(HyprlandDockItemInput::Selected(focused));
+                sender.input(DockItemInput::Selected(focused));
             }
         });
     }
@@ -478,7 +478,7 @@ impl HyprlandDockItemModel {
         action.connect_activate(move |_, _| {
             pin_app(PinnedApp {
                 desktop_id: desktop_id.clone(),
-                hyprland_class: class.clone(),
+                window_class: class.clone(),
             });
         });
         action_group.add_action(&action);

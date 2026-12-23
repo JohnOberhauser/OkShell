@@ -1,4 +1,4 @@
-use okshell_config::schema::bars::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::WorkspacesConfig;
 use okshell_services::compositor::{Workspace, WorkspaceId};
 use okshell_services::compositor_service;
 use relm4::gtk::pango;
@@ -7,7 +7,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use tracing::error;
 
 #[derive(Debug, Clone)]
-pub(crate) struct HyprlandWorkspaceModel {
+pub(crate) struct WorkspaceModel {
     workspace: Workspace,
     is_active: bool,
     /// `Some(font)` -> show the workspace number in that font; `None` -> show the icon.
@@ -16,25 +16,25 @@ pub(crate) struct HyprlandWorkspaceModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandWorkspaceInput {
+pub(crate) enum WorkspaceInput {
     ActiveUpdate(Vec<WorkspaceId>),
     WorkspaceClicked,
 }
 
-pub(crate) struct HyprlandWorkspaceInit {
+pub(crate) struct WorkspaceInit {
     pub(crate) workspace: Workspace,
-    pub(crate) config: HyprlandWorkspacesConfig,
+    pub(crate) config: WorkspacesConfig,
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandWorkspaceOutput {}
+pub(crate) enum WorkspaceOutput {}
 
 #[relm4::component(pub)]
-impl Component for HyprlandWorkspaceModel {
+impl Component for WorkspaceModel {
     type CommandOutput = ();
-    type Input = HyprlandWorkspaceInput;
-    type Output = HyprlandWorkspaceOutput;
-    type Init = HyprlandWorkspaceInit;
+    type Input = WorkspaceInput;
+    type Output = WorkspaceOutput;
+    type Init = WorkspaceInit;
 
     view! {
         #[root]
@@ -47,7 +47,7 @@ impl Component for HyprlandWorkspaceModel {
                 set_hexpand: false,
                 set_vexpand: false,
                 connect_clicked[sender] => move |_| {
-                    sender.input(HyprlandWorkspaceInput::WorkspaceClicked);
+                    sender.input(WorkspaceInput::WorkspaceClicked);
                 },
 
                 gtk::Box {
@@ -91,7 +91,7 @@ impl Component for HyprlandWorkspaceModel {
         let font = params.config.font.trim();
         let number_font = (!font.is_empty()).then(|| font.to_string());
 
-        let model = HyprlandWorkspaceModel {
+        let model = WorkspaceModel {
             workspace: params.workspace,
             is_active,
             number_font,
@@ -116,11 +116,11 @@ impl Component for HyprlandWorkspaceModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandWorkspaceInput::ActiveUpdate(active) => {
+            WorkspaceInput::ActiveUpdate(active) => {
                 self.is_active = active.contains(&self.workspace.id);
                 self.apply_active(widgets);
             }
-            HyprlandWorkspaceInput::WorkspaceClicked => {
+            WorkspaceInput::WorkspaceClicked => {
                 let id = self.workspace.id.clone();
                 tokio::spawn(async move {
                     if let Err(e) = compositor_service().focus_workspace(&id).await {
@@ -132,17 +132,13 @@ impl Component for HyprlandWorkspaceModel {
     }
 }
 
-impl HyprlandWorkspaceModel {
-    fn apply_active(&self, widgets: &HyprlandWorkspaceModelWidgets) {
+impl WorkspaceModel {
+    fn apply_active(&self, widgets: &WorkspaceModelWidgets) {
         if self.number_font.is_some() {
             if self.is_active {
-                widgets
-                    .label
-                    .add_css_class("hyprland-workspace-text-active");
+                widgets.label.add_css_class("workspace-text-active");
             } else {
-                widgets
-                    .label
-                    .remove_css_class("hyprland-workspace-text-active");
+                widgets.label.remove_css_class("workspace-text-active");
             }
         } else {
             let icon = if self.is_active {

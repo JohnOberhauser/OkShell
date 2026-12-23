@@ -314,7 +314,7 @@ bar-cava-low-cutoff-description = Lowest frequency shown, in Hz.
 bar-cava-high-cutoff = High cutoff
 bar-cava-high-cutoff-description = Highest frequency shown, in Hz.
 
-## Bar page: Hyprland workspaces widget
+## Bar page: workspaces widget
 
 bar-workspaces-font = Font
 bar-workspaces-font-description = Show workspace numbers or letters in this font. (none) shows icons.
@@ -599,7 +599,7 @@ power-reboot = Reboot
 power-shutdown-confirm = Are you sure you want to shutdown?
 power-shutdown = Shutdown
 
-## Bar: Hyprland dock
+## Bar: Dock
 
 dock-pin = Pin to dock
 dock-unpin = Unpin
@@ -607,10 +607,10 @@ dock-launch = Launch
 dock-move-focused = Move focused
 dock-close-focused = Close Focused
 dock-quit = Quit
-# Hyprland window address, shown in a dock item's menu.
+# Workspace number or name, shown in a dock item's menu.
 dock-workspace-address = Workspace address: { $address }
 
-## Bar: Hyprland layout
+## Bar: Layout switcher
 
 layout-dwindle = Dwindle
 layout-master = Master
@@ -960,12 +960,11 @@ bar-widget-clipboard = Clipboard
 bar-widget-clock = Clock
 bar-widget-cpu-usage = CPU Usage
 bar-widget-disk-usage = Disk Usage
+bar-widget-dock = Dock
 bar-widget-hibernate = Hibernate
-bar-widget-hyprland-dock = Hyprland Dock
-bar-widget-hyprland-layout-switcher = Hyprland Layout Switcher
-bar-widget-hyprland-workspaces = Hyprland Workspaces
 bar-widget-hypr-picker = HyprPicker
 bar-widget-idle-inhibitor = Idle Inhibitor
+bar-widget-layout-switcher = Layout Switcher
 bar-widget-lock = Lock
 bar-widget-logout = Logout
 bar-widget-media-controls = Media Controls
@@ -988,6 +987,7 @@ bar-widget-suspend = Suspend
 bar-widget-tray = Tray
 bar-widget-vpn-indicator = VPN Indicator
 bar-widget-wallpaper = Wallpaper
+bar-widget-workspaces = Workspaces
 
 # Menu widget names
 menu-widget-app-launcher = App Launcher

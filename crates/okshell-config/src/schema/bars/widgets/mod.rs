@@ -1,7 +1,6 @@
 mod bar_toggle;
 mod cava;
 mod click_actions;
-mod hyprland_workspaces;
 mod media_controls;
 mod media_info;
 mod network_usage;
@@ -9,11 +8,11 @@ mod notifications;
 mod privacy;
 mod quick_settings;
 mod tray;
+mod workspaces;
 
 pub use bar_toggle::*;
 pub use cava::*;
 pub use click_actions::*;
-pub use hyprland_workspaces::*;
 pub use media_controls::*;
 pub use media_info::*;
 pub use network_usage::*;
@@ -21,6 +20,7 @@ pub use notifications::*;
 pub use privacy::*;
 pub use quick_settings::*;
 pub use tray::*;
+pub use workspaces::*;
 
 use reactive_stores::Store;
 use schemars::JsonSchema;
@@ -42,12 +42,11 @@ widget_enum! {
         Clock => "bar-widget-clock",
         CpuUsage(ClickActions<UsageClickAction>) => "bar-widget-cpu-usage",
         DiskUsage(ClickActions<UsageClickAction>) => "bar-widget-disk-usage",
+        Dock | "HyprlandDock" => "bar-widget-dock",
         Hibernate => "bar-widget-hibernate",
-        HyprlandDock => "bar-widget-hyprland-dock",
-        HyprlandLayoutSwitcher => "bar-widget-hyprland-layout-switcher",
-        HyprlandWorkspaces(HyprlandWorkspacesConfig) => "bar-widget-hyprland-workspaces",
         HyprPicker => "bar-widget-hypr-picker",
         IdleInhibitor => "bar-widget-idle-inhibitor",
+        LayoutSwitcher | "HyprlandLayoutSwitcher" => "bar-widget-layout-switcher",
         Lock => "bar-widget-lock",
         Logout => "bar-widget-logout",
         MediaControls(MediaControlsConfig) => "bar-widget-media-controls",
@@ -70,6 +69,7 @@ widget_enum! {
         Tray(TrayConfig) => "bar-widget-tray",
         VpnIndicator => "bar-widget-vpn-indicator",
         Wallpaper => "bar-widget-wallpaper",
+        Workspaces(WorkspacesConfig) | "HyprlandWorkspaces" => "bar-widget-workspaces",
     }
 }
 
@@ -112,5 +112,37 @@ mod tests {
         let widget = BarWidget::AudioVisualizer(CavaConfig::default());
         let yaml = serde_yaml::to_string(&widget).unwrap();
         assert!(yaml.starts_with("!AudioVisualizer"), "{yaml}");
+    }
+
+    #[test]
+    fn hyprland_widgets_load_under_old_and_new_names() {
+        let custom = WorkspacesConfig {
+            use_letters: true,
+            ..WorkspacesConfig::default()
+        };
+        for (yaml, widget) in [
+            ("HyprlandDock", BarWidget::Dock),
+            ("Dock", BarWidget::Dock),
+            ("HyprlandLayoutSwitcher", BarWidget::LayoutSwitcher),
+            ("LayoutSwitcher", BarWidget::LayoutSwitcher),
+            (
+                "HyprlandWorkspaces",
+                BarWidget::Workspaces(WorkspacesConfig::default()),
+            ),
+            (
+                "!HyprlandWorkspaces { use_letters: true }",
+                BarWidget::Workspaces(custom.clone()),
+            ),
+            (
+                "!Workspaces { use_letters: true }",
+                BarWidget::Workspaces(custom),
+            ),
+        ] {
+            let loaded: BarWidget = serde_yaml::from_str(yaml).unwrap();
+            assert_eq!(loaded, widget, "{yaml}");
+
+            let saved = serde_yaml::to_string(&loaded).unwrap();
+            assert!(!saved.contains("Hyprland"), "{saved}");
+        }
     }
 }

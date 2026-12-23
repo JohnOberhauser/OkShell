@@ -2,10 +2,8 @@ use crate::bars::bar::BarType;
 use crate::bars::bar_widgets::app_launcher::{
     AppLauncherInit, AppLauncherModel, AppLauncherOutput,
 };
-use crate::bars::bar_widgets::hyprland_dock::HyprlandDockOutput::AppLauncherClicked;
-use crate::bars::bar_widgets::hyprland_dock_item::{
-    HyprlandDockItemInit, HyprlandDockItemInput, HyprlandDockItemModel,
-};
+use crate::bars::bar_widgets::dock::DockOutput::AppLauncherClicked;
+use crate::bars::bar_widgets::dock_item::{DockItemInit, DockItemInput, DockItemModel};
 use futures::StreamExt;
 use okshell_cache::pinned_apps::{
     PinnedApp, PinnedAppsStateStoreFields, pinned_apps_store, reorder_pinned, set_pinned_class,
@@ -39,7 +37,7 @@ pub struct DockItem {
     pinned_desktop_id: Option<String>,
 }
 
-pub(crate) struct HyprlandDockModel {
+pub(crate) struct DockModel {
     dynamic_box: Controller<DynamicBoxModel<DockItem, String>>,
     orientation: Orientation,
     app_launcher_controller: Controller<AppLauncherModel>,
@@ -51,39 +49,39 @@ pub(crate) struct HyprlandDockModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockInput {
+pub(crate) enum DockInput {
     ThemeChanged,
     OnReordered(Vec<String>),
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockOutput {
+pub(crate) enum DockOutput {
     AppLauncherClicked,
 }
 
-pub(crate) struct HyprlandDockInit {
+pub(crate) struct DockInit {
     pub(crate) orientation: Orientation,
     pub(crate) bar_type: BarType,
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandDockCommandOutput {
+pub(crate) enum DockCommandOutput {
     WindowsChanged(Vec<Window>),
     ActiveWindowChanged(Option<WindowId>),
 }
 
 #[relm4::component(pub)]
-impl Component for HyprlandDockModel {
-    type CommandOutput = HyprlandDockCommandOutput;
-    type Input = HyprlandDockInput;
-    type Output = HyprlandDockOutput;
-    type Init = HyprlandDockInit;
+impl Component for DockModel {
+    type CommandOutput = DockCommandOutput;
+    type Input = DockInput;
+    type Output = DockOutput;
+    type Init = DockInit;
 
     view! {
         #[root]
         #[name = "root"]
         gtk::Box {
-            add_css_class: "hyprland-dock-bar-widget",
+            add_css_class: "dock-bar-widget",
             set_orientation: model.orientation,
             set_hexpand: model.orientation == Orientation::Vertical,
             set_vexpand: model.orientation == Orientation::Horizontal,
@@ -108,16 +106,15 @@ impl Component for HyprlandDockModel {
         let factory = DynamicBoxFactory::<DockItem, String> {
             id: Box::new(|item| item.class.clone()),
             create: Box::new(move |item| {
-                let controller: Controller<HyprlandDockItemModel> =
-                    HyprlandDockItemModel::builder()
-                        .launch(HyprlandDockItemInit {
-                            class: item.class.clone(),
-                            client_count: item.client_count,
-                            bar_type: params.bar_type,
-                            orientation: params.orientation,
-                            pinned_desktop_id: item.pinned_desktop_id.clone(),
-                        })
-                        .detach();
+                let controller: Controller<DockItemModel> = DockItemModel::builder()
+                    .launch(DockItemInit {
+                        class: item.class.clone(),
+                        client_count: item.client_count,
+                        bar_type: params.bar_type,
+                        orientation: params.orientation,
+                        pinned_desktop_id: item.pinned_desktop_id.clone(),
+                    })
+                    .detach();
                 Box::new(controller) as Box<dyn GenericWidgetController>
             }),
             update: None,
@@ -141,7 +138,7 @@ impl Component for HyprlandDockModel {
                 allow_drag_and_drop: true,
             })
             .forward(sender.input_sender(), |msg| match msg {
-                DynamicBoxOutput::Reordered(keys) => HyprlandDockInput::OnReordered(keys),
+                DynamicBoxOutput::Reordered(keys) => DockInput::OnReordered(keys),
             });
 
         let app_launcher_controller = AppLauncherModel::builder()
@@ -162,7 +159,7 @@ impl Component for HyprlandDockModel {
             let windows = compositor_service().windows();
             let _ = sender_clone
                 .command_sender()
-                .send(HyprlandDockCommandOutput::WindowsChanged(windows));
+                .send(DockCommandOutput::WindowsChanged(windows));
         });
 
         let sender_clone = sender.clone();
@@ -200,10 +197,10 @@ impl Component for HyprlandDockModel {
                 .icons()
                 .contrast_strength()
                 .get();
-            sender_clone.input(HyprlandDockInput::ThemeChanged);
+            sender_clone.input(DockInput::ThemeChanged);
         });
 
-        let model = HyprlandDockModel {
+        let model = DockModel {
             dynamic_box: dynamic,
             orientation: params.orientation,
             app_launcher_controller,
@@ -219,7 +216,7 @@ impl Component for HyprlandDockModel {
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
-            HyprlandDockInput::ThemeChanged => {
+            DockInput::ThemeChanged => {
                 let theme = config_manager()
                     .config()
                     .theme()
@@ -259,13 +256,13 @@ impl Component for HyprlandDockModel {
                     if let Some(ctrl) = entry
                         .controller
                         .as_ref()
-                        .downcast_ref::<Controller<HyprlandDockItemModel>>()
+                        .downcast_ref::<Controller<DockItemModel>>()
                     {
                         let sender = ctrl.sender().clone();
                         let theme = theme.clone();
                         let color_theme = color_theme.clone();
 
-                        let _ = sender.send(HyprlandDockItemInput::ThemeChanged(
+                        let _ = sender.send(DockItemInput::ThemeChanged(
                             theme,
                             color_theme,
                             apply_theme,
@@ -276,7 +273,7 @@ impl Component for HyprlandDockModel {
                     }
                 });
             }
-            HyprlandDockInput::OnReordered(classes_in_new_order) => {
+            DockInput::OnReordered(classes_in_new_order) => {
                 self.ordered_keys = classes_in_new_order.clone();
 
                 reorder_pinned(&classes_in_new_order);
@@ -291,7 +288,7 @@ impl Component for HyprlandDockModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandDockCommandOutput::WindowsChanged(windows) => {
+            DockCommandOutput::WindowsChanged(windows) => {
                 let mut sorted_windows = windows;
                 sorted_windows.sort_by_key(|w| w.pid);
 
@@ -308,10 +305,10 @@ impl Component for HyprlandDockModel {
                 let mut seen = std::collections::HashSet::new();
                 let mut rows: Vec<DockItem> = pinned_apps
                     .iter()
-                    .filter(|app| seen.insert(app.hyprland_class.clone()))
+                    .filter(|app| seen.insert(app.window_class.clone()))
                     .map(|app| DockItem {
-                        class: app.hyprland_class.clone(),
-                        client_count: *counts.get(&app.hyprland_class).unwrap_or(&0),
+                        class: app.window_class.clone(),
+                        client_count: *counts.get(&app.window_class).unwrap_or(&0),
                         pinned_desktop_id: Some(app.desktop_id.clone()),
                     })
                     .collect();
@@ -362,7 +359,7 @@ impl Component for HyprlandDockModel {
                     std::collections::HashMap::new();
                 for app in &pinned_apps {
                     pinned_ids
-                        .entry(app.hyprland_class.as_str())
+                        .entry(app.window_class.as_str())
                         .or_insert(app.desktop_id.as_str());
                 }
 
@@ -370,25 +367,23 @@ impl Component for HyprlandDockModel {
                     if let Some(ctrl) = entry
                         .controller
                         .as_ref()
-                        .downcast_ref::<Controller<HyprlandDockItemModel>>()
+                        .downcast_ref::<Controller<DockItemModel>>()
                     {
                         let model = ctrl.model();
                         let count = *counts.get(&model.class).unwrap_or(&0);
                         if model.client_count != count {
-                            let _ = ctrl
-                                .sender()
-                                .send(HyprlandDockItemInput::ClientCountChanged(count));
+                            let _ = ctrl.sender().send(DockItemInput::ClientCountChanged(count));
                         }
                         let pinned_id = pinned_ids.get(model.class.as_str()).copied();
                         if model.pinned_desktop_id.as_deref() != pinned_id {
-                            let _ = ctrl.sender().send(HyprlandDockItemInput::PinnedChanged(
-                                pinned_id.map(str::to_string),
-                            ));
+                            let _ = ctrl
+                                .sender()
+                                .send(DockItemInput::PinnedChanged(pinned_id.map(str::to_string)));
                         }
                     }
                 });
             }
-            HyprlandDockCommandOutput::ActiveWindowChanged(id) => {
+            DockCommandOutput::ActiveWindowChanged(id) => {
                 let focused = id.and_then(|id| {
                     compositor_service()
                         .windows()
@@ -399,15 +394,15 @@ impl Component for HyprlandDockModel {
                     if let Some(ctrl) = entry
                         .controller
                         .as_ref()
-                        .downcast_ref::<Controller<HyprlandDockItemModel>>()
+                        .downcast_ref::<Controller<DockItemModel>>()
                     {
                         let model = ctrl.model();
                         if let Some(window) = focused.as_ref().filter(|w| w.app_id == model.class) {
                             let _ = ctrl
                                 .sender()
-                                .send(HyprlandDockItemInput::Selected(window.id.clone()));
+                                .send(DockItemInput::Selected(window.id.clone()));
                         } else {
-                            let _ = ctrl.sender().send(HyprlandDockItemInput::Unselected);
+                            let _ = ctrl.sender().send(DockItemInput::Unselected);
                         }
                     }
                 });
@@ -416,14 +411,12 @@ impl Component for HyprlandDockModel {
     }
 }
 
-impl HyprlandDockModel {
+impl DockModel {
     fn spawn_main_watcher(sender: &ComponentSender<Self>) {
         let compositor = compositor_service();
 
         watch!(sender, [compositor.watch_windows()], |out| {
-            let _ = out.send(HyprlandDockCommandOutput::WindowsChanged(
-                compositor.windows(),
-            ));
+            let _ = out.send(DockCommandOutput::WindowsChanged(compositor.windows()));
         })
     }
 
@@ -440,7 +433,7 @@ impl HyprlandDockModel {
                     event = events.next() => {
                         let Some(event) = event else { continue; };
                         if let CompositorEvent::FocusedWindowChanged(id) = event {
-                            let _ = out.send(HyprlandDockCommandOutput::ActiveWindowChanged(id));
+                            let _ = out.send(DockCommandOutput::ActiveWindowChanged(id));
                         }
                     }
                 }
@@ -449,7 +442,7 @@ impl HyprlandDockModel {
     }
 }
 
-impl HyprlandDockModel {
+impl DockModel {
     /// Pins made from the app launcher store a guessed class. When a running window's class
     /// resolves to a pinned app whose stored class has no running windows, the guess was wrong:
     /// store the real class so the pin and the window share one dock item. Returns the
@@ -469,7 +462,7 @@ impl HyprlandDockModel {
 
         let mut stale: Vec<&PinnedApp> = pinned_apps
             .iter()
-            .filter(|app| !counts.contains_key(&app.hyprland_class))
+            .filter(|app| !counts.contains_key(&app.window_class))
             .collect();
         if stale.is_empty() {
             return pinned_apps;
@@ -477,7 +470,7 @@ impl HyprlandDockModel {
 
         let pinned_classes: std::collections::HashSet<&str> = pinned_apps
             .iter()
-            .map(|a| a.hyprland_class.as_str())
+            .map(|a| a.window_class.as_str())
             .collect();
 
         let mut corrections: Vec<(String, String, String)> = Vec::new();
@@ -501,7 +494,7 @@ impl HyprlandDockModel {
             };
             if let Some(pos) = stale.iter().position(|app| app.desktop_id == desktop_id) {
                 let app = stale.remove(pos);
-                corrections.push((desktop_id, app.hyprland_class.clone(), class));
+                corrections.push((desktop_id, app.window_class.clone(), class));
             }
             if stale.is_empty() {
                 break;

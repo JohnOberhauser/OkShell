@@ -1,6 +1,4 @@
-use crate::bars::bar_widgets::hyprland_workspace::{
-    HyprlandWorkspaceInit, HyprlandWorkspaceInput, HyprlandWorkspaceModel,
-};
+use crate::bars::bar_widgets::workspace::{WorkspaceInit, WorkspaceInput, WorkspaceModel};
 use futures::StreamExt;
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
@@ -9,7 +7,7 @@ use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
 use okshell_common::dynamic_box::simple_widget_controller::SimpleWidgetController;
-use okshell_config::schema::bars::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::WorkspacesConfig;
 use okshell_services::compositor::{CompositorEvent, Workspace, WorkspaceId};
 use okshell_services::compositor_service;
 use okshell_utils::hover_scroll::attach_hover_scroll;
@@ -34,40 +32,40 @@ pub enum WsRowKey {
     Workspace(WorkspaceId),
 }
 
-pub(crate) struct HyprlandWorkspacesModel {
+pub(crate) struct WorkspacesModel {
     dynamic_box: Controller<DynamicBoxModel<WsRow, WsRowKey>>,
     orientation: Orientation,
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandWorkspacesInput {}
+pub(crate) enum WorkspacesInput {}
 
 #[derive(Debug)]
-pub(crate) enum HyprlandWorkspacesOutput {}
+pub(crate) enum WorkspacesOutput {}
 
-pub(crate) struct HyprlandWorkspacesInit {
+pub(crate) struct WorkspacesInit {
     pub(crate) orientation: Orientation,
-    pub(crate) config: HyprlandWorkspacesConfig,
+    pub(crate) config: WorkspacesConfig,
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandWorkspacesCommandOutput {
+pub(crate) enum WorkspacesCommandOutput {
     WorkspacesChanged,
     ActiveWorkspaceChanged,
 }
 
 #[relm4::component(pub)]
-impl Component for HyprlandWorkspacesModel {
-    type CommandOutput = HyprlandWorkspacesCommandOutput;
-    type Input = HyprlandWorkspacesInput;
-    type Output = HyprlandWorkspacesOutput;
-    type Init = HyprlandWorkspacesInit;
+impl Component for WorkspacesModel {
+    type CommandOutput = WorkspacesCommandOutput;
+    type Input = WorkspacesInput;
+    type Output = WorkspacesOutput;
+    type Init = WorkspacesInit;
 
     view! {
         #[root]
         #[name = "workspace_box"]
         gtk::Box {
-            add_css_class: "hyprland-workspaces-bar-widget",
+            add_css_class: "workspaces-bar-widget",
             set_hexpand: model.orientation == Orientation::Vertical,
             set_vexpand: model.orientation == Orientation::Horizontal,
             set_halign: gtk::Align::Center,
@@ -95,13 +93,12 @@ impl Component for HyprlandWorkspacesModel {
             }),
             create: Box::new(move |item| match item {
                 WsRow::Workspace(workspace) => {
-                    let controller: Controller<HyprlandWorkspaceModel> =
-                        HyprlandWorkspaceModel::builder()
-                            .launch(HyprlandWorkspaceInit {
-                                workspace: workspace.clone(),
-                                config: params.config.clone(),
-                            })
-                            .detach();
+                    let controller: Controller<WorkspaceModel> = WorkspaceModel::builder()
+                        .launch(WorkspaceInit {
+                            workspace: workspace.clone(),
+                            config: params.config.clone(),
+                        })
+                        .detach();
                     Box::new(controller) as Box<dyn GenericWidgetController>
                 }
                 WsRow::Divider(_) => {
@@ -132,7 +129,7 @@ impl Component for HyprlandWorkspacesModel {
             })
             .detach();
 
-        let model = HyprlandWorkspacesModel {
+        let model = WorkspacesModel {
             dynamic_box: dynamic,
             orientation: params.orientation,
         };
@@ -168,7 +165,7 @@ impl Component for HyprlandWorkspacesModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandWorkspacesCommandOutput::WorkspacesChanged => {
+            WorkspacesCommandOutput::WorkspacesChanged => {
                 let workspaces = Self::workspaces_with_dividers(compositor_service().workspaces());
 
                 self.dynamic_box
@@ -176,18 +173,18 @@ impl Component for HyprlandWorkspacesModel {
                     .send(DynamicBoxInput::SetItems(workspaces))
                     .unwrap();
             }
-            HyprlandWorkspacesCommandOutput::ActiveWorkspaceChanged => {
+            WorkspacesCommandOutput::ActiveWorkspaceChanged => {
                 let active_workspaces = compositor_service().active_workspaces();
 
                 self.dynamic_box.model().for_each_entry(|_, entry| {
                     if let Some(ctrl) = entry
                         .controller
                         .as_ref()
-                        .downcast_ref::<Controller<HyprlandWorkspaceModel>>()
+                        .downcast_ref::<Controller<WorkspaceModel>>()
                     {
-                        let _ = ctrl.sender().send(HyprlandWorkspaceInput::ActiveUpdate(
-                            active_workspaces.clone(),
-                        ));
+                        let _ = ctrl
+                            .sender()
+                            .send(WorkspaceInput::ActiveUpdate(active_workspaces.clone()));
                     }
                 })
             }
@@ -195,29 +192,27 @@ impl Component for HyprlandWorkspacesModel {
     }
 }
 
-impl HyprlandWorkspacesModel {
+impl WorkspacesModel {
     fn spawn_main_watcher(sender: &ComponentSender<Self>) {
-        sender.command(move |out, shutdown| {
-            async move {
-                let compositor = compositor_service();
-                let mut events = compositor.events();
-                let shutdown_fut = shutdown.wait();
-                tokio::pin!(shutdown_fut);
+        sender.command(move |out, shutdown| async move {
+            let compositor = compositor_service();
+            let mut events = compositor.events();
+            let shutdown_fut = shutdown.wait();
+            tokio::pin!(shutdown_fut);
 
-                loop {
-                    tokio::select! {
-                        () = &mut shutdown_fut => return,
-                        event = events.next() => {
-                            let Some(event) = event else { continue; };
-                            match event {
-                                CompositorEvent::ActiveWorkspaceChanged => {
-                                    let _ = out.send(HyprlandWorkspacesCommandOutput::ActiveWorkspaceChanged);
-                                }
-                                CompositorEvent::WorkspacesChanged => {
-                                    let _ = out.send(HyprlandWorkspacesCommandOutput::WorkspacesChanged);
-                                }
-                                _ => {}
+            loop {
+                tokio::select! {
+                    () = &mut shutdown_fut => return,
+                    event = events.next() => {
+                        let Some(event) = event else { continue; };
+                        match event {
+                            CompositorEvent::ActiveWorkspaceChanged => {
+                                let _ = out.send(WorkspacesCommandOutput::ActiveWorkspaceChanged);
                             }
+                            CompositorEvent::WorkspacesChanged => {
+                                let _ = out.send(WorkspacesCommandOutput::WorkspacesChanged);
+                            }
+                            _ => {}
                         }
                     }
                 }

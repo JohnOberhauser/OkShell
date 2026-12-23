@@ -23,12 +23,11 @@ Clipboard
 Clock  
 Cpu Usage  
 Disk Usage  
+Dock  
 Hibernate  
-Hyprland Dock  
-Hyprland Layout Switcher  
-Hyprland Workspaces  
 HyprPicker  
 Idle Inhibitor  
+Layout Switcher  
 Lock  
 Logout  
 Media Controls  
@@ -51,6 +50,7 @@ Suspend
 Tray  
 Vpn Indicator  
 Wallpaper  
+Workspaces  
 :::
 
 ### Menus

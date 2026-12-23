@@ -26,7 +26,7 @@
 @use "screenshot_area_selector";
 @use "big_button_row";
 @use "screenshot_menu";
-@use "hyprland_layout_bar_widget";
+@use "layout_switcher_bar_widget";
 @use "sysinfo_rings";
 @use "sysinfo_cpu";
 @use "sysinfo_memory";
@@ -34,6 +34,6 @@
 @use "sysinfo_network";
 @use "sysinfo_battery";
 @use "cava";
-@use "hyprland_workspaces";
+@use "workspaces";
 @use "theme_picker";
 @use "user";

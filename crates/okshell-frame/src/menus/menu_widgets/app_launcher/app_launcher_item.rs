@@ -206,9 +206,9 @@ impl Component for AppLauncherItemModel {
                         .apps
                         .iter()
                         .find(|a| {
-                            a.desktop_id == id || guessed_class.as_ref() == Some(&a.hyprland_class)
+                            a.desktop_id == id || guessed_class.as_ref() == Some(&a.window_class)
                         })
-                        .map(|a| a.hyprland_class.clone());
+                        .map(|a| a.window_class.clone());
                     if let Some(pinned_class) = pinned_class {
                         let action = gio::SimpleAction::new("unpin", None);
                         action.connect_activate(move |_, _| unpin_class(&pinned_class));
@@ -219,7 +219,7 @@ impl Component for AppLauncherItemModel {
                         action.connect_activate(move |_, _| {
                             pin_app(PinnedApp {
                                 desktop_id: id.clone(),
-                                hyprland_class: class.clone(),
+                                window_class: class.clone(),
                             });
                         });
                         action_group.add_action(&action);

@@ -32,7 +32,7 @@ struct FilterParams {
 
 pub fn set_icon(
     app_info: &Option<DesktopAppInfo>,
-    hyprland_class: &Option<String>,
+    window_class: &Option<String>,
     image: &gtk::Image,
     theme: String,
     color_theme: &Themes,
@@ -54,7 +54,7 @@ pub fn set_icon(
         contrast_strength,
     };
 
-    if hyprland_class.as_deref() == Some("okshell") {
+    if window_class.as_deref() == Some("okshell") {
         let candidates = SETTINGS_ICON_CANDIDATES
             .iter()
             .map(|s| s.to_string())
@@ -76,7 +76,7 @@ pub fn set_icon(
     let file_icon_path = icon
         .downcast_ref::<gio::FileIcon>()
         .and_then(|fi| fi.file().path());
-    let candidates = resolve_icon_candidates(&icon, hyprland_class);
+    let candidates = resolve_icon_candidates(&icon, window_class);
 
     load_icon(
         image.clone(),
@@ -159,7 +159,7 @@ fn load_icon(
     });
 }
 
-fn resolve_icon_candidates(icon: &gio::Icon, hyprland_class: &Option<String>) -> Vec<String> {
+fn resolve_icon_candidates(icon: &gio::Icon, window_class: &Option<String>) -> Vec<String> {
     let mut candidates = Vec::new();
 
     // ThemedIcon names (first is primary, rest are fallbacks)
@@ -191,8 +191,8 @@ fn resolve_icon_candidates(icon: &gio::Icon, hyprland_class: &Option<String>) ->
         }
     }
 
-    // Hyprland class
-    if let Some(class) = hyprland_class {
+    // Window class
+    if let Some(class) = window_class {
         candidates.push(class.to_lowercase());
     }
 

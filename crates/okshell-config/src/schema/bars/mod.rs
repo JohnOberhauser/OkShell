@@ -31,9 +31,9 @@ impl Default for Bars {
                 reveal_by_default: true,
                 top_widgets: vec![
                     BarWidget::QuickSettings(QuickSettingsConfig::default()),
-                    BarWidget::HyprlandWorkspaces(HyprlandWorkspacesConfig::default()),
+                    BarWidget::Workspaces(WorkspacesConfig::default()),
                 ],
-                center_widgets: vec![BarWidget::HyprlandDock],
+                center_widgets: vec![BarWidget::Dock],
                 bottom_widgets: vec![
                     BarWidget::Screenshot,
                     BarWidget::Wallpaper,

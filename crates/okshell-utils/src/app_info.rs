@@ -2,7 +2,7 @@ use gio_unix::DesktopAppInfo;
 use relm4::gtk::gio;
 use relm4::gtk::prelude::{AppInfoExt, Cast};
 
-/// Attempts to find a DesktopAppInfo matching a Hyprland client class name.
+/// Attempts to find a DesktopAppInfo matching a window class.
 ///
 /// Tries several strategies, in priority order:
 /// 1. Direct lookup by desktop ID (e.g., "firefox" -> "firefox.desktop")

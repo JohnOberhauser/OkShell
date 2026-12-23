@@ -11,7 +11,7 @@ use relm4::gtk::prelude::AppInfoExt;
 const SHELL_APP_KEY: &str = "X-OkShell-ShellApp";
 const SETTINGS_ID: &str = "okshell-settings.desktop";
 
-/// Hyprland class of OkShell's settings window.
+/// Window class of OkShell's settings window.
 pub const SETTINGS_CLASS: &str = "okshell";
 
 /// An in-memory desktop entry for OkShell's settings window.
@@ -36,7 +36,7 @@ pub fn is_settings(info: &DesktopAppInfo) -> bool {
     info.string(SHELL_APP_KEY).as_deref() == Some("settings")
 }
 
-/// Resolve a Hyprland class to app info, including OkShell's own settings window.
+/// Resolve a window class to app info, including OkShell's own settings window.
 pub fn app_info_for_class(class: &str) -> Option<DesktopAppInfo> {
     if class == SETTINGS_CLASS {
         settings_app_info()
@@ -55,7 +55,7 @@ pub fn launcher_id(info: &DesktopAppInfo) -> Option<GString> {
     }
 }
 
-/// Best guess at the Hyprland window class an app will use, for pinning an app that
+/// Best guess at the window class an app will use, for pinning an app that
 /// isn't running. Prefers `StartupWMClass`, then the desktop id without `.desktop`;
 /// both resolve back to this entry through `find_app_info`.
 pub fn guess_class(info: &DesktopAppInfo) -> Option<String> {
@@ -71,7 +71,7 @@ pub fn guess_class(info: &DesktopAppInfo) -> Option<String> {
     Some(id.strip_suffix(".desktop").unwrap_or(&id).to_string())
 }
 
-/// Hyprland class to hand to `set_icon` so the settings entry uses the settings icon path.
+/// Window class to hand to `set_icon` so the settings entry uses the settings icon path.
 pub fn icon_class(info: &DesktopAppInfo) -> Option<String> {
     is_settings(info).then(|| SETTINGS_CLASS.to_string())
 }
@@ -84,7 +84,7 @@ pub fn launch(info: &DesktopAppInfo) {
     }
 }
 
-/// Closes OkShell's own window directly rather than through Hyprland.
+/// Closes OkShell's own window directly rather than through the compositor.
 /// Returns `true` if `class` was handled.
 pub fn close_shell_app(class: &str) -> bool {
     if class != SETTINGS_CLASS {

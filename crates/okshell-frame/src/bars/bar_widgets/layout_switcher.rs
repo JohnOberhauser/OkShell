@@ -13,7 +13,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use tracing::error;
 
 #[derive(Debug)]
-pub(crate) struct HyprlandLayoutModel {
+pub(crate) struct LayoutSwitcherModel {
     connector: String,
     orientation: Orientation,
     icon: String,
@@ -21,7 +21,7 @@ pub(crate) struct HyprlandLayoutModel {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandLayoutInput {
+pub(crate) enum LayoutSwitcherInput {
     SetLayout(&'static str),
     RefreshIcon,
     SetIcon(String),
@@ -29,30 +29,30 @@ pub(crate) enum HyprlandLayoutInput {
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandLayoutOutput {}
+pub(crate) enum LayoutSwitcherOutput {}
 
-pub(crate) struct HyprlandLayoutInit {
+pub(crate) struct LayoutSwitcherInit {
     pub(crate) orientation: Orientation,
     pub monitor: gdk::Monitor,
 }
 
 #[derive(Debug)]
-pub(crate) enum HyprlandLayoutCommandOutput {
+pub(crate) enum LayoutSwitcherCommandOutput {
     WorkspaceChanged,
     LayoutChanged,
 }
 
 #[relm4::component(pub)]
-impl Component for HyprlandLayoutModel {
-    type CommandOutput = HyprlandLayoutCommandOutput;
-    type Input = HyprlandLayoutInput;
-    type Output = HyprlandLayoutOutput;
-    type Init = HyprlandLayoutInit;
+impl Component for LayoutSwitcherModel {
+    type CommandOutput = LayoutSwitcherCommandOutput;
+    type Input = LayoutSwitcherInput;
+    type Output = LayoutSwitcherOutput;
+    type Init = LayoutSwitcherInit;
 
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "hyprland-layout-bar-widget",
+            add_css_class: "layout-switcher-bar-widget",
             set_visible: compositor_service().capabilities().layouts,
             set_hexpand: model.orientation == Orientation::Vertical,
             set_vexpand: model.orientation == Orientation::Horizontal,
@@ -78,7 +78,7 @@ impl Component for HyprlandLayoutModel {
     ) -> ComponentParts<Self> {
         Self::spawn_main_watcher(&sender);
 
-        let model = HyprlandLayoutModel {
+        let model = LayoutSwitcherModel {
             connector: params.monitor.connector().unwrap_or_default().to_string(),
             orientation: params.orientation,
             icon: "layout-symbolic".to_string(),
@@ -147,7 +147,7 @@ impl Component for HyprlandLayoutModel {
             });
         }
 
-        sender.input(HyprlandLayoutInput::SpawnLayoutWatcher);
+        sender.input(LayoutSwitcherInput::SpawnLayoutWatcher);
 
         ComponentParts { model, widgets }
     }
@@ -160,7 +160,7 @@ impl Component for HyprlandLayoutModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandLayoutInput::SetLayout(layout) => {
+            LayoutSwitcherInput::SetLayout(layout) => {
                 let sender_clone = sender.clone();
                 let connector = self.connector.clone();
                 tokio::spawn(async move {
@@ -173,17 +173,17 @@ impl Component for HyprlandLayoutModel {
                     }
                     // if there are no windows on the workspace, then the workspace's `layout` doesn't get updated
                     // so update the icon here as well
-                    sender_clone.input(HyprlandLayoutInput::SetIcon(layout.to_string()));
+                    sender_clone.input(LayoutSwitcherInput::SetIcon(layout.to_string()));
                 });
             }
-            HyprlandLayoutInput::RefreshIcon => {
+            LayoutSwitcherInput::RefreshIcon => {
                 let workspace = compositor_service().active_workspace_on(&self.connector);
 
                 if let Some(layout) = workspace.and_then(|w| w.layout) {
-                    sender.input(HyprlandLayoutInput::SetIcon(layout));
+                    sender.input(LayoutSwitcherInput::SetIcon(layout));
                 }
             }
-            HyprlandLayoutInput::SetIcon(layout) => match layout.as_str() {
+            LayoutSwitcherInput::SetIcon(layout) => match layout.as_str() {
                 "dwindle" => {
                     self.icon = "layout-dwindle-symbolic".to_string();
                 }
@@ -200,7 +200,7 @@ impl Component for HyprlandLayoutModel {
                     self.icon = "layout-symbolic".to_string();
                 }
             },
-            HyprlandLayoutInput::SpawnLayoutWatcher => {
+            LayoutSwitcherInput::SpawnLayoutWatcher => {
                 let compositor = compositor_service();
                 let layout_changes = compositor
                     .active_workspace_on(&self.connector)
@@ -209,7 +209,7 @@ impl Component for HyprlandLayoutModel {
                 if let Some(layout_changes) = layout_changes {
                     let token = self.watcher_token.reset();
                     watch_cancellable!(sender, token, [layout_changes], |out| {
-                        let _ = out.send(HyprlandLayoutCommandOutput::LayoutChanged);
+                        let _ = out.send(LayoutSwitcherCommandOutput::LayoutChanged);
                     });
                 }
             }
@@ -226,17 +226,17 @@ impl Component for HyprlandLayoutModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandLayoutCommandOutput::WorkspaceChanged => {
-                sender.input(HyprlandLayoutInput::SpawnLayoutWatcher);
+            LayoutSwitcherCommandOutput::WorkspaceChanged => {
+                sender.input(LayoutSwitcherInput::SpawnLayoutWatcher);
             }
-            HyprlandLayoutCommandOutput::LayoutChanged => {
-                sender.input(HyprlandLayoutInput::RefreshIcon);
+            LayoutSwitcherCommandOutput::LayoutChanged => {
+                sender.input(LayoutSwitcherInput::RefreshIcon);
             }
         }
     }
 }
 
-impl HyprlandLayoutModel {
+impl LayoutSwitcherModel {
     fn add_layout(
         sender: &ComponentSender<Self>,
         menu: &gio::Menu,
@@ -248,7 +248,7 @@ impl HyprlandLayoutModel {
         let action = gio::SimpleAction::new(id, None);
         let sender_clone = sender.clone();
         action.connect_activate(move |_, _| {
-            let _ = sender_clone.input(HyprlandLayoutInput::SetLayout(id));
+            let _ = sender_clone.input(LayoutSwitcherInput::SetLayout(id));
         });
         action_group.add_action(&action);
 
@@ -288,7 +288,7 @@ impl HyprlandLayoutModel {
                         let Some(event) = event else { continue; };
                         match event {
                             CompositorEvent::ActiveWorkspaceChanged => {
-                                let _ = out.send(HyprlandLayoutCommandOutput::WorkspaceChanged);
+                                let _ = out.send(LayoutSwitcherCommandOutput::WorkspaceChanged);
                             }
                             _ => {}
                         }

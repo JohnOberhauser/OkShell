@@ -1,32 +1,32 @@
-use okshell_config::schema::bars::HyprlandWorkspacesConfig;
+use okshell_config::schema::bars::WorkspacesConfig;
 use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::collections::HashSet;
 
 #[derive(Debug)]
-pub struct HyprlandWorkspacesConfigModel {
-    config: HyprlandWorkspacesConfig,
+pub struct WorkspacesConfigModel {
+    config: WorkspacesConfig,
     fonts: gtk::StringList,
 }
 
 #[derive(Debug)]
-pub enum HyprlandWorkspacesConfigInput {
+pub enum WorkspacesConfigInput {
     FontSelected(Option<String>),
     UseLettersChanged(bool),
 }
 
 #[derive(Debug)]
-pub enum HyprlandWorkspacesConfigOutput {
-    Changed(HyprlandWorkspacesConfig),
+pub enum WorkspacesConfigOutput {
+    Changed(WorkspacesConfig),
 }
 
 #[relm4::component(pub)]
-impl Component for HyprlandWorkspacesConfigModel {
+impl Component for WorkspacesConfigModel {
     type CommandOutput = ();
-    type Input = HyprlandWorkspacesConfigInput;
-    type Output = HyprlandWorkspacesConfigOutput;
-    type Init = HyprlandWorkspacesConfig;
+    type Input = WorkspacesConfigInput;
+    type Output = WorkspacesConfigOutput;
+    type Init = WorkspacesConfig;
 
     view! {
         #[root]
@@ -75,7 +75,7 @@ impl Component for HyprlandWorkspacesConfigModel {
                         let selected = dd.selected_item()
                             .and_downcast::<gtk::StringObject>()
                             .map(|s| s.string().to_string());
-                        sender.input(HyprlandWorkspacesConfigInput::FontSelected(selected));
+                        sender.input(WorkspacesConfigInput::FontSelected(selected));
                     },
                 },
             },
@@ -113,7 +113,7 @@ impl Component for HyprlandWorkspacesConfigModel {
                     // Set before connecting so init doesn't emit a change.
                     set_active: model.config.use_letters,
                     connect_active_notify[sender] => move |s| {
-                        sender.input(HyprlandWorkspacesConfigInput::UseLettersChanged(s.is_active()));
+                        sender.input(WorkspacesConfigInput::UseLettersChanged(s.is_active()));
                     },
                 },
             },
@@ -140,7 +140,7 @@ impl Component for HyprlandWorkspacesConfigModel {
         entries.extend(available.iter().map(String::as_str));
 
         let fonts = gtk::StringList::new(&entries);
-        let model = HyprlandWorkspacesConfigModel { config, fonts };
+        let model = WorkspacesConfigModel { config, fonts };
 
         let widgets = view_output!();
 
@@ -149,22 +149,22 @@ impl Component for HyprlandWorkspacesConfigModel {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
-            HyprlandWorkspacesConfigInput::FontSelected(font) => {
+            WorkspacesConfigInput::FontSelected(font) => {
                 let none_label = t!("common-none");
                 self.config.font = match font.as_deref().filter(|f| *f != none_label) {
                     None => String::new(),
                     Some(font) => font.to_string(),
                 };
             }
-            HyprlandWorkspacesConfigInput::UseLettersChanged(use_letters) => {
+            WorkspacesConfigInput::UseLettersChanged(use_letters) => {
                 self.config.use_letters = use_letters;
             }
         }
-        let _ = sender.output(HyprlandWorkspacesConfigOutput::Changed(self.config.clone()));
+        let _ = sender.output(WorkspacesConfigOutput::Changed(self.config.clone()));
     }
 }
 
-impl HyprlandWorkspacesConfigModel {
+impl WorkspacesConfigModel {
     fn selected_index(&self) -> u32 {
         let current = self.config.font.trim();
         if current.is_empty() {

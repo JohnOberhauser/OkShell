@@ -34,7 +34,7 @@ pub(crate) enum MenuType {
     Battery,
     SystemInfo,
     Media,
-    HyprlandScreenshare,
+    Screenshare,
 }
 
 /// Which bars are showing on this monitor, so a menu knows whether each of its sides faces a
@@ -72,8 +72,8 @@ pub(crate) enum MenuInput {
     SetOuterGap(i32),
     SetInnerGap(i32),
     SetBarVisibility(BarVisibility),
-    AddHyprlandScreenshareWidget,
-    ForwardHyprlandScreenshareReply(tokio::sync::oneshot::Sender<String>, String),
+    AddScreenshareWidget,
+    ForwardScreenshareReply(tokio::sync::oneshot::Sender<String>, String),
 }
 
 #[derive(Debug)]
@@ -471,9 +471,9 @@ impl Component for MenuModel {
                     sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
-            MenuType::HyprlandScreenshare => {
-                css_class = "hyprland-screenshare-menu".to_string();
-                sender.input(MenuInput::AddHyprlandScreenshareWidget);
+            MenuType::Screenshare => {
+                css_class = "screenshare-menu".to_string();
+                sender.input(MenuInput::AddScreenshareWidget);
             }
         }
 
@@ -573,7 +573,7 @@ impl Component for MenuModel {
             MenuInput::SetBarVisibility(visibility) => {
                 self.bar_visibility = visibility;
             }
-            MenuInput::AddHyprlandScreenshareWidget => {
+            MenuInput::AddScreenshareWidget => {
                 let controller = Box::new(
                     ScreenshareMenuWidgetModel::builder()
                         .launch(ScreenshareMenuWidgetInit {})
@@ -584,7 +584,7 @@ impl Component for MenuModel {
                 widgets.widget_container.append(&controller.root_widget());
                 self.widget_controllers.push(controller);
             }
-            MenuInput::ForwardHyprlandScreenshareReply(reply, payload) => {
+            MenuInput::ForwardScreenshareReply(reply, payload) => {
                 if let Some(first_controller) = self.widget_controllers.first()
                     && let Some(controller) =
                         first_controller.downcast_ref::<Controller<ScreenshareMenuWidgetModel>>()

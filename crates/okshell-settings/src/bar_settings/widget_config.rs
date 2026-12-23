@@ -5,9 +5,6 @@
 use crate::bar_settings::bar_toggle_config::{BarToggleConfigModel, BarToggleConfigOutput};
 use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
 use crate::bar_settings::click_actions_config::click_actions_page;
-use crate::bar_settings::hyprland_workspaces_config::{
-    HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
-};
 use crate::bar_settings::media_controls_config::{
     MediaControlsConfigModel, MediaControlsConfigOutput,
 };
@@ -23,6 +20,7 @@ use crate::bar_settings::quick_settings_config::{
     QuickSettingsConfigModel, QuickSettingsConfigOutput,
 };
 use crate::bar_settings::tray_config::{TrayConfigModel, TrayConfigOutput};
+use crate::bar_settings::workspaces_config::{WorkspacesConfigModel, WorkspacesConfigOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use okshell_config::schema::bars::{BarWidget, ClickAction, ClickActions, NetworkUsageBarConfig};
 use okshell_config::schema::menus::SpacerConfig;
@@ -51,7 +49,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
             | BarWidget::Bluetooth(_)
             | BarWidget::Network(_)
             | BarWidget::AudioVisualizer(_)
-            | BarWidget::HyprlandWorkspaces(_)
+            | BarWidget::Workspaces(_)
             | BarWidget::MediaControls(_)
             | BarWidget::MediaInfo(_)
             | BarWidget::NetworkUsage(_)
@@ -105,13 +103,11 @@ pub(crate) fn build_config_page<M: 'static>(
                     CavaConfigOutput::Changed(c) => on_change(BarWidget::AudioVisualizer(c)),
                 }),
         )),
-        BarWidget::HyprlandWorkspaces(config) => Some(page(
-            HyprlandWorkspacesConfigModel::builder()
+        BarWidget::Workspaces(config) => Some(page(
+            WorkspacesConfigModel::builder()
                 .launch(config.clone())
                 .forward(sender, move |output| match output {
-                    HyprlandWorkspacesConfigOutput::Changed(c) => {
-                        on_change(BarWidget::HyprlandWorkspaces(c))
-                    }
+                    WorkspacesConfigOutput::Changed(c) => on_change(BarWidget::Workspaces(c)),
                 }),
         )),
         BarWidget::MediaControls(config) => Some(page(

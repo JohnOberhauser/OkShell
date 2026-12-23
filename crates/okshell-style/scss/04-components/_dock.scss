@@ -1,16 +1,16 @@
 @use "../03-primitives/buttons";
 
-.hyprland-dock-bar-widget {
+.dock-bar-widget {
     image {
         -gtk-icon-size: var(--icon-md);
     }
 }
 
-.hyprland-dock-item.dragging {
+.dock-item.dragging {
     opacity: 0.4;
 }
 
-.hyprland-dock-item:drop(active) {
+.dock-item:drop(active) {
     background: transparent;
     border: none;
     box-shadow: none;

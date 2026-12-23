@@ -23,7 +23,7 @@ use tracing::info;
 use crate::frame_draw_widget::FrameDrawWidget;
 use crate::frame_spacer::{FrameSpacerInit, FrameSpacerInput, FrameSpacerModel};
 use crate::menu_stack::{MenuStack, RevealOrigin};
-use crate::menus::menu::MenuInput::ForwardHyprlandScreenshareReply;
+use crate::menus::menu::MenuInput::ForwardScreenshareReply;
 use crate::menus::menu::{BarVisibility, MenuInit, MenuInput, MenuModel, MenuOutput, MenuType};
 
 const CLOCK_MENU: &str = "clock";
@@ -552,7 +552,7 @@ impl Component for Frame {
         let battery_menu = Self::build_menu(&sender, MenuType::Battery);
         let system_info_menu = Self::build_menu(&sender, MenuType::SystemInfo);
         let media_menu = Self::build_menu(&sender, MenuType::Media);
-        let screenshare_menu = Self::build_menu(&sender, MenuType::HyprlandScreenshare);
+        let screenshare_menu = Self::build_menu(&sender, MenuType::Screenshare);
 
         let mut effects = EffectScope::new();
 
@@ -782,7 +782,7 @@ impl Component for Frame {
             }
             FrameInput::ToggleScreenshareMenu(reply, payload) => {
                 self.screenshare_menu
-                    .emit(ForwardHyprlandScreenshareReply(reply, payload));
+                    .emit(ForwardScreenshareReply(reply, payload));
                 self.toggle_menu(SCREENSHARE_MENU, widgets);
             }
             FrameInput::CloseMenus => {
