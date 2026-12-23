@@ -1,10 +1,10 @@
-use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
 use crate::common_widgets::revealer_row::revealer_row_slider::{
     RevealerRowSliderInit, RevealerRowSliderInput, RevealerRowSliderModel, RevealerRowSliderOutput,
 };
+use crate::common_widgets::window_focus;
 use crate::menus::menu_widgets::audio_in::audio_in_revealed_content::{
     AudioInRevealedContentInit, AudioInRevealedContentInput, AudioInRevealedContentModel,
     AudioInRevealedContentOutput,
@@ -135,7 +135,7 @@ impl Component for AudioInMenuWidgetModel {
                 let _ = sender.output(AudioInMenuWidgetOutput::CloseMenu);
                 okshell_settings::open_sound_settings();
                 // If it was already open, it may be on another workspace.
-                hyprland_focus::focus_class(SETTINGS_CLASS);
+                window_focus::focus_app(SETTINGS_CLASS);
             }
             AudioInMenuWidgetInput::ActionButtonClicked => {
                 if let Some(default) = audio_service().default_input.get() {

@@ -2,7 +2,7 @@ use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent, gtk};
 
-use crate::common_widgets::hyprland_focus;
+use crate::common_widgets::window_focus;
 
 pub(crate) struct SettingsModel {}
 
@@ -64,7 +64,7 @@ impl SimpleComponent for SettingsModel {
         match message {
             SettingsInput::Clicked => {
                 let _ = sender.output(SettingsOutput::CloseMenu);
-                if !hyprland_focus::focus_class(SETTINGS_CLASS) {
+                if !window_focus::focus_app(SETTINGS_CLASS) {
                     okshell_settings::open_settings();
                 }
             }

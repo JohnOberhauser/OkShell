@@ -27,7 +27,7 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_i18n::t;
 use okshell_screenshot::record::{RecordHandle, RecordResult};
 use okshell_screenshot::{CaptureArea, RecordFormat, ScreenRecordRequest};
-use okshell_services::audio_service;
+use okshell_services::{audio_service, compositor_service};
 use okshell_utils::notifications::show_file_saved_notification;
 use reactive_graph::traits::{Get, GetUntracked};
 use reactive_stores::Patch;
@@ -155,6 +155,7 @@ impl Component for ScreenRecordMenuWidgetModel {
 
                 #[template]
                 BigButton {
+                    set_visible: compositor_service().capabilities().window_geometry,
                     #[watch]
                     set_sensitive: model.recording_handle.is_none(),
                     connect_clicked[sender] => move |_| {

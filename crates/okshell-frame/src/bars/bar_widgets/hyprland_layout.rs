@@ -1,8 +1,8 @@
 use futures::StreamExt;
-use okshell_common::WatcherToken;
+use okshell_common::{WatcherToken, watch_cancellable};
 use okshell_i18n::t;
-use okshell_services::hyprland_service;
-use okshell_utils::hyprland::{get_active_workspace_for_connector, spawn_workspace_layout_watcher};
+use okshell_services::compositor::CompositorEvent;
+use okshell_services::compositor_service;
 use relm4::gtk::gdk::prelude::MonitorExt;
 use relm4::gtk::gio::prelude::ActionMapExt;
 use relm4::gtk::glib::clone::Downgrade;
@@ -11,7 +11,6 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, PopoverExt, WidgetExt};
 use relm4::gtk::{Orientation, gdk, gio};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use tracing::error;
-use wayle_hyprland::HyprlandEvent;
 
 #[derive(Debug)]
 pub(crate) struct HyprlandLayoutModel {
@@ -54,6 +53,7 @@ impl Component for HyprlandLayoutModel {
         #[root]
         gtk::Box {
             add_css_class: "hyprland-layout-bar-widget",
+            set_visible: compositor_service().capabilities().layouts,
             set_hexpand: model.orientation == Orientation::Vertical,
             set_vexpand: model.orientation == Orientation::Horizontal,
             set_halign: gtk::Align::Center,
@@ -164,31 +164,23 @@ impl Component for HyprlandLayoutModel {
                 let sender_clone = sender.clone();
                 let connector = self.connector.clone();
                 tokio::spawn(async move {
-                    let workspace = get_active_workspace_for_connector(&connector);
+                    let compositor = compositor_service();
 
-                    if let Some(active_workspace) = workspace {
-                        let workspace_address = active_workspace.address.get();
-                        let command = format!(
-                            "hl.workspace_rule({{ workspace = \"{}\", layout = \"{}\"}})",
-                            workspace_address, layout
-                        );
-                        let hyprland = hyprland_service();
-                        let result = hyprland.eval(&command).await;
-                        if let Err(e) = result {
-                            error!(error = %e, workspace = workspace_address.to_string(), "Failed set workspace layout");
-                        }
+                    if let Some(workspace) = compositor.active_workspace_on(&connector)
+                        && let Err(e) = compositor.set_layout(&workspace.id, layout).await
+                    {
+                        error!(error = %e, workspace = %workspace.id, "Failed set workspace layout");
                     }
-                    // if there are no windows on the workspace, then the `workspace.tiled_layout` property doesn't get updated
+                    // if there are no windows on the workspace, then the workspace's `layout` doesn't get updated
                     // so update the icon here as well
                     sender_clone.input(HyprlandLayoutInput::SetIcon(layout.to_string()));
                 });
             }
             HyprlandLayoutInput::RefreshIcon => {
-                let workspace = get_active_workspace_for_connector(&self.connector);
+                let workspace = compositor_service().active_workspace_on(&self.connector);
 
-                if let Some(workspace) = workspace {
-                    let tiled_layout_name = workspace.tiled_layout.get();
-                    sender.input(HyprlandLayoutInput::SetIcon(tiled_layout_name));
+                if let Some(layout) = workspace.and_then(|w| w.layout) {
+                    sender.input(HyprlandLayoutInput::SetIcon(layout));
                 }
             }
             HyprlandLayoutInput::SetIcon(layout) => match layout.as_str() {
@@ -209,13 +201,15 @@ impl Component for HyprlandLayoutModel {
                 }
             },
             HyprlandLayoutInput::SpawnLayoutWatcher => {
-                let workspace = get_active_workspace_for_connector(&self.connector);
+                let compositor = compositor_service();
+                let layout_changes = compositor
+                    .active_workspace_on(&self.connector)
+                    .and_then(|workspace| compositor.watch_layout(&workspace.id));
 
-                if let Some(workspace) = workspace {
+                if let Some(layout_changes) = layout_changes {
                     let token = self.watcher_token.reset();
-
-                    spawn_workspace_layout_watcher(&workspace, token, &sender, || {
-                        HyprlandLayoutCommandOutput::LayoutChanged
+                    watch_cancellable!(sender, token, [layout_changes], |out| {
+                        let _ = out.send(HyprlandLayoutCommandOutput::LayoutChanged);
                     });
                 }
             }
@@ -282,8 +276,8 @@ impl HyprlandLayoutModel {
 
     fn spawn_main_watcher(sender: &ComponentSender<Self>) {
         sender.command(move |out, shutdown| async move {
-            let hyprland = hyprland_service();
-            let mut events = hyprland.events();
+            let compositor = compositor_service();
+            let mut events = compositor.events();
             let shutdown_fut = shutdown.wait();
             tokio::pin!(shutdown_fut);
 
@@ -293,7 +287,7 @@ impl HyprlandLayoutModel {
                     event = events.next() => {
                         let Some(event) = event else { continue; };
                         match event {
-                            HyprlandEvent::WorkspaceV2 { .. } => {
+                            CompositorEvent::ActiveWorkspaceChanged => {
                                 let _ = out.send(HyprlandLayoutCommandOutput::WorkspaceChanged);
                             }
                             _ => {}

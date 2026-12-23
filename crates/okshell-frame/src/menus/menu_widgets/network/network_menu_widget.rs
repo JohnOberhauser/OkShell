@@ -1,10 +1,10 @@
-use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelModel,
 };
+use crate::common_widgets::window_focus;
 use crate::menus::menu_widgets::network::network_revealed_content::{
     NetworkRevealedContentInit, NetworkRevealedContentInput, NetworkRevealedContentModel,
     NetworkRevealedContentOutput,
@@ -216,7 +216,7 @@ impl Component for NetworkMenuWidgetModel {
                 let _ = sender.output(NetworkMenuWidgetOutput::CloseMenu);
                 okshell_settings::open_network_settings();
                 // If it was already open, it may be on another workspace.
-                hyprland_focus::focus_class(SETTINGS_CLASS);
+                window_focus::focus_app(SETTINGS_CLASS);
             }
             NetworkMenuWidgetInput::ResetChildren => {
                 self.scan_token.reset();

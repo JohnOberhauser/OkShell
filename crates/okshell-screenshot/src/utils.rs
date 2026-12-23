@@ -1,10 +1,10 @@
 use crate::OutputInfo;
 use gtk4::prelude::{Cast, ListModelExt, MonitorExt};
-use okshell_services::hyprland_service;
+use okshell_services::compositor_service;
 use relm4::gtk::gdk;
 use std::path::{Path, PathBuf};
 
-/// Try to find the GDK monitor matching a Hyprland output by connector name.
+/// Try to find the GDK monitor matching an output by connector name.
 pub(crate) fn find_gdk_monitor(
     monitors: &gdk::gio::ListModel,
     output: &OutputInfo,
@@ -41,20 +41,18 @@ fn timestamp(fallback: &str) -> String {
         .unwrap_or_else(|_| fallback.into())
 }
 
-/// Query Hyprland for all connected outputs via hyprctl.
+/// All connected outputs, according to the compositor.
 pub fn query_outputs() -> crate::common::Result<Vec<OutputInfo>> {
-    let hyprland = hyprland_service();
-    let monitors = hyprland.monitors.get();
-
-    Ok(monitors
+    Ok(compositor_service()
+        .outputs()
         .into_iter()
-        .map(|m| OutputInfo {
-            name: m.name.get(),
-            x: m.x.get(),
-            y: m.y.get(),
-            width: m.width.get() as i32,
-            height: m.height.get() as i32,
-            scale: m.scale.get() as f64,
+        .map(|o| OutputInfo {
+            name: o.name,
+            x: o.x,
+            y: o.y,
+            width: o.width,
+            height: o.height,
+            scale: o.scale,
         })
         .collect())
 }

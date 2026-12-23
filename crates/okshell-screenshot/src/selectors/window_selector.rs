@@ -6,13 +6,13 @@ use crate::utils::find_gdk_monitor;
 use gtk4::prelude::*;
 use gtk4::{cairo, gdk, glib};
 use gtk4_layer_shell::LayerShell;
-use okshell_services::hyprland_service;
+use okshell_services::compositor::WindowId;
+use okshell_services::compositor_service;
 
 #[derive(Debug, Clone)]
 struct WindowRect {
     output: String,
-    /// Hyprland window address.
-    address: String,
+    id: WindowId,
     /// Output-local coordinates.
     x: f64,
     y: f64,
@@ -32,16 +32,16 @@ struct OverlayInfo {
 struct SharedState {
     /// All window rects across all monitors.
     window_rects: Vec<WindowRect>,
-    /// Address of the currently hovered window (if any).
-    hovered: RefCell<Option<String>>,
+    /// The currently hovered window (if any).
+    hovered: RefCell<Option<WindowId>>,
     /// Whether real mouse movement has occurred.
     activated: Cell<bool>,
-    on_done: RefCell<Option<Box<dyn FnOnce(Result<HyprlandWindow>)>>>,
+    on_done: RefCell<Option<Box<dyn FnOnce(Result<SelectedWindow>)>>>,
     overlays: RefCell<Vec<OverlayInfo>>,
 }
 
 impl SharedState {
-    fn fire(&self, result: Result<HyprlandWindow>) {
+    fn fire(&self, result: Result<SelectedWindow>) {
         for info in self.overlays.borrow().iter() {
             info.window.close();
         }
@@ -81,10 +81,10 @@ impl SharedState {
 /// Open fullscreen overlays on all outputs for window selection.
 ///
 /// Returns immediately. Hover highlights individual windows, click to select.
-/// `on_done` receives `Ok(HyprlandWindow)` or `Err(Cancelled)`.
+/// `on_done` receives `Ok(SelectedWindow)` or `Err(Cancelled)`.
 pub fn select_window<F>(outputs: &[OutputInfo], on_done: F)
 where
-    F: FnOnce(Result<HyprlandWindow>) + 'static,
+    F: FnOnce(Result<SelectedWindow>) + 'static,
 {
     if outputs.is_empty() {
         on_done(Err(ScreenshotError::CaptureFailed(
@@ -97,20 +97,16 @@ where
     let window_rects = build_window_rects();
 
     // Pre-populate hovered with the focused window.
-    let focused_address = {
-        let hyprland = hyprland_service();
-        hyprland
-            .clients
-            .get()
-            .iter()
-            .filter(|c| c.mapped.get() && !c.hidden.get())
-            .min_by_key(|c| c.focus_history_id.get())
-            .map(|c| format!("{}", c.address.get()))
-    };
+    let focused_window = compositor_service()
+        .windows()
+        .into_iter()
+        .filter(|w| !w.hidden)
+        .min_by_key(|w| w.focus_rank)
+        .map(|w| w.id);
 
     let state = Rc::new(SharedState {
         window_rects,
-        hovered: RefCell::new(focused_address),
+        hovered: RefCell::new(focused_window),
         activated: Cell::new(false),
         on_done: RefCell::new(Some(Box::new(on_done))),
         overlays: RefCell::new(Vec::new()),
@@ -131,60 +127,48 @@ where
 }
 
 fn build_window_rects() -> Vec<WindowRect> {
-    let hyprland = hyprland_service();
-    let clients = hyprland.clients.get();
-    let monitors = hyprland.monitors.get();
-
-    // Build a set of active workspace addresses (one per monitor).
-    let active_workspace_addresses: Vec<_> = monitors
-        .iter()
-        .map(|m| m.active_workspace.get().address)
-        .collect();
+    let compositor = compositor_service();
+    let outputs = compositor.outputs();
+    let active_workspaces = compositor.active_workspaces();
 
     let mut rects = Vec::new();
 
-    for client in &clients {
-        if !client.mapped.get() || client.hidden.get() {
+    for window in compositor.windows() {
+        let Some(geometry) = window.geometry else {
             continue;
-        }
-
-        let size = client.size.get();
-        if size.width <= 0 || size.height <= 0 {
+        };
+        if window.hidden || geometry.width <= 0 || geometry.height <= 0 {
             continue;
         }
 
         // Only include windows on the active workspace of their monitor.
-        let ws = client.workspace.get();
-        if !active_workspace_addresses.contains(&ws.address) {
+        if !window
+            .workspaces
+            .iter()
+            .any(|ws| active_workspaces.contains(ws))
+        {
             continue;
         }
 
-        let at = client.at.get();
-        let monitor_id = client.monitor.get();
+        let Some(output) = outputs
+            .iter()
+            .find(|o| Some(&o.name) == window.output.as_ref())
+        else {
+            continue;
+        };
 
-        let monitor = monitors.iter().find(|m| m.id.get() == monitor_id).cloned();
-
-        if let Some(monitor) = monitor {
-            let mon_name = monitor.name.get();
-            let mon_x = monitor.x.get();
-            let mon_y = monitor.y.get();
-
-            let local_x = (at.x - mon_x) as f64;
-            let local_y = (at.y - mon_y) as f64;
-
-            rects.push(WindowRect {
-                output: mon_name,
-                address: format!("{}", client.address.get()),
-                x: local_x,
-                y: local_y,
-                width: size.width as f64,
-                height: size.height as f64,
-                global_x: at.x,
-                global_y: at.y,
-                global_w: size.width,
-                global_h: size.height,
-            });
-        }
+        rects.push(WindowRect {
+            output: output.name.clone(),
+            id: window.id,
+            x: (geometry.x - output.x) as f64,
+            y: (geometry.y - output.y) as f64,
+            width: geometry.width as f64,
+            height: geometry.height as f64,
+            global_x: geometry.x,
+            global_y: geometry.y,
+            global_w: geometry.width,
+            global_h: geometry.height,
+        });
     }
 
     rects
@@ -238,7 +222,7 @@ fn create_window_overlay(
             height,
             &output_name_draw,
             &state_draw,
-            hovered.as_deref(),
+            hovered.as_ref(),
             &color,
         );
     });
@@ -253,7 +237,7 @@ fn create_window_overlay(
 
         let new_hovered = state_motion
             .hit_test(&output_name_motion, x, y)
-            .map(|r| r.address.clone());
+            .map(|r| r.id.clone());
 
         if *state_motion.hovered.borrow() != new_hovered {
             *state_motion.hovered.borrow_mut() = new_hovered;
@@ -281,8 +265,7 @@ fn create_window_overlay(
             return;
         }
         if let Some(rect) = state_click.hit_test(&output_name_click, x, y) {
-            let win = HyprlandWindow {
-                address: rect.address.clone(),
+            let win = SelectedWindow {
                 output: rect.output.clone(),
                 x: rect.global_x,
                 y: rect.global_y,
@@ -325,7 +308,7 @@ fn draw_window_overlay(
     height: i32,
     output_name: &str,
     state: &SharedState,
-    hovered_address: Option<&str>,
+    hovered_window: Option<&WindowId>,
     outline: &gdk::RGBA,
 ) {
     // Dark overlay covering the entire monitor.
@@ -336,7 +319,7 @@ fn draw_window_overlay(
     let rects = state.rects_for_output(output_name);
 
     for rect in &rects {
-        let is_hovered = hovered_address == Some(rect.address.as_str());
+        let is_hovered = hovered_window == Some(&rect.id);
 
         if is_hovered {
             // Clear the hovered window area to show it through.

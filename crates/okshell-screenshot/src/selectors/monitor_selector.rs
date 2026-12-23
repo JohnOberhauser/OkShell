@@ -6,6 +6,7 @@ use crate::utils::find_gdk_monitor;
 use gtk4::prelude::*;
 use gtk4::{cairo, gdk, glib};
 use gtk4_layer_shell::LayerShell;
+use okshell_services::compositor_service;
 
 struct OverlayInfo {
     window: gtk4::Window,
@@ -63,16 +64,11 @@ where
 
     // Pre-populate hovered with the focused monitor so the initial draw
     // shows it unhighlighted. activated stays false until real mouse movement.
-    let focused = {
-        use okshell_services::hyprland_service;
-        let hyprland = hyprland_service();
-        hyprland
-            .monitors
-            .get()
-            .iter()
-            .find(|m| m.focused.get())
-            .map(|m| m.name.get())
-    };
+    let focused = compositor_service()
+        .outputs()
+        .into_iter()
+        .find(|o| o.focused)
+        .map(|o| o.name);
 
     let state = Rc::new(SharedState {
         hovered: RefCell::new(focused),

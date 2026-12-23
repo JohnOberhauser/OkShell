@@ -1,12 +1,13 @@
 use crate::bars::bar::BarType;
-use crate::common_widgets::hyprland_focus;
+use crate::common_widgets::window_focus;
 use gio_unix::DesktopAppInfo;
 use okshell_cache::pinned_apps::{PinnedApp, pin_app, unpin_class};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
 use okshell_i18n::t;
-use okshell_services::hyprland_service;
+use okshell_services::compositor::{Window, WindowId};
+use okshell_services::compositor_service;
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
 use okshell_utils::strings::truncate_string;
@@ -18,7 +19,6 @@ use relm4::gtk::prelude::{
 use relm4::gtk::{Orientation, gio};
 use relm4::{Component, ComponentParts, ComponentSender, Sender, WidgetTemplate, gtk};
 use tracing::error;
-use wayle_hyprland::{Address, Client};
 
 const MAX_MENU_ITEM_LENGTH: usize = 25;
 
@@ -30,7 +30,7 @@ pub(crate) struct HyprlandDockItemModel {
     bar_type: BarType,
     orientation: Orientation,
     pub(crate) is_selected: bool,
-    last_selected_address: Option<Address>,
+    last_selected_window: Option<WindowId>,
     popover: Option<gtk::PopoverMenu>,
     /// Desktop id this item is pinned with; `None` if not pinned.
     pub(crate) pinned_desktop_id: Option<String>,
@@ -42,7 +42,7 @@ pub(crate) enum HyprlandDockItemInput {
     RightClicked,
     ThemeChanged(String, Themes, bool, f64, f64, f64),
     ClientCountChanged(i16),
-    Selected(Address),
+    Selected(WindowId),
     Unselected,
     /// The desktop id the item is now pinned with, or `None` if unpinned.
     PinnedChanged(Option<String>),
@@ -241,7 +241,7 @@ impl Component for HyprlandDockItemModel {
             bar_type: params.bar_type,
             orientation: params.orientation,
             is_selected: false,
-            last_selected_address: None,
+            last_selected_window: None,
             popover: None,
             pinned_desktop_id: params.pinned_desktop_id,
         };
@@ -264,13 +264,8 @@ impl Component for HyprlandDockItemModel {
     ) {
         match message {
             HyprlandDockItemInput::LeftClicked => {
-                let hyprland = hyprland_service();
-                let clients = hyprland.clients.get();
-                let mut matching: Vec<_> = clients
-                    .iter()
-                    .filter(|client| client.class.get() == self.class)
-                    .collect();
-                matching.sort_by_key(|client| client.address.get());
+                let mut matching = windows_of(&self.class);
+                matching.sort_by(|a, b| a.id.cmp(&b.id));
 
                 // Launch the app if it's not already running
                 if matching.is_empty() {
@@ -280,41 +275,23 @@ impl Component for HyprlandDockItemModel {
                     return;
                 }
 
-                // If the app is already focused, select the next client if there is one
+                // If the app is already focused, select the next window if there is one
                 if self.is_selected
-                    && let Some(last_selected_address) = &self.last_selected_address
+                    && let Some(last_selected_window) = &self.last_selected_window
                 {
-                    let current_idx = matching
-                        .iter()
-                        .position(|c| c.address.get() == *last_selected_address);
+                    let current_idx = matching.iter().position(|w| w.id == *last_selected_window);
                     if let Some(idx) = current_idx {
                         let next_idx = (idx + 1) % matching.len();
-                        let client_to_focus = matching[next_idx];
-                        let client_address = client_to_focus.address.get();
-
-                        tokio::spawn(async move {
-                            let command = format!(
-                                "hl.dsp.focus({{ window = \"address:0x{}\" }})",
-                                client_address
-                            );
-                            if let Err(e) = hyprland.dispatch(&command).await {
-                                error!(error = %e, "Failed to focus client");
-                            }
-                        });
+                        focus_window(matching[next_idx].id.clone());
                         return;
                     }
                 }
 
                 // Select the app.  Try to select a window on this workspace, otherwise any window.
-                hyprland_focus::focus_class(&self.class);
+                window_focus::focus_app(&self.class);
             }
             HyprlandDockItemInput::RightClicked => {
-                let hyprland = hyprland_service();
-                let clients = hyprland.clients.get();
-                let matching: Vec<_> = clients
-                    .iter()
-                    .filter(|client| client.class.get() == self.class)
-                    .collect();
+                let matching = windows_of(&self.class);
 
                 let action_group = gio::SimpleActionGroup::new();
                 let menu = gio::Menu::new();
@@ -351,13 +328,12 @@ impl Component for HyprlandDockItemModel {
                     add_window_details_to_menu(&details_section, &action_group, &self.class);
                     menu.append_section(menu_title.as_deref(), &details_section);
 
-                    if let Some(last_selected_address) = &self.last_selected_address {
-                        let focused_client = matching
-                            .iter()
-                            .find(|c| c.address.get() == *last_selected_address);
-                        if let Some(focused) = focused_client {
+                    if let Some(last_selected_window) = &self.last_selected_window {
+                        let focused_window =
+                            matching.iter().find(|w| w.id == *last_selected_window);
+                        if let Some(focused) = focused_window {
                             let focused_section = gio::Menu::new();
-                            add_move_focused_client_to_menu(
+                            add_move_focused_window_to_menu(
                                 &focused_section,
                                 &action_group,
                                 focused,
@@ -421,13 +397,13 @@ impl Component for HyprlandDockItemModel {
             HyprlandDockItemInput::ClientCountChanged(count) => {
                 self.client_count = count;
             }
-            HyprlandDockItemInput::Selected(address) => {
+            HyprlandDockItemInput::Selected(window) => {
                 self.is_selected = true;
-                self.last_selected_address = Some(address);
+                self.last_selected_window = Some(window);
             }
             HyprlandDockItemInput::Unselected => {
                 self.is_selected = false;
-                self.last_selected_address = None;
+                self.last_selected_window = None;
             }
             HyprlandDockItemInput::PinnedChanged(pinned_desktop_id) => {
                 // Follow the pinned desktop file, e.g. when the item was created for a running
@@ -478,17 +454,11 @@ impl HyprlandDockItemModel {
         let class = self.class.clone();
         let sender = sender.clone();
         tokio::spawn(async move {
-            let hyprland = hyprland_service();
-            let active_client = hyprland.active_window().await;
-            if let Some(active_client) = active_client {
-                let clients = hyprland.clients.get();
-                let is_selected = clients
-                    .iter()
-                    .filter(|client| client.class.get() == class)
-                    .any(|client| *client == active_client);
-                if is_selected {
-                    sender.input(HyprlandDockItemInput::Selected(active_client.address.get()));
-                }
+            let compositor = compositor_service();
+            if let Some(focused) = compositor.focused_window().await
+                && windows_of(&class).iter().any(|w| w.id == focused)
+            {
+                sender.input(HyprlandDockItemInput::Selected(focused));
             }
         });
     }
@@ -563,37 +533,29 @@ fn add_app_actions_to_menu(
     }
 }
 
-fn add_move_focused_client_to_menu(
+fn add_move_focused_window_to_menu(
     menu: &gio::Menu,
     action_group: &gio::SimpleActionGroup,
-    focused_client: &Client,
+    focused_window: &Window,
 ) {
-    let hyprland = hyprland_service();
-
-    let workspaces = hyprland.workspaces.get();
+    let mut workspaces = compositor_service().workspaces();
     if workspaces.len() <= 1 {
         return;
     }
 
     let action = gio::SimpleAction::new("move-focused", Some(glib::VariantTy::STRING));
-    let hyprland_clone = hyprland.clone();
     action.connect_activate(move |_, param| {
         if let Some(param) = param {
-            let target_workspace_address = param.get::<String>().unwrap();
-            let workspaces = hyprland_clone.workspaces.get();
-            if let Some(workspace) = workspaces
-                .iter()
-                .find(|ws| ws.address.get().to_string() == target_workspace_address)
+            let target = param.get::<String>().unwrap();
+            let compositor = compositor_service();
+            if let Some(workspace) = compositor
+                .workspaces()
+                .into_iter()
+                .find(|ws| ws.id.as_str() == target)
             {
-                let workspace_address = workspace.address.get();
-                let hyprland_clone = hyprland.clone();
                 tokio::spawn(async move {
-                    let command = format!(
-                        "hl.dsp.window.move({{ workspace = \"{}\" }})",
-                        workspace_address
-                    );
-                    if let Err(e) = hyprland_clone.dispatch(&command).await {
-                        error!(error = %e, "Failed to switch workspace");
+                    if let Err(e) = compositor.move_focused_window_to(&workspace.id).await {
+                        error!(error = %e, "Failed to move window to workspace");
                     }
                 });
             }
@@ -601,23 +563,16 @@ fn add_move_focused_client_to_menu(
     });
     action_group.add_action(&action);
 
-    let current_ws_address = focused_client.workspace.get().address;
-    let mut workspace_addresses: Vec<_> = workspaces.iter().map(|ws| ws.address.get()).collect();
-    workspace_addresses.sort();
+    workspaces.sort_by(|a, b| a.id.cmp(&b.id));
 
     let submenu = gio::Menu::new();
-    for address in workspace_addresses {
-        if address == current_ws_address {
+    for workspace in workspaces {
+        if focused_window.workspaces.contains(&workspace.id) {
             continue;
         }
-        let item = gio::MenuItem::new(
-            Some(&t!("dock-workspace-address", address = address.to_string())),
-            None,
-        );
-        item.set_action_and_target_value(
-            Some("main.move-focused"),
-            Some(&(address.to_string()).to_variant()),
-        );
+        let id = workspace.id.as_str();
+        let item = gio::MenuItem::new(Some(&t!("dock-workspace-address", address = id)), None);
+        item.set_action_and_target_value(Some("main.move-focused"), Some(&id.to_variant()));
         submenu.append_item(&item);
     }
 
@@ -629,24 +584,17 @@ fn add_move_focused_client_to_menu(
 fn add_close_focused_to_menu(
     menu: &gio::Menu,
     action_group: &gio::SimpleActionGroup,
-    focused_client: &Client,
+    focused_window: &Window,
 ) {
     let action = gio::SimpleAction::new("close-focused", None);
-    let focused_client_address = focused_client.address.get();
-    let focused_client_class = focused_client.class.get().to_string();
+    let id = focused_window.id.clone();
+    let app_id = focused_window.app_id.clone();
     action.connect_activate(move |_, _| {
-        // OkShell's own windows are closed directly, not through Hyprland.
-        if shell_apps::close_shell_app(&focused_client_class) {
+        // OkShell's own windows are closed directly, not through the compositor.
+        if shell_apps::close_shell_app(&app_id) {
             return;
         }
-        let address = focused_client_address.clone();
-        tokio::spawn(async move {
-            let hyprland = hyprland_service();
-            let command = format!("closewindow address:0x{}", address);
-            if let Err(e) = hyprland.dispatch(&command).await {
-                error!(error = %e, "Failed to close window");
-            }
-        });
+        close_window(id.clone());
     });
     action_group.add_action(&action);
     menu.append(Some(&t!("dock-close-focused")), Some("main.close-focused"));
@@ -656,27 +604,12 @@ fn add_quit_to_menu(menu: &gio::Menu, action_group: &gio::SimpleActionGroup, cla
     let action = gio::SimpleAction::new("quit", None);
     let class = class.to_string();
     action.connect_activate(move |_, _| {
-        // OkShell's own windows are closed directly, not through Hyprland.
+        // OkShell's own windows are closed directly, not through the compositor.
         if shell_apps::close_shell_app(&class) {
             return;
         }
-        let hyprland = hyprland_service();
-        let clients = hyprland.clients.get();
-        let matching: Vec<_> = clients
-            .iter()
-            .filter(|client| client.class.get() == class)
-            .collect();
-        for client in matching {
-            let address = client.address.get().clone();
-            tokio::spawn(async move {
-                let hyprland = hyprland_service();
-                if let Err(e) = hyprland
-                    .dispatch(&format!("closewindow address:0x{}", address))
-                    .await
-                {
-                    error!(error = %e, "Failed to close window");
-                }
-            });
+        for window in windows_of(&class) {
+            close_window(window.id);
         }
     });
     action_group.add_action(&action);
@@ -688,33 +621,39 @@ fn add_window_details_to_menu(
     action_group: &gio::SimpleActionGroup,
     class: &str,
 ) {
-    let hyprland = hyprland_service();
-    let clients = hyprland.clients.get();
-    let matching: Vec<_> = clients
-        .iter()
-        .filter(|client| client.class.get() == class)
-        .collect();
-
-    for (index, client) in matching.iter().enumerate() {
+    for (index, window) in windows_of(class).into_iter().enumerate() {
         let action_name = format!("details{}", index);
         let action = gio::SimpleAction::new(&action_name, None);
-        let address = client.address.get().clone();
-        action.connect_activate(move |_, _| {
-            let address = address.clone();
-            tokio::spawn(async move {
-                let hyprland = hyprland_service();
-                if let Err(e) = hyprland
-                    .dispatch(&format!("focuswindow address:0x{}", address))
-                    .await
-                {
-                    error!(error = %e, "Failed to focus client");
-                }
-            });
-        });
+        let id = window.id;
+        action.connect_activate(move |_, _| focus_window(id.clone()));
         action_group.add_action(&action);
-        let title = truncate_string(&client.title.get(), MAX_MENU_ITEM_LENGTH);
+        let title = truncate_string(&window.title, MAX_MENU_ITEM_LENGTH);
         menu.append(Some(&title), Some(&format!("main.{}", action_name)));
     }
+}
+
+fn windows_of(class: &str) -> Vec<Window> {
+    compositor_service()
+        .windows()
+        .into_iter()
+        .filter(|w| w.app_id == class)
+        .collect()
+}
+
+fn focus_window(id: WindowId) {
+    tokio::spawn(async move {
+        if let Err(e) = compositor_service().focus_window(&id).await {
+            error!(error = %e, "Failed to focus window");
+        }
+    });
+}
+
+fn close_window(id: WindowId) {
+    tokio::spawn(async move {
+        if let Err(e) = compositor_service().close_window(&id).await {
+            error!(error = %e, "Failed to close window");
+        }
+    });
 }
 
 /// Prefer the desktop file the item was pinned with; otherwise resolve from the class

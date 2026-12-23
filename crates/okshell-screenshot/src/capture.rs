@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::os::fd::AsFd;
 use std::sync::{Arc, Mutex};
 
-use super::{HyprlandWindow, Result, ScreenshotError};
+use super::{Result, ScreenshotError, SelectedWindow};
 use crate::selectors::area_selector::RegionSelection;
 use crate::utils::query_outputs;
 use wayland_client::{
@@ -103,7 +103,7 @@ impl CaptureBackend {
     }
 
     /// Capture a window by cropping the relevant output.
-    pub fn capture_window(&self, win: &HyprlandWindow) -> Result<image::RgbaImage> {
+    pub fn capture_window(&self, win: &SelectedWindow) -> Result<image::RgbaImage> {
         let outputs = query_outputs()?;
         let output_info = outputs
             .iter()

@@ -1,11 +1,13 @@
 pub mod audio_devices;
 pub mod bluetooth_devices;
+pub mod compositor;
 pub mod media_site;
 pub mod network_profiles;
 mod networking;
 mod privacy;
 mod user;
 
+use compositor::CompositorService;
 pub use networking::NetworkingService;
 pub use privacy::{PrivacyService, PrivacyState, SensorUsage};
 use std::sync::{Arc, OnceLock};
@@ -17,7 +19,6 @@ use wayle_battery::BatteryService;
 use wayle_bluetooth::BluetoothService;
 use wayle_brightness::BrightnessService;
 use wayle_cava::{CavaService, InputMethod};
-use wayle_hyprland::HyprlandService;
 use wayle_media::MediaService;
 use wayle_network::NetworkService;
 use wayle_notification::NotificationService;
@@ -49,7 +50,7 @@ pub async fn init_services(
         battery,
         bluetooth,
         brightness,
-        hyprland,
+        compositor,
         line_power,
         media,
         network,
@@ -61,7 +62,7 @@ pub async fn init_services(
         async { Ok::<_, anyhow::Error>(BatteryService::new().await?) },
         async { Ok::<_, anyhow::Error>(BluetoothService::new().await?) },
         async { Ok::<_, anyhow::Error>(BrightnessService::new().await?) },
-        async { Ok::<_, anyhow::Error>(HyprlandService::new().await?) },
+        CompositorService::new(),
         line_power_fut,
         async { Ok::<_, anyhow::Error>(MediaService::new().await?) },
         async { Ok::<_, anyhow::Error>(NetworkService::new().await?) },
@@ -77,13 +78,13 @@ pub async fn init_services(
         .build();
 
     PRIVACY_SERVICE
-        .set(PrivacyService::start(audio.clone(), hyprland.clone()))
+        .set(PrivacyService::start(audio.clone(), compositor.clone()))
         .ok();
     AUDIO_SERVICE.set(audio).ok();
     BATTERY_SERVICE.set(Arc::new(battery)).ok();
     BLUETOOTH_SERVICE.set(Arc::new(bluetooth)).ok();
     BRIGHTNESS_SERVICE.set(brightness).ok();
-    HYPRLAND_SERVICE.set(hyprland).ok();
+    COMPOSITOR_SERVICE.set(compositor).ok();
     if let Some(line_power) = line_power {
         LINE_POWER_SERVICE.set(Some(Arc::new(line_power))).ok();
     } else {
@@ -185,12 +186,12 @@ pub async fn cava_service() -> CavaService {
         .unwrap()
 }
 
-static HYPRLAND_SERVICE: OnceLock<Arc<HyprlandService>> = OnceLock::new();
+static COMPOSITOR_SERVICE: OnceLock<Arc<CompositorService>> = OnceLock::new();
 
-pub fn hyprland_service() -> Arc<HyprlandService> {
-    HYPRLAND_SERVICE
+pub fn compositor_service() -> Arc<CompositorService> {
+    COMPOSITOR_SERVICE
         .get()
-        .expect("HyprlandService not initialized")
+        .expect("CompositorService not initialized")
         .clone()
 }
 

@@ -1,43 +1,47 @@
 use super::SensorUsage;
+use crate::compositor::{CompositorEvent, CompositorService, ScreencastSource};
 use futures::StreamExt;
-use wayle_hyprland::{HyprlandEvent, HyprlandService, ScreencastOwner};
 
-/// Hyprland only reports captures starting and stopping, so one that was
+/// The compositor only reports captures starting and stopping, so one that was
 /// already running when the shell started isn't known about.
-pub(super) async fn watch(hyprland: &HyprlandService, publish: impl Fn(SensorUsage)) {
+pub(super) async fn watch(compositor: &CompositorService, publish: impl Fn(SensorUsage)) {
     let mut captures = Captures::default();
-    let mut events = std::pin::pin!(hyprland.events());
+    let mut events = compositor.events();
 
     while let Some(event) = events.next().await {
-        // The older `Screencast` event is sent as well, for the same capture.
-        let HyprlandEvent::ScreencastV2 { state, owner, name } = event else {
+        let CompositorEvent::Screencast {
+            started,
+            source,
+            name,
+        } = event
+        else {
             continue;
         };
-        if state {
-            captures.start(owner, name);
+        if started {
+            captures.start(source, name);
         } else {
-            captures.stop(owner, &name);
+            captures.stop(source, &name);
         }
         publish(captures.usage());
     }
 }
 
 #[derive(Default)]
-struct Captures(Vec<(ScreencastOwner, String)>);
+struct Captures(Vec<(ScreencastSource, String)>);
 
 impl Captures {
-    fn start(&mut self, owner: ScreencastOwner, name: String) {
-        self.0.push((owner, name));
+    fn start(&mut self, source: ScreencastSource, name: String) {
+        self.0.push((source, name));
     }
 
-    fn stop(&mut self, owner: ScreencastOwner, name: &str) {
+    fn stop(&mut self, source: ScreencastSource, name: &str) {
         // A window's title can change while it is captured. Fall back to any
         // capture of the same kind so the indicator doesn't get stuck on.
         let index = self
             .0
             .iter()
-            .position(|(o, n)| *o == owner && n == name)
-            .or_else(|| self.0.iter().position(|(o, _)| *o == owner));
+            .position(|(s, n)| *s == source && n == name)
+            .or_else(|| self.0.iter().position(|(s, _)| *s == source));
         if let Some(index) = index {
             self.0.remove(index);
         }
@@ -58,29 +62,29 @@ mod tests {
     #[test]
     fn stays_active_until_every_capture_stops() {
         let mut captures = Captures::default();
-        captures.start(ScreencastOwner::Monitor, "DP-1".into());
-        captures.start(ScreencastOwner::Monitor, "DP-1".into());
+        captures.start(ScreencastSource::Output, "DP-1".into());
+        captures.start(ScreencastSource::Output, "DP-1".into());
         assert_eq!(captures.usage().names, ["DP-1"]);
 
-        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        captures.stop(ScreencastSource::Output, "DP-1");
         assert!(captures.usage().active);
-        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        captures.stop(ScreencastSource::Output, "DP-1");
         assert_eq!(captures.usage(), SensorUsage::default());
     }
 
     #[test]
     fn a_renamed_window_still_stops() {
         let mut captures = Captures::default();
-        captures.start(ScreencastOwner::Monitor, "DP-1".into());
-        captures.start(ScreencastOwner::Window, "old title".into());
-        captures.stop(ScreencastOwner::Window, "new title");
+        captures.start(ScreencastSource::Output, "DP-1".into());
+        captures.start(ScreencastSource::Window, "old title".into());
+        captures.stop(ScreencastSource::Window, "new title");
         assert_eq!(captures.usage().names, ["DP-1"]);
     }
 
     #[test]
     fn a_stop_without_a_start_is_ignored() {
         let mut captures = Captures::default();
-        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        captures.stop(ScreencastSource::Output, "DP-1");
         assert_eq!(captures.usage(), SensorUsage::default());
     }
 }

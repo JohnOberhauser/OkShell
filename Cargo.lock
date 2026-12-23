@@ -3431,7 +3431,6 @@ dependencies = [
  "wayle-battery",
  "wayle-bluetooth",
  "wayle-cava",
- "wayle-hyprland",
  "wayle-media",
  "wayle-network",
  "wayle-notification",
@@ -3631,7 +3630,6 @@ dependencies = [
  "tracing",
  "wayland-client",
  "wayland-protocols-wlr",
- "wayle-hyprland",
 ]
 
 [[package]]
@@ -3775,7 +3773,6 @@ dependencies = [
  "wayle-audio",
  "wayle-bluetooth",
  "wayle-brightness",
- "wayle-hyprland",
  "wayle-media",
  "wayle-network",
  "wayle-notification",

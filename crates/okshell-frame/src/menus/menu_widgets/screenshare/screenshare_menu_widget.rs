@@ -2,7 +2,7 @@ use crate::common_widgets::big_button::BigButton;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_i18n::t;
 use okshell_screenshot::{ScreenSelectAreaRequest, ScreenSelection, select_screen};
-use okshell_utils::hyprland::get_active_workspace_for_connector;
+use okshell_services::compositor_service;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, glib};
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
@@ -239,9 +239,11 @@ impl Component for ScreenshareMenuWidgetModel {
                     move |result| match result {
                         Ok(selection) => match selection {
                             ScreenSelection::Monitor(name) => {
-                                if let Some(workspace) = get_active_workspace_for_connector(&name) {
+                                if let Some(workspace) =
+                                    compositor_service().active_workspace_on(&name)
+                                {
                                     let workspace_selection =
-                                        ScreenSelection::Workspace(workspace.name.get());
+                                        ScreenSelection::Workspace(workspace.name);
                                     complete_selection(&workspace_selection, &sender_clone);
                                 }
                             }

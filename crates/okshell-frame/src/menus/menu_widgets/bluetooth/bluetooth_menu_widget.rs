@@ -1,10 +1,10 @@
-use crate::common_widgets::hyprland_focus;
 use crate::common_widgets::revealer_row::revealer_row::{
     RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
 };
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelModel,
 };
+use crate::common_widgets::window_focus;
 use crate::menus::menu_widgets::bluetooth::bluetooth_revealed_content::{
     BluetoothRevealedContentInit, BluetoothRevealedContentInput, BluetoothRevealedContentModel,
     BluetoothRevealedContentOutput,
@@ -165,7 +165,7 @@ impl Component for BluetoothMenuWidgetModel {
                 let _ = sender.output(BluetoothMenuWidgetOutput::CloseMenu);
                 okshell_settings::open_bluetooth_settings();
                 // If it was already open, it may be on another workspace.
-                hyprland_focus::focus_class(SETTINGS_CLASS);
+                window_focus::focus_app(SETTINGS_CLASS);
             }
             BluetoothMenuWidgetInput::ActionButtonClicked => {
                 tokio::spawn(toggle_bluetooth());

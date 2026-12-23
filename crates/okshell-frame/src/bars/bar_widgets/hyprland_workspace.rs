@@ -1,16 +1,14 @@
 use okshell_config::schema::bars::HyprlandWorkspacesConfig;
-use okshell_services::hyprland_service;
-use okshell_utils::hyprland::is_an_active_workspace;
+use okshell_services::compositor::{Workspace, WorkspaceId};
+use okshell_services::compositor_service;
 use relm4::gtk::pango;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use std::sync::Arc;
 use tracing::error;
-use wayle_hyprland::{Workspace, WorkspaceInfo};
 
 #[derive(Debug, Clone)]
 pub(crate) struct HyprlandWorkspaceModel {
-    workspace: Arc<Workspace>,
+    workspace: Workspace,
     is_active: bool,
     /// `Some(font)` -> show the workspace number in that font; `None` -> show the icon.
     number_font: Option<String>,
@@ -19,12 +17,12 @@ pub(crate) struct HyprlandWorkspaceModel {
 
 #[derive(Debug)]
 pub(crate) enum HyprlandWorkspaceInput {
-    ActiveUpdate(Vec<WorkspaceInfo>),
+    ActiveUpdate(Vec<WorkspaceId>),
     WorkspaceClicked,
 }
 
 pub(crate) struct HyprlandWorkspaceInit {
-    pub(crate) workspace: Arc<Workspace>,
+    pub(crate) workspace: Workspace,
     pub(crate) config: HyprlandWorkspacesConfig,
 }
 
@@ -74,7 +72,7 @@ impl Component for HyprlandWorkspaceModel {
                         set_vexpand: true,
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
-                        set_label: &workspace_label(&model.workspace.address.get().to_string(), model.use_letters),
+                        set_label: &workspace_label(model.workspace.id.as_str(), model.use_letters),
                     },
                 }
             }
@@ -86,7 +84,9 @@ impl Component for HyprlandWorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let is_active = is_an_active_workspace(&params.workspace);
+        let is_active = compositor_service()
+            .active_workspaces()
+            .contains(&params.workspace.id);
 
         let font = params.config.font.trim();
         let number_font = (!font.is_empty()).then(|| font.to_string());
@@ -116,19 +116,15 @@ impl Component for HyprlandWorkspaceModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandWorkspaceInput::ActiveUpdate(workspace_infos) => {
-                let address = self.workspace.address.get();
-                self.is_active = workspace_infos.iter().any(|p| p.address == address);
+            HyprlandWorkspaceInput::ActiveUpdate(active) => {
+                self.is_active = active.contains(&self.workspace.id);
                 self.apply_active(widgets);
             }
             HyprlandWorkspaceInput::WorkspaceClicked => {
-                let hyprland = hyprland_service();
-                let workspace_address = self.workspace.address.get();
+                let id = self.workspace.id.clone();
                 tokio::spawn(async move {
-                    let command =
-                        format!("hl.dsp.focus({{ workspace = \"{}\" }})", workspace_address);
-                    if let Err(e) = hyprland.dispatch(&command).await {
-                        error!(error = %e, workspace = workspace_address.to_string(), "Failed to switch workspace");
+                    if let Err(e) = compositor_service().focus_workspace(&id).await {
+                        error!(error = %e, workspace = %id, "Failed to switch workspace");
                     }
                 });
             }
@@ -168,9 +164,9 @@ fn font_attrs(font: &str) -> pango::AttrList {
     attrs
 }
 
-fn workspace_label(address: &str, use_letters: bool) -> String {
-    match address.parse::<u32>() {
+fn workspace_label(id: &str, use_letters: bool) -> String {
+    match id.parse::<u32>() {
         Ok(n @ 1..=26) if use_letters => char::from(b'a' + (n - 1) as u8).to_string(),
-        _ => address.to_string(),
+        _ => id.to_string(),
     }
 }

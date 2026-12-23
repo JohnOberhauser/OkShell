@@ -10,27 +10,28 @@ use okshell_common::dynamic_box::generic_widget_controller::{
 };
 use okshell_common::dynamic_box::simple_widget_controller::SimpleWidgetController;
 use okshell_config::schema::bars::HyprlandWorkspacesConfig;
-use okshell_services::hyprland_service;
+use okshell_services::compositor::{CompositorEvent, Workspace, WorkspaceId};
+use okshell_services::compositor_service;
 use okshell_utils::hover_scroll::attach_hover_scroll;
-use okshell_utils::hyprland::{get_active_workspaces, go_down_workspace, go_up_workspace};
 use relm4::gtk::{Orientation, RevealerTransitionType};
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk,
     gtk::prelude::*,
 };
-use std::sync::Arc;
-use wayle_hyprland::{HyprlandEvent, MonitorId, Workspace, WorkspaceAddress};
+use tracing::error;
 
 #[derive(Clone, Debug)]
 pub enum WsRow {
-    Divider(MonitorId),
-    Workspace(Arc<Workspace>),
+    /// Before the first workspace of the output with this connector name.
+    Divider(String),
+    Workspace(Workspace),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WsRowKey {
-    Divider(MonitorId),
-    Workspace(WorkspaceAddress),
+    /// Before the first workspace of the output with this connector name.
+    Divider(String),
+    Workspace(WorkspaceId),
 }
 
 pub(crate) struct HyprlandWorkspacesModel {
@@ -89,8 +90,8 @@ impl Component for HyprlandWorkspacesModel {
 
         let factory = DynamicBoxFactory::<WsRow, WsRowKey> {
             id: Box::new(|item| match item {
-                WsRow::Divider(monitor_id) => WsRowKey::Divider(*monitor_id),
-                WsRow::Workspace(workspace) => WsRowKey::Workspace(workspace.address.get()),
+                WsRow::Divider(output) => WsRowKey::Divider(output.clone()),
+                WsRow::Workspace(workspace) => WsRowKey::Workspace(workspace.id.clone()),
             }),
             create: Box::new(move |item| match item {
                 WsRow::Workspace(workspace) => {
@@ -140,10 +141,7 @@ impl Component for HyprlandWorkspacesModel {
 
         widgets.workspace_box.append(model.dynamic_box.widget());
 
-        let hyprland = hyprland_service();
-        let workspaces = hyprland.workspaces.get();
-
-        let workspaces = Self::workspaces_with_dividers(workspaces);
+        let workspaces = Self::workspaces_with_dividers(compositor_service().workspaces());
 
         model
             .dynamic_box
@@ -153,9 +151,9 @@ impl Component for HyprlandWorkspacesModel {
 
         let _handles = attach_hover_scroll(&widgets.workspace_box, move |_dx, dy, _hovered, _| {
             if dy < 0.0 {
-                go_up_workspace()
+                focus_previous_workspace()
             } else if dy > 0.0 {
-                go_down_workspace()
+                focus_next_workspace()
             }
         });
 
@@ -171,10 +169,7 @@ impl Component for HyprlandWorkspacesModel {
     ) {
         match message {
             HyprlandWorkspacesCommandOutput::WorkspacesChanged => {
-                let hyprland = hyprland_service();
-                let workspaces = hyprland.workspaces.get();
-
-                let workspaces = Self::workspaces_with_dividers(workspaces);
+                let workspaces = Self::workspaces_with_dividers(compositor_service().workspaces());
 
                 self.dynamic_box
                     .sender()
@@ -182,7 +177,7 @@ impl Component for HyprlandWorkspacesModel {
                     .unwrap();
             }
             HyprlandWorkspacesCommandOutput::ActiveWorkspaceChanged => {
-                let active_workspaces = get_active_workspaces();
+                let active_workspaces = compositor_service().active_workspaces();
 
                 self.dynamic_box.model().for_each_entry(|_, entry| {
                     if let Some(ctrl) = entry
@@ -204,8 +199,8 @@ impl HyprlandWorkspacesModel {
     fn spawn_main_watcher(sender: &ComponentSender<Self>) {
         sender.command(move |out, shutdown| {
             async move {
-                let hyprland = hyprland_service();
-                let mut events = hyprland.events();
+                let compositor = compositor_service();
+                let mut events = compositor.events();
                 let shutdown_fut = shutdown.wait();
                 tokio::pin!(shutdown_fut);
 
@@ -215,16 +210,10 @@ impl HyprlandWorkspacesModel {
                         event = events.next() => {
                             let Some(event) = event else { continue; };
                             match event {
-                                HyprlandEvent::WorkspaceV2 { .. } => {
+                                CompositorEvent::ActiveWorkspaceChanged => {
                                     let _ = out.send(HyprlandWorkspacesCommandOutput::ActiveWorkspaceChanged);
                                 }
-                                HyprlandEvent::CreateWorkspaceV2 { .. }
-                                | HyprlandEvent::DestroyWorkspaceV2 { .. }
-                                | HyprlandEvent::MoveWorkspaceV2 { .. }
-                                | HyprlandEvent::RenameWorkspace { .. }
-                                | HyprlandEvent::ActiveSpecialV2 { .. }
-                                | HyprlandEvent::MonitorAddedV2 { .. }
-                                | HyprlandEvent::MonitorRemovedV2 { .. } => {
+                                CompositorEvent::WorkspacesChanged => {
                                     let _ = out.send(HyprlandWorkspacesCommandOutput::WorkspacesChanged);
                                 }
                                 _ => {}
@@ -236,33 +225,48 @@ impl HyprlandWorkspacesModel {
         });
     }
 
-    fn workspaces_with_dividers(mut workspaces: Vec<Arc<Workspace>>) -> Vec<WsRow> {
-        // Sort by monitor then address
+    fn workspaces_with_dividers(mut workspaces: Vec<Workspace>) -> Vec<WsRow> {
+        // Sort by output then id
         workspaces.sort_by_cached_key(|w| {
-            let address = w.address.get().to_string();
-            let number = address.parse::<i64>().ok();
-            // Numeric addresses first, in numeric order; named ones after, alphabetically.
-            (w.monitor.get(), number.is_none(), number, address)
+            let id = w.id.to_string();
+            let number = id.parse::<i64>().ok();
+            // Numeric ids first, in numeric order; named ones after, alphabetically.
+            (w.output.clone(), number.is_none(), number, id)
         });
 
         let mut out = Vec::with_capacity(workspaces.len() + 4);
-        let mut last_monitor: Option<MonitorId> = None;
+        let mut last_output: Option<String> = None;
 
         for workspace in workspaces {
-            // Hide special workspaces
-            if workspace.name.get().starts_with("special:") {
+            if workspace.special {
                 continue;
             }
-            if let Some(monitor) = workspace.monitor_id.get() {
-                if last_monitor.is_some_and(|m| m != monitor) {
-                    out.push(WsRow::Divider(monitor));
+            if let Some(output) = workspace.output.clone() {
+                if last_output.as_ref().is_some_and(|o| *o != output) {
+                    out.push(WsRow::Divider(output.clone()));
                 }
 
                 out.push(WsRow::Workspace(workspace));
-                last_monitor = Some(monitor);
+                last_output = Some(output);
             }
         }
 
         out
     }
+}
+
+fn focus_previous_workspace() {
+    tokio::spawn(async {
+        if let Err(e) = compositor_service().focus_previous_workspace().await {
+            error!(error = %e, "Failed to switch workspace");
+        }
+    });
+}
+
+fn focus_next_workspace() {
+    tokio::spawn(async {
+        if let Err(e) = compositor_service().focus_next_workspace().await {
+            error!(error = %e, "Failed to switch workspace");
+        }
+    });
 }

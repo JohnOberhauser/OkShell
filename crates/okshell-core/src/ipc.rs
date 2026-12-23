@@ -1,7 +1,7 @@
 use crate::relm_app::{Shell, ShellInput};
 use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::shell_commands::{ShellCommand, register_shell_command_sender};
-use okshell_services::{brightness_service, hyprland_service};
+use okshell_services::{brightness_service, compositor_service};
 use okshell_session::session_lock::session_lock;
 use okshell_settings::{close_settings, open_settings};
 use okshell_utils::audio::{decrease_output_volume, increase_output_volume, toggle_output_mute};
@@ -33,130 +33,46 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
             match cmd {
                 IPCCommand::Quit => app_sender.emit(ShellInput::Quit),
                 IPCCommand::AppLauncher => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleAppLauncher(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleAppLauncher(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleAppLauncher(focused_output().await));
                 }
                 IPCCommand::QuickSettings => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleQuickSettings(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleQuickSettings(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleQuickSettings(focused_output().await));
                 }
                 IPCCommand::Clock => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleClockMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleClockMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleClockMenu(focused_output().await));
                 }
                 IPCCommand::Clipboard => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleClipboard(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleClipboard(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleClipboard(focused_output().await));
                 }
                 IPCCommand::Notifications => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleNotifications(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleNotifications(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleNotifications(focused_output().await));
                 }
                 IPCCommand::Screenshot => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleScreenshotMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleScreenshotMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleScreenshotMenu(focused_output().await));
                 }
                 IPCCommand::Wallpaper => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleWallpaperMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleWallpaperMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleWallpaperMenu(focused_output().await));
                 }
                 IPCCommand::Network => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleNetworkMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleNetworkMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleNetworkMenu(focused_output().await));
                 }
                 IPCCommand::Bluetooth => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleBluetoothMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleBluetoothMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleBluetoothMenu(focused_output().await));
                 }
                 IPCCommand::AudioOutput => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleAudioOutputMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleAudioOutputMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleAudioOutputMenu(focused_output().await));
                 }
                 IPCCommand::AudioInput => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleAudioInputMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleAudioInputMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleAudioInputMenu(focused_output().await));
                 }
                 IPCCommand::Battery => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleBatteryMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleBatteryMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleBatteryMenu(focused_output().await));
                 }
                 IPCCommand::SystemInfo => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleSystemInfoMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleSystemInfoMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleSystemInfoMenu(focused_output().await));
                 }
                 IPCCommand::Media => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleMediaMenu(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleMediaMenu(None));
-                    }
+                    app_sender.emit(ShellInput::ToggleMediaMenu(focused_output().await));
                 }
                 IPCCommand::CloseAllMenus => app_sender.emit(ShellInput::CloseAllMenus),
                 IPCCommand::VolumeUp => {
@@ -202,15 +118,11 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                     let _ = reply.send(session_lock().is_locked());
                 }
                 IPCCommand::Screenshare(reply, payload) => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::ToggleScreenshareMenu(
-                            Some(active_workspace.monitor.get()),
-                            reply,
-                            payload,
-                        ));
-                    } else {
-                        app_sender.emit(ShellInput::ToggleScreenshareMenu(None, reply, payload));
-                    }
+                    app_sender.emit(ShellInput::ToggleScreenshareMenu(
+                        focused_output().await,
+                        reply,
+                        payload,
+                    ));
                 }
                 IPCCommand::OpenSettings => {
                     open_settings();
@@ -222,74 +134,43 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                     gtk::Window::set_interactive_debugging(true);
                 }
                 IPCCommand::BarToggleTop => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarToggleTop(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::BarToggleTop(None));
-                    }
+                    app_sender.emit(ShellInput::BarToggleTop(focused_output().await));
                 }
                 IPCCommand::BarToggleBottom => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarToggleBottom(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::BarToggleBottom(None));
-                    }
+                    app_sender.emit(ShellInput::BarToggleBottom(focused_output().await));
                 }
                 IPCCommand::BarToggleLeft => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarToggleLeft(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::BarToggleLeft(None));
-                    }
+                    app_sender.emit(ShellInput::BarToggleLeft(focused_output().await));
                 }
                 IPCCommand::BarToggleRight => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarToggleRight(Some(
-                            active_workspace.monitor.get(),
-                        )));
-                    } else {
-                        app_sender.emit(ShellInput::BarToggleRight(None));
-                    }
+                    app_sender.emit(ShellInput::BarToggleRight(focused_output().await));
                 }
                 IPCCommand::BarToggleAll(exclude_hidden_by_default) => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarToggleAll(
-                            Some(active_workspace.monitor.get()),
-                            exclude_hidden_by_default,
-                        ));
-                    } else {
-                        app_sender.emit(ShellInput::BarToggleAll(None, exclude_hidden_by_default));
-                    }
+                    app_sender.emit(ShellInput::BarToggleAll(
+                        focused_output().await,
+                        exclude_hidden_by_default,
+                    ));
                 }
                 IPCCommand::BarRevealAll(exclude_hidden_by_default) => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarRevealAll(
-                            Some(active_workspace.monitor.get()),
-                            exclude_hidden_by_default,
-                        ));
-                    } else {
-                        app_sender.emit(ShellInput::BarRevealAll(None, exclude_hidden_by_default));
-                    }
+                    app_sender.emit(ShellInput::BarRevealAll(
+                        focused_output().await,
+                        exclude_hidden_by_default,
+                    ));
                 }
                 IPCCommand::BarHideAll(exclude_hidden_by_default) => {
-                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
-                        app_sender.emit(ShellInput::BarHideAll(
-                            Some(active_workspace.monitor.get()),
-                            exclude_hidden_by_default,
-                        ));
-                    } else {
-                        app_sender.emit(ShellInput::BarHideAll(None, exclude_hidden_by_default));
-                    }
+                    app_sender.emit(ShellInput::BarHideAll(
+                        focused_output().await,
+                        exclude_hidden_by_default,
+                    ));
                 }
             }
         }
     });
+}
+
+/// Connector name of the output to act on.
+async fn focused_output() -> Option<String> {
+    compositor_service().focused_output().await
 }
 
 impl From<ShellCommand> for IPCCommand {

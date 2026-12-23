@@ -21,7 +21,8 @@ use okshell_config::config_manager::config_manager;
 use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
-use okshell_services::hyprland_service;
+use okshell_services::compositor::{CompositorEvent, Window, WindowId};
+use okshell_services::compositor_service;
 use okshell_utils::shell_apps;
 use reactive_graph::traits::*;
 use relm4::gtk::{Orientation, RevealerTransitionType};
@@ -29,8 +30,6 @@ use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk,
     gtk::prelude::*,
 };
-use std::sync::Arc;
-use wayle_hyprland::{Address, Client, HyprlandEvent};
 
 #[derive(Clone, Debug)]
 pub struct DockItem {
@@ -69,8 +68,8 @@ pub(crate) struct HyprlandDockInit {
 
 #[derive(Debug)]
 pub(crate) enum HyprlandDockCommandOutput {
-    ClientsChanged(Vec<Arc<Client>>),
-    ActiveWindowChanged(Address),
+    WindowsChanged(Vec<Window>),
+    ActiveWindowChanged(Option<WindowId>),
 }
 
 #[relm4::component(pub)]
@@ -160,11 +159,10 @@ impl Component for HyprlandDockModel {
         effects.push(move |_| {
             let store = pinned_apps_store.clone();
             let _ = store.apps().get();
-            let hyprland = hyprland_service();
-            let clients = hyprland.clients.get();
+            let windows = compositor_service().windows();
             let _ = sender_clone
                 .command_sender()
-                .send(HyprlandDockCommandOutput::ClientsChanged(clients));
+                .send(HyprlandDockCommandOutput::WindowsChanged(windows));
         });
 
         let sender_clone = sender.clone();
@@ -293,17 +291,17 @@ impl Component for HyprlandDockModel {
         _root: &Self::Root,
     ) {
         match message {
-            HyprlandDockCommandOutput::ClientsChanged(clients) => {
-                let mut sorted_clients = clients.to_vec();
-                sorted_clients.sort_by_key(|c| c.pid.get());
+            HyprlandDockCommandOutput::WindowsChanged(windows) => {
+                let mut sorted_windows = windows;
+                sorted_windows.sort_by_key(|w| w.pid);
 
                 let mut counts: std::collections::HashMap<String, i16> =
                     std::collections::HashMap::new();
-                for client in &sorted_clients {
-                    *counts.entry(client.class.get().to_string()).or_insert(0) += 1;
+                for window in &sorted_windows {
+                    *counts.entry(window.app_id.clone()).or_insert(0) += 1;
                 }
 
-                let pinned_apps = self.correct_pinned_classes(&sorted_clients, &counts);
+                let pinned_apps = self.correct_pinned_classes(&sorted_windows, &counts);
 
                 // Build pinned rows first (may have 0 running clients).
                 // Skip repeated classes: items are keyed by class, so they'd collide.
@@ -319,9 +317,9 @@ impl Component for HyprlandDockModel {
                     .collect();
 
                 // Then append running apps that aren't pinned.
-                let unpinned_rows = sorted_clients
+                let unpinned_rows = sorted_windows
                     .iter()
-                    .map(|client| client.class.get().to_string())
+                    .map(|window| window.app_id.clone())
                     .filter(|class| seen.insert(class.clone()))
                     .map(|class| DockItem {
                         client_count: *counts.get(&class).unwrap_or(&0),
@@ -390,9 +388,13 @@ impl Component for HyprlandDockModel {
                     }
                 });
             }
-            HyprlandDockCommandOutput::ActiveWindowChanged(address) => {
-                let hyprland = hyprland_service();
-                let clients = hyprland.clients.get();
+            HyprlandDockCommandOutput::ActiveWindowChanged(id) => {
+                let focused = id.and_then(|id| {
+                    compositor_service()
+                        .windows()
+                        .into_iter()
+                        .find(|w| w.id == id)
+                });
                 self.dynamic_box.model().for_each_entry(|_, entry| {
                     if let Some(ctrl) = entry
                         .controller
@@ -400,14 +402,10 @@ impl Component for HyprlandDockModel {
                         .downcast_ref::<Controller<HyprlandDockItemModel>>()
                     {
                         let model = ctrl.model();
-                        let is_selected = clients
-                            .iter()
-                            .filter(|client| client.class.get() == model.class)
-                            .any(|client| client.address.get() == address);
-                        if is_selected {
+                        if let Some(window) = focused.as_ref().filter(|w| w.app_id == model.class) {
                             let _ = ctrl
                                 .sender()
-                                .send(HyprlandDockItemInput::Selected(address.clone()));
+                                .send(HyprlandDockItemInput::Selected(window.id.clone()));
                         } else {
                             let _ = ctrl.sender().send(HyprlandDockItemInput::Unselected);
                         }
@@ -420,30 +418,29 @@ impl Component for HyprlandDockModel {
 
 impl HyprlandDockModel {
     fn spawn_main_watcher(sender: &ComponentSender<Self>) {
-        let hyprland = hyprland_service();
-        let clients = hyprland.clients.clone();
+        let compositor = compositor_service();
 
-        watch!(sender, [clients.watch()], |out| {
-            let _ = out.send(HyprlandDockCommandOutput::ClientsChanged(clients.get()));
+        watch!(sender, [compositor.watch_windows()], |out| {
+            let _ = out.send(HyprlandDockCommandOutput::WindowsChanged(
+                compositor.windows(),
+            ));
         })
     }
 
     fn spawn_active_window_watcher(sender: &ComponentSender<Self>) {
-        sender.command(move |out, shutdown| {
-            async move {
-                let hyprland = hyprland_service();
-                let mut events = hyprland.events();
-                let shutdown_fut = shutdown.wait();
-                tokio::pin!(shutdown_fut);
+        sender.command(move |out, shutdown| async move {
+            let compositor = compositor_service();
+            let mut events = compositor.events();
+            let shutdown_fut = shutdown.wait();
+            tokio::pin!(shutdown_fut);
 
-                loop {
-                    tokio::select! {
-                        () = &mut shutdown_fut => return,
-                        event = events.next() => {
-                            let Some(event) = event else { continue; };
-                            if let HyprlandEvent::ActiveWindowV2 { address } = event {
-                                let _ = out.send(HyprlandDockCommandOutput::ActiveWindowChanged(address));
-                            }
+            loop {
+                tokio::select! {
+                    () = &mut shutdown_fut => return,
+                    event = events.next() => {
+                        let Some(event) = event else { continue; };
+                        if let CompositorEvent::FocusedWindowChanged(id) = event {
+                            let _ = out.send(HyprlandDockCommandOutput::ActiveWindowChanged(id));
                         }
                     }
                 }
@@ -459,7 +456,7 @@ impl HyprlandDockModel {
     /// (possibly corrected) pinned apps.
     fn correct_pinned_classes(
         &mut self,
-        sorted_clients: &[Arc<Client>],
+        sorted_windows: &[Window],
         counts: &std::collections::HashMap<String, i16>,
     ) -> Vec<PinnedApp> {
         // Forget classes that are gone so a relaunched app is resolved afresh
@@ -485,8 +482,8 @@ impl HyprlandDockModel {
 
         let mut corrections: Vec<(String, String, String)> = Vec::new();
         let mut seen = std::collections::HashSet::new();
-        for client in sorted_clients {
-            let class = client.class.get().to_string();
+        for window in sorted_windows {
+            let class = window.app_id.clone();
             if pinned_classes.contains(class.as_str()) || !seen.insert(class.clone()) {
                 continue;
             }

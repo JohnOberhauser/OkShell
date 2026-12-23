@@ -5,13 +5,13 @@ mod camera;
 mod microphone;
 mod screen;
 
+use crate::compositor::CompositorService;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use tracing::warn;
 use wayle_audio::AudioService;
-use wayle_hyprland::HyprlandService;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PrivacyState {
@@ -24,7 +24,7 @@ pub struct PrivacyState {
 pub struct SensorUsage {
     pub active: bool,
     /// Who is using it, sorted and without duplicates. For the screen this is
-    /// what is being captured, since Hyprland doesn't say by whom. Can be empty
+    /// what is being captured, since the compositor doesn't say by whom. Can be empty
     /// while active, when the name isn't known.
     pub names: Vec<String>,
 }
@@ -43,7 +43,7 @@ pub struct PrivacyService {
 }
 
 impl PrivacyService {
-    pub(crate) fn start(audio: Arc<AudioService>, hyprland: Arc<HyprlandService>) -> Arc<Self> {
+    pub(crate) fn start(audio: Arc<AudioService>, compositor: Arc<CompositorService>) -> Arc<Self> {
         let service = Arc::new(Self {
             state: watch::Sender::new(PrivacyState::default()),
         });
@@ -55,7 +55,7 @@ impl PrivacyService {
 
         let this = service.clone();
         tokio::spawn(async move {
-            screen::watch(&hyprland, |usage| this.update(|s| &mut s.screen, usage)).await;
+            screen::watch(&compositor, |usage| this.update(|s| &mut s.screen, usage)).await;
         });
 
         let this = service.clone();

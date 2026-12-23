@@ -24,9 +24,6 @@ pub enum ScreenshotError {
     #[error("file I/O failed: {0}")]
     IoFailed(#[from] std::io::Error),
 
-    #[error("hyprland IPC failed: {0}")]
-    HyprlandIpc(String),
-
     #[error("no area has been selected yet")]
     NoLastRegion,
 
@@ -44,11 +41,9 @@ pub struct OutputInfo {
     pub scale: f64,
 }
 
-/// Identifies a Hyprland window for capture.
+/// A window picked for capture.
 #[derive(Debug, Clone)]
-pub struct HyprlandWindow {
-    /// Hyprland window address (hex string like "0x5678abcd").
-    pub address: String,
+pub struct SelectedWindow {
     /// Output the window is on — needed to know which output to screencopy.
     pub output: String,
     /// Window geometry in global compositor coordinates.

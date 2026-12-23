@@ -31,7 +31,6 @@ tracing.workspace = true
 wayle-audio.workspace = true
 wayle-bluetooth.workspace = true
 wayle-brightness.workspace = true
-wayle-hyprland.workspace = true
 wayle-media.workspace = true
 wayle-network.workspace = true
 wayle-notification.workspace = true

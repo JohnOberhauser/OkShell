@@ -18,6 +18,7 @@ use okshell_screenshot::{
     CaptureArea, OutputTarget, ScreenshotRequest, ScreenshotResult, has_last_region,
     take_screenshot,
 };
+use okshell_services::compositor_service;
 use okshell_sounds::play_shutter;
 use okshell_utils::notifications::show_file_saved_notification;
 use relm4::gtk::prelude::*;
@@ -154,6 +155,7 @@ impl Component for ScreenshotMenuWidgetModel {
 
                 #[template]
                 BigButton {
+                    set_visible: compositor_service().capabilities().window_geometry,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenshotMenuWidgetInput::WindowClicked);
                     },
