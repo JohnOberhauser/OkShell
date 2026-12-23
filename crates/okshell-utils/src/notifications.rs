@@ -4,6 +4,7 @@ use okshell_i18n::t;
 use okshell_services::notification_service;
 use relm4::{Component, ComponentSender};
 use std::path::PathBuf;
+use tracing::warn;
 
 pub fn show_file_saved_notification(summary: String, path: PathBuf) {
     std::thread::spawn(move || {
@@ -35,6 +36,17 @@ pub fn show_file_saved_notification(summary: String, path: PathBuf) {
             });
         }
     });
+}
+
+pub fn toggle_do_not_disturb() {
+    let service = notification_service();
+    service.set_dnd(!service.dnd.get());
+}
+
+pub async fn clear_all_notifications() {
+    if let Err(err) = notification_service().dismiss_all().await {
+        warn!(error = %err, "cannot clear notifications");
+    }
 }
 
 pub fn spawn_notifications_watcher<C>(

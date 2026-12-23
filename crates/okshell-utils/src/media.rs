@@ -6,6 +6,7 @@ use relm4::{Component, ComponentSender};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
+use tracing::warn;
 use wayle_media::core::player::Player;
 use wayle_media::types::{LoopMode, PlaybackState, ShuffleMode};
 
@@ -199,6 +200,33 @@ pub fn select_adjacent_player(offset: isize) {
     tokio::spawn(async move {
         let _ = service.set_active_player(Some(target_id)).await;
     });
+}
+
+/// Plays or pauses the active player.
+pub async fn play_pause() {
+    if let Some(player) = media_service().active_player.get()
+        && let Err(err) = player.play_pause().await
+    {
+        warn!(error = %err, "cannot play or pause");
+    }
+}
+
+/// Goes to the previous track of the active player.
+pub async fn previous_track() {
+    if let Some(player) = media_service().active_player.get()
+        && let Err(err) = player.previous().await
+    {
+        warn!(error = %err, "cannot go to the previous track");
+    }
+}
+
+/// Goes to the next track of the active player.
+pub async fn next_track() {
+    if let Some(player) = media_service().active_player.get()
+        && let Err(err) = player.next().await
+    {
+        warn!(error = %err, "cannot go to the next track");
+    }
 }
 
 /// The shuffle mode a shuffle button switches to.

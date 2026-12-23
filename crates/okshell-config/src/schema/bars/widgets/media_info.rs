@@ -1,6 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::{ClickActions, MediaClickAction};
 use okshell_i18n::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -16,6 +17,8 @@ pub struct MediaInfoConfig {
     pub max_length: u32,
     /// How the text reads on left and right bars.
     pub vertical_text_direction: VerticalTextDirection,
+    #[serde(flatten)]
+    pub clicks: ClickActions<MediaClickAction>,
 }
 
 impl Default for MediaInfoConfig {
@@ -25,6 +28,7 @@ impl Default for MediaInfoConfig {
             min_length: 150,
             max_length: 150,
             vertical_text_direction: VerticalTextDirection::TopToBottom,
+            clicks: ClickActions::default(),
         }
     }
 }

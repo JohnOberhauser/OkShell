@@ -276,6 +276,7 @@ bar-toggle-skip-bars-hidden-by-default-description = Leave bars with Reveal by d
 
 ## Bar page: mouse clicks of a widget
 
+bar-click-section = Mouse clicks
 bar-click-left = Left click
 bar-click-middle = Middle click
 bar-click-right = Right click
@@ -1039,6 +1040,11 @@ click-action-toggle-mute = Toggle mute
 click-action-toggle-networking = Toggle networking
 click-action-toggle-airplane-mode = Toggle airplane mode
 click-action-toggle-bluetooth = Toggle Bluetooth
+click-action-play-pause = Play or pause
+click-action-previous = Previous track
+click-action-next = Next track
+click-action-toggle-do-not-disturb = Toggle do not disturb
+click-action-clear-all = Clear all notifications
 click-action-run-command = Run command
 
 # Media control buttons

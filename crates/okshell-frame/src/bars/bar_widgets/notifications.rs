@@ -1,8 +1,12 @@
-use okshell_config::schema::bars::NotificationsConfig;
+use crate::bars::click_actions::connect_click_actions;
+use okshell_config::schema::bars::{NotificationsClickAction, NotificationsConfig};
 use okshell_services::notification_service;
-use okshell_utils::notifications::spawn_notifications_watcher;
+use okshell_utils::launch::run_shell_command;
+use okshell_utils::notifications::{
+    clear_all_notifications, spawn_notifications_watcher, toggle_do_not_disturb,
+};
 use relm4::gtk::Orientation;
-use relm4::gtk::prelude::{ButtonExt, WidgetExt};
+use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone)]
@@ -46,13 +50,11 @@ impl Component for NotificationsModel {
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
 
+            #[name="button"]
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
                 set_hexpand: false,
                 set_vexpand: false,
-                connect_clicked[sender] => move |_| {
-                    sender.output(NotificationsOutput::Clicked).unwrap_or_default();
-                },
 
                 #[name="image"]
                 gtk::Image {
@@ -74,6 +76,7 @@ impl Component for NotificationsModel {
     ) -> ComponentParts<Self> {
         spawn_notifications_watcher(&sender, || NotificationsCommandOutput::NotificationsChanged);
 
+        let clicks = params.config.clicks.clone();
         let model = NotificationsModel {
             orientation: params.orientation,
             config: params.config,
@@ -81,6 +84,20 @@ impl Component for NotificationsModel {
         };
 
         let widgets = view_output!();
+
+        connect_click_actions(&widgets.button, clicks, move |click| match click.action {
+            NotificationsClickAction::Nothing => {}
+            NotificationsClickAction::OpenMenu => {
+                sender
+                    .output(NotificationsOutput::Clicked)
+                    .unwrap_or_default();
+            }
+            NotificationsClickAction::ToggleDoNotDisturb => toggle_do_not_disturb(),
+            NotificationsClickAction::ClearAll => {
+                tokio::spawn(clear_all_notifications());
+            }
+            NotificationsClickAction::RunCommand => run_shell_command(&click.command),
+        });
 
         ComponentParts { model, widgets }
     }

@@ -1,8 +1,11 @@
+use crate::bars::click_actions::connect_click_actions;
 use okshell_common::rotated_bin::{RotatedBin, Rotation};
-use okshell_config::schema::bars::{MediaInfoConfig, VerticalTextDirection};
+use okshell_config::schema::bars::{MediaClickAction, MediaInfoConfig, VerticalTextDirection};
+use okshell_utils::launch::run_shell_command;
 use okshell_utils::marquee::Marquee;
 use okshell_utils::media::{
-    ActivePlayerEvent, PlayerEvent, select_adjacent_player, spawn_active_player_watcher,
+    ActivePlayerEvent, PlayerEvent, next_track, play_pause, previous_track, select_adjacent_player,
+    spawn_active_player_watcher,
 };
 use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
@@ -10,7 +13,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
 use wayle_media::core::player::Player;
 
-/// The active player's title and artist. Clicking opens the media menu,
+/// The active player's title and artist. Clicks are configurable,
 /// scrolling switches between players. Hidden when there is no player.
 pub(crate) struct MediaInfoModel {
     player: Option<Arc<Player>>,
@@ -55,11 +58,9 @@ impl Component for MediaInfoModel {
             #[watch]
             set_visible: model.player.is_some(),
 
+            #[name="button"]
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
-                connect_clicked[sender] => move |_| {
-                    sender.output(MediaInfoOutput::Clicked).unwrap_or_default();
-                },
 
                 #[local_ref]
                 bin -> RotatedBin {},
@@ -130,6 +131,25 @@ impl Component for MediaInfoModel {
         };
 
         let widgets = view_output!();
+
+        connect_click_actions(&widgets.button, config.clicks, move |click| {
+            match click.action {
+                MediaClickAction::Nothing => {}
+                MediaClickAction::OpenMenu => {
+                    sender.output(MediaInfoOutput::Clicked).unwrap_or_default();
+                }
+                MediaClickAction::PlayPause => {
+                    tokio::spawn(play_pause());
+                }
+                MediaClickAction::Previous => {
+                    tokio::spawn(previous_track());
+                }
+                MediaClickAction::Next => {
+                    tokio::spawn(next_track());
+                }
+                MediaClickAction::RunCommand => run_shell_command(&click.command),
+            }
+        });
 
         ComponentParts { model, widgets }
     }

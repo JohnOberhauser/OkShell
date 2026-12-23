@@ -735,17 +735,20 @@ impl BarModel {
                         ClockOutput::Clicked => BarOutput::ClockClicked,
                     }),
             ),
-            BarWidget::CpuUsage => {
-                Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).forward(
-                    sender.output_sender(),
-                    |msg| match msg {
+            BarWidget::CpuUsage(clicks) => Box::new(
+                CpuUsageModel::builder()
+                    .launch(CpuUsageInit {
+                        clicks: clicks.clone(),
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
                         CpuUsageOutput::Clicked => BarOutput::SystemInfoClicked,
-                    },
-                ))
-            }
-            BarWidget::DiskUsage => Box::new(
+                    }),
+            ),
+            BarWidget::DiskUsage(clicks) => Box::new(
                 DisksUsageModel::builder()
-                    .launch(DisksUsageInit {})
+                    .launch(DisksUsageInit {
+                        clicks: clicks.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         DisksUsageOutput::Clicked => BarOutput::SystemInfoClicked,
                     }),
@@ -793,9 +796,11 @@ impl BarModel {
                     .launch(LogoutInit { orientation })
                     .detach(),
             ),
-            BarWidget::MemoryUsage => Box::new(
+            BarWidget::MemoryUsage(clicks) => Box::new(
                 MemoryUsageModel::builder()
-                    .launch(MemoryUsageInit {})
+                    .launch(MemoryUsageInit {
+                        clicks: clicks.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         MemoryUsageOutput::Clicked => BarOutput::SystemInfoClicked,
                     }),

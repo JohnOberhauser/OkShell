@@ -1,11 +1,14 @@
 use std::path::Path;
 
+use okshell_config::schema::bars::{ClickActions, UsageClickAction};
 use okshell_i18n::t;
 use okshell_services::sys_info_service;
+use okshell_utils::launch::run_shell_command;
 use okshell_utils::sys_info::{format_used_of_total, spawn_disk_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::bars::click_actions::connect_click_actions;
 use crate::common_widgets::usage_ring::UsageRing;
 
 #[derive(Debug, Clone)]
@@ -21,7 +24,9 @@ pub(crate) enum DisksUsageOutput {
     Clicked,
 }
 
-pub(crate) struct DisksUsageInit {}
+pub(crate) struct DisksUsageInit {
+    pub clicks: ClickActions<UsageClickAction>,
+}
 
 #[derive(Debug)]
 pub(crate) enum DisksUsageCommandOutput {
@@ -43,9 +48,6 @@ impl Component for DisksUsageModel {
             set_vexpand: false,
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
-            connect_clicked[sender] => move |_| {
-                sender.output(DisksUsageOutput::Clicked).unwrap_or_default();
-            },
 
             #[local_ref]
             ring_widget -> gtk::Overlay {
@@ -56,7 +58,7 @@ impl Component for DisksUsageModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -68,6 +70,14 @@ impl Component for DisksUsageModel {
 
         let ring_widget = model.ring.widget();
         let widgets = view_output!();
+
+        connect_click_actions(&root, params.clicks, move |click| match click.action {
+            UsageClickAction::Nothing => {}
+            UsageClickAction::OpenMenu => {
+                sender.output(DisksUsageOutput::Clicked).unwrap_or_default();
+            }
+            UsageClickAction::RunCommand => run_shell_command(&click.command),
+        });
 
         ComponentParts { model, widgets }
     }

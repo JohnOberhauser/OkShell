@@ -24,11 +24,14 @@ use crate::bar_settings::quick_settings_config::{
 };
 use crate::bar_settings::tray_config::{TrayConfigModel, TrayConfigOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
-use okshell_config::schema::bars::{BarWidget, ClickAction, ClickActions};
+use okshell_config::schema::bars::{BarWidget, ClickAction, ClickActions, NetworkUsageBarConfig};
 use okshell_config::schema::menus::SpacerConfig;
+use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller, Sender, gtk};
 use std::any::Any;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 pub(crate) struct WidgetConfigPage {
     pub widget: gtk::Widget,
@@ -42,6 +45,9 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
         BarWidget::AudioInput(_)
             | BarWidget::AudioOutput(_)
             | BarWidget::BarToggle(_)
+            | BarWidget::CpuUsage(_)
+            | BarWidget::DiskUsage(_)
+            | BarWidget::MemoryUsage(_)
             | BarWidget::Bluetooth(_)
             | BarWidget::Network(_)
             | BarWidget::AudioVisualizer(_)
@@ -76,6 +82,15 @@ pub(crate) fn build_config_page<M: 'static>(
         BarWidget::Network(clicks) => Some(clicks_page(clicks, sender, move |c| {
             on_change(BarWidget::Network(c))
         })),
+        BarWidget::CpuUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::CpuUsage(c))
+        })),
+        BarWidget::DiskUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::DiskUsage(c))
+        })),
+        BarWidget::MemoryUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::MemoryUsage(c))
+        })),
         BarWidget::BarToggle(config) => Some(page(
             BarToggleConfigModel::builder()
                 .launch(config.clone())
@@ -106,26 +121,55 @@ pub(crate) fn build_config_page<M: 'static>(
                     MediaControlsConfigOutput::Changed(c) => on_change(BarWidget::MediaControls(c)),
                 }),
         )),
-        BarWidget::MediaInfo(config) => Some(page(
-            MediaInfoConfigModel::builder()
-                .launch(config.clone())
-                .forward(sender, move |output| match output {
-                    MediaInfoConfigOutput::Changed(c) => on_change(BarWidget::MediaInfo(c)),
-                }),
+        BarWidget::MediaInfo(config) => Some(page_with_clicks(
+            config,
+            |c| &mut c.clicks,
+            sender,
+            move |c| on_change(BarWidget::MediaInfo(c)),
+            |save| {
+                page(
+                    MediaInfoConfigModel::builder()
+                        .launch(config.clone())
+                        .forward(sender, move |output| match output {
+                            MediaInfoConfigOutput::Changed(c) => save(c),
+                        }),
+                )
+            },
         )),
-        BarWidget::NetworkUsage(config) => Some(page(
-            NetworkUsageConfigModel::builder()
-                .launch(config.clone())
-                .forward(sender, move |output| match output {
-                    NetworkUsageConfigOutput::Changed(c) => on_change(BarWidget::NetworkUsage(c)),
-                }),
+        BarWidget::NetworkUsage(config) => Some(page_with_clicks(
+            config,
+            |c| &mut c.clicks,
+            sender,
+            move |c| on_change(BarWidget::NetworkUsage(c)),
+            |save| {
+                page(
+                    NetworkUsageConfigModel::builder()
+                        .launch(config.usage.clone())
+                        .forward(sender, move |output| match output {
+                            NetworkUsageConfigOutput::Changed(usage) => {
+                                save(NetworkUsageBarConfig {
+                                    usage,
+                                    ..Default::default()
+                                })
+                            }
+                        }),
+                )
+            },
         )),
-        BarWidget::Notifications(config) => Some(page(
-            NotificationsConfigModel::builder()
-                .launch(config.clone())
-                .forward(sender, move |output| match output {
-                    NotificationsConfigOutput::Changed(c) => on_change(BarWidget::Notifications(c)),
-                }),
+        BarWidget::Notifications(config) => Some(page_with_clicks(
+            config,
+            |c| &mut c.clicks,
+            sender,
+            move |c| on_change(BarWidget::Notifications(c)),
+            |save| {
+                page(
+                    NotificationsConfigModel::builder()
+                        .launch(config.clone())
+                        .forward(sender, move |output| match output {
+                            NotificationsConfigOutput::Changed(c) => save(c),
+                        }),
+                )
+            },
         )),
         BarWidget::Privacy(config) => Some(page(
             PrivacyConfigModel::builder()
@@ -170,6 +214,54 @@ fn clicks_page<A: ClickAction, M: 'static>(
     WidgetConfigPage {
         widget: click_actions_page(clicks, move |c| sender.emit(on_change(c))).upcast(),
         keepalive: Box::new(()),
+    }
+}
+
+/// A widget's own settings with its mouse clicks below them. Both edit the
+/// same config, so each keeps the other's latest changes.
+///
+/// `settings` builds the page for the widget's own settings. It passes edits
+/// to the function it's given, which ignores the clicks in them.
+fn page_with_clicks<C: Clone + 'static, A: ClickAction, M: 'static>(
+    config: &C,
+    clicks: fn(&mut C) -> &mut ClickActions<A>,
+    sender: &Sender<M>,
+    on_change: impl Fn(C) -> M + 'static,
+    settings: impl FnOnce(Box<dyn Fn(C) -> M>) -> WidgetConfigPage,
+) -> WidgetConfigPage {
+    let current = Rc::new(RefCell::new(config.clone()));
+    let on_change = Rc::new(on_change);
+
+    let settings_page = {
+        let current = current.clone();
+        let on_change = on_change.clone();
+        settings(Box::new(move |mut changed| {
+            let mut current = current.borrow_mut();
+            *clicks(&mut changed) = clicks(&mut current).clone();
+            *current = changed.clone();
+            on_change(changed)
+        }))
+    };
+
+    let initial_clicks = clicks(&mut current.borrow_mut()).clone();
+    let clicks_page = clicks_page(&initial_clicks, sender, move |changed| {
+        let mut current = current.borrow_mut();
+        *clicks(&mut current) = changed;
+        on_change(current.clone())
+    });
+
+    let title = gtk::Label::new(Some(&t!("bar-click-section")));
+    title.set_css_classes(&["label-large-bold", "settings-section-title"]);
+    title.set_halign(gtk::Align::Start);
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    content.append(&settings_page.widget);
+    content.append(&title);
+    content.append(&clicks_page.widget);
+
+    WidgetConfigPage {
+        widget: content.upcast(),
+        keepalive: settings_page.keepalive,
     }
 }
 

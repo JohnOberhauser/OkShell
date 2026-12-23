@@ -1,10 +1,12 @@
-use okshell_config::schema::bars::NetworkUsageConfig;
+use okshell_config::schema::bars::{NetworkUsageBarConfig, UsageClickAction};
 use okshell_i18n::t;
+use okshell_utils::launch::run_shell_command;
 use okshell_utils::network_usage::{NetworkUsage, format_rate, rate_percent};
 use okshell_utils::sys_info::spawn_network_usage_watcher;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::bars::click_actions::connect_click_actions;
 use crate::common_widgets::usage_ring::SplitUsageRing;
 
 /// Download (left) and upload (right) speed as two half rings.
@@ -24,7 +26,7 @@ pub(crate) enum NetworkUsageOutput {
 }
 
 pub(crate) struct NetworkUsageInit {
-    pub(crate) config: NetworkUsageConfig,
+    pub(crate) config: NetworkUsageBarConfig,
 }
 
 #[derive(Debug)]
@@ -47,9 +49,6 @@ impl Component for NetworkUsageModel {
             set_vexpand: false,
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
-            connect_clicked[sender] => move |_| {
-                sender.output(NetworkUsageOutput::Clicked).unwrap_or_default();
-            },
 
             #[local_ref]
             ring_widget -> gtk::Overlay {
@@ -68,11 +67,23 @@ impl Component for NetworkUsageModel {
 
         let model = NetworkUsageModel {
             ring: SplitUsageRing::new("network-transmit-receive-symbolic"),
-            max_speed_mbps: params.config.max_speed_mbps,
+            max_speed_mbps: params.config.usage.max_speed_mbps,
         };
 
         let ring_widget = model.ring.widget();
         let widgets = view_output!();
+
+        connect_click_actions(&root, params.config.clicks, move |click| {
+            match click.action {
+                UsageClickAction::Nothing => {}
+                UsageClickAction::OpenMenu => {
+                    sender
+                        .output(NetworkUsageOutput::Clicked)
+                        .unwrap_or_default();
+                }
+                UsageClickAction::RunCommand => run_shell_command(&click.command),
+            }
+        });
 
         ComponentParts { model, widgets }
     }

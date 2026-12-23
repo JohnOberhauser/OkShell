@@ -59,10 +59,10 @@ impl Default for Bars {
                     BarWidget::RecordingIndicator,
                 ],
                 center_widgets: vec![
-                    BarWidget::CpuUsage,
-                    BarWidget::MemoryUsage,
-                    BarWidget::DiskUsage,
-                    BarWidget::NetworkUsage(NetworkUsageConfig::default()),
+                    BarWidget::CpuUsage(ClickActions::default()),
+                    BarWidget::MemoryUsage(ClickActions::default()),
+                    BarWidget::DiskUsage(ClickActions::default()),
+                    BarWidget::NetworkUsage(NetworkUsageBarConfig::default()),
                 ],
                 bottom_widgets: vec![
                     BarWidget::AudioVisualizer(CavaConfig::default()),
