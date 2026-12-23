@@ -4,6 +4,7 @@ use okshell_services::{network_service, networking_service};
 use relm4::{Component, ComponentSender, gtk};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
+use tracing::warn;
 use wayle_network::NetworkService;
 use wayle_network::types::connectivity::ConnectionType;
 use wayle_network::types::states::NetworkStatus;
@@ -12,6 +13,24 @@ use wayle_network::wireguard::WireGuardTunnel;
 /// False when NetworkManager's global networking switch is off.
 pub fn is_networking_enabled() -> bool {
     networking_service().is_none_or(|networking| networking.enabled())
+}
+
+/// Turns all networking off or on (`nmcli networking`), not just the Wi-Fi radio.
+pub async fn toggle_networking() {
+    if let Some(networking) = networking_service()
+        && let Err(err) = networking.set_enabled(!networking.enabled()).await
+    {
+        warn!(error = %err, "cannot toggle networking");
+    }
+}
+
+/// Airplane mode turns only the Wi-Fi radio off. Bluetooth is left alone.
+pub async fn toggle_airplane_mode() {
+    if let Some(wifi) = network_service().wifi.get()
+        && let Err(err) = wifi.set_enabled(!wifi.enabled.get()).await
+    {
+        warn!(error = %err, "cannot toggle airplane mode");
+    }
 }
 
 pub fn set_network_icon(image: &gtk::Image) {

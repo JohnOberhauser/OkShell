@@ -3,6 +3,7 @@ pub mod bar_settings;
 mod bar_toggle_config;
 mod bar_widget_section;
 mod cava_config;
+mod click_actions_config;
 pub(crate) mod hyprland_workspaces_config;
 mod media_controls_config;
 mod media_info_config;

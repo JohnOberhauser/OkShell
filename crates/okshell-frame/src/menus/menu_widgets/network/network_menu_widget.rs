@@ -16,7 +16,7 @@ use okshell_services::{network_service, networking_service};
 use okshell_utils::network::{
     is_networking_enabled, set_network_icon, set_network_label, spawn_network_watcher,
     spawn_wifi_watcher, spawn_wired_watcher, spawn_wireguard_tunnels_watcher,
-    spawn_wireguard_watcher,
+    spawn_wireguard_watcher, toggle_networking,
 };
 use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::glib;
@@ -210,14 +210,7 @@ impl Component for NetworkMenuWidgetModel {
                 sender.input(NetworkMenuWidgetInput::ResetChildren);
             }
             NetworkMenuWidgetInput::ActionButtonClicked => {
-                // Turns all networking off or on (`nmcli networking`), not
-                // just the Wi-Fi radio.
-                if let Some(networking) = networking_service() {
-                    let enable = !networking.enabled();
-                    tokio::spawn(async move {
-                        let _ = networking.set_enabled(enable).await;
-                    });
-                }
+                tokio::spawn(toggle_networking());
             }
             NetworkMenuWidgetInput::OpenSettingsClicked => {
                 let _ = sender.output(NetworkMenuWidgetOutput::CloseMenu);

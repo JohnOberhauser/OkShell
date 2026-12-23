@@ -1,8 +1,12 @@
+use crate::bars::click_actions::connect_click_actions;
 use okshell_common::WatcherToken;
+use okshell_config::schema::bars::{ClickActions, NetworkClickAction};
+use okshell_utils::launch::run_shell_command;
 use okshell_utils::network::{
     set_network_icon, spawn_network_watcher, spawn_wifi_watcher, spawn_wired_watcher,
+    toggle_airplane_mode, toggle_networking,
 };
-use relm4::gtk::prelude::{ButtonExt, WidgetExt};
+use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug)]
@@ -21,7 +25,9 @@ pub(crate) enum NetworkOutput {
     Clicked,
 }
 
-pub(crate) struct NetworkInit {}
+pub(crate) struct NetworkInit {
+    pub clicks: ClickActions<NetworkClickAction>,
+}
 
 #[derive(Debug)]
 pub(crate) enum NetworkCommandOutput {
@@ -43,9 +49,6 @@ impl Component for NetworkModel {
             set_css_classes: &["ok-button-surface", "ok-bar-widget", "network-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
-            connect_clicked[sender] => move |_| {
-                sender.output(NetworkOutput::Clicked).unwrap_or_default();
-            },
 
             #[name="image"]
             gtk::Image {
@@ -58,7 +61,7 @@ impl Component for NetworkModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -75,6 +78,20 @@ impl Component for NetworkModel {
         };
 
         let widgets = view_output!();
+
+        connect_click_actions(&root, params.clicks, move |click| match click.action {
+            NetworkClickAction::Nothing => {}
+            NetworkClickAction::OpenMenu => {
+                sender.output(NetworkOutput::Clicked).unwrap_or_default();
+            }
+            NetworkClickAction::ToggleNetworking => {
+                tokio::spawn(toggle_networking());
+            }
+            NetworkClickAction::ToggleAirplaneMode => {
+                tokio::spawn(toggle_airplane_mode());
+            }
+            NetworkClickAction::RunCommand => run_shell_command(&click.command),
+        });
 
         ComponentParts { model, widgets }
     }

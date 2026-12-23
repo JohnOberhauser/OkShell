@@ -1,11 +1,14 @@
+use crate::bars::click_actions::connect_click_actions;
 use okshell_common::WatcherToken;
+use okshell_config::schema::bars::{AudioClickAction, ClickActions};
 use okshell_services::audio_service;
 use okshell_utils::audio::{
     decrease_input_volume, get_audio_in_icon, increase_input_volume, spawn_default_input_watcher,
     spawn_input_device_volume_mute_watcher, toggle_input_mute,
 };
 use okshell_utils::hover_scroll::attach_hover_scroll;
-use relm4::gtk::prelude::{ButtonExt, GestureSingleExt, WidgetExt};
+use okshell_utils::launch::run_shell_command;
+use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
 use wayle_audio::core::device::input::InputDevice;
@@ -18,7 +21,6 @@ pub(crate) struct AudioInputModel {
 #[derive(Debug)]
 pub(crate) enum AudioInputInput {
     UpdateDevice(Arc<InputDevice>),
-    MiddleClicked,
 }
 
 #[derive(Debug)]
@@ -28,6 +30,7 @@ pub(crate) enum AudioInputOutput {
 
 pub(crate) struct AudioInputInit {
     pub orientation: gtk::Orientation,
+    pub clicks: ClickActions<AudioClickAction>,
 }
 
 #[derive(Debug)]
@@ -52,19 +55,11 @@ impl Component for AudioInputModel {
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
 
+            #[name="button"]
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],
                 set_hexpand: false,
                 set_vexpand: false,
-                connect_clicked[sender] => move |_| {
-                    sender.output(AudioInputOutput::Clicked).unwrap_or_default();
-                },
-                add_controller = gtk::GestureClick {
-                    set_button: gtk::gdk::BUTTON_MIDDLE,
-                    connect_released[sender] => move |_, _, _, _| {
-                        sender.input(AudioInputInput::MiddleClicked);
-                    },
-                },
 
                 #[name="image"]
                 gtk::Image {
@@ -89,6 +84,19 @@ impl Component for AudioInputModel {
         };
 
         let widgets = view_output!();
+
+        connect_click_actions(&widgets.button, params.clicks, move |click| {
+            match click.action {
+                AudioClickAction::Nothing => {}
+                AudioClickAction::OpenMenu => {
+                    sender.output(AudioInputOutput::Clicked).unwrap_or_default();
+                }
+                AudioClickAction::ToggleMute => {
+                    tokio::spawn(toggle_input_mute());
+                }
+                AudioClickAction::RunCommand => run_shell_command(&click.command),
+            }
+        });
 
         let _handles = attach_hover_scroll(&root, move |_dx, dy, _hovered, _| {
             if dy < 0.0 {
@@ -117,11 +125,6 @@ impl Component for AudioInputModel {
                 widgets
                     .image
                     .set_icon_name(Some(get_audio_in_icon(&device)));
-            }
-            AudioInputInput::MiddleClicked => {
-                tokio::spawn(async move {
-                    toggle_input_mute().await;
-                });
             }
         }
     }

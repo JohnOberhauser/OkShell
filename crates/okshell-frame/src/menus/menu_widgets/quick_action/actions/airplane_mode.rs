@@ -1,6 +1,8 @@
 use okshell_common::WatcherToken;
 use okshell_services::network_service;
-use okshell_utils::network::{spawn_wifi_available_watcher, spawn_wifi_enabled_watcher};
+use okshell_utils::network::{
+    spawn_wifi_available_watcher, spawn_wifi_enabled_watcher, toggle_airplane_mode,
+};
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -97,11 +99,7 @@ impl Component for AirplaneModeModel {
     ) {
         match message {
             AirplaneModeInput::Clicked => {
-                if let Some(wifi) = network_service().wifi.get() {
-                    tokio::spawn(async move {
-                        let _ = wifi.set_enabled(!wifi.enabled.get()).await;
-                    });
-                }
+                tokio::spawn(toggle_airplane_mode());
             }
         }
     }

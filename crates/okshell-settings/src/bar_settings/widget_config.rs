@@ -4,6 +4,7 @@
 
 use crate::bar_settings::bar_toggle_config::{BarToggleConfigModel, BarToggleConfigOutput};
 use crate::bar_settings::cava_config::{CavaConfigModel, CavaConfigOutput};
+use crate::bar_settings::click_actions_config::click_actions_page;
 use crate::bar_settings::hyprland_workspaces_config::{
     HyprlandWorkspacesConfigModel, HyprlandWorkspacesConfigOutput,
 };
@@ -23,7 +24,7 @@ use crate::bar_settings::quick_settings_config::{
 };
 use crate::bar_settings::tray_config::{TrayConfigModel, TrayConfigOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
-use okshell_config::schema::bars::BarWidget;
+use okshell_config::schema::bars::{BarWidget, ClickAction, ClickActions};
 use okshell_config::schema::menus::SpacerConfig;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, Controller, Sender, gtk};
@@ -38,7 +39,11 @@ pub(crate) struct WidgetConfigPage {
 pub(crate) fn has_config(widget: &BarWidget) -> bool {
     matches!(
         widget,
-        BarWidget::BarToggle(_)
+        BarWidget::AudioInput(_)
+            | BarWidget::AudioOutput(_)
+            | BarWidget::BarToggle(_)
+            | BarWidget::Bluetooth(_)
+            | BarWidget::Network(_)
             | BarWidget::AudioVisualizer(_)
             | BarWidget::HyprlandWorkspaces(_)
             | BarWidget::MediaControls(_)
@@ -59,6 +64,18 @@ pub(crate) fn build_config_page<M: 'static>(
     on_change: impl Fn(BarWidget) -> M + 'static,
 ) -> Option<WidgetConfigPage> {
     match widget {
+        BarWidget::AudioInput(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::AudioInput(c))
+        })),
+        BarWidget::AudioOutput(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::AudioOutput(c))
+        })),
+        BarWidget::Bluetooth(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::Bluetooth(c))
+        })),
+        BarWidget::Network(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::Network(c))
+        })),
         BarWidget::BarToggle(config) => Some(page(
             BarToggleConfigModel::builder()
                 .launch(config.clone())
@@ -141,6 +158,18 @@ pub(crate) fn build_config_page<M: 'static>(
                 }),
         )),
         _ => None,
+    }
+}
+
+fn clicks_page<A: ClickAction, M: 'static>(
+    clicks: &ClickActions<A>,
+    sender: &Sender<M>,
+    on_change: impl Fn(ClickActions<A>) -> M + 'static,
+) -> WidgetConfigPage {
+    let sender = sender.clone();
+    WidgetConfigPage {
+        widget: click_actions_page(clicks, move |c| sender.emit(on_change(c))).upcast(),
+        keepalive: Box::new(()),
     }
 }
 

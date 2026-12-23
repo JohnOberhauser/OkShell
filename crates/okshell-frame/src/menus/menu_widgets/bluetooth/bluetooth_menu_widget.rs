@@ -16,7 +16,7 @@ use okshell_config::schema::menus::BluetoothMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::bluetooth_service;
 use okshell_utils::bluetooth::{
-    set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher,
+    set_bluetooth_icon, set_bluetooth_label, spawn_bluetooth_enabled_watcher, toggle_bluetooth,
 };
 use okshell_utils::shell_apps::SETTINGS_CLASS;
 use relm4::gtk::prelude::WidgetExt;
@@ -168,18 +168,7 @@ impl Component for BluetoothMenuWidgetModel {
                 hyprland_focus::focus_class(SETTINGS_CLASS);
             }
             BluetoothMenuWidgetInput::ActionButtonClicked => {
-                let bluetooth = bluetooth_service();
-                if !bluetooth.available.get() {
-                    return;
-                }
-                let enable = !bluetooth.enabled.get();
-                tokio::spawn(async move {
-                    let _ = if enable {
-                        bluetooth.enable().await
-                    } else {
-                        bluetooth.disable().await
-                    };
-                });
+                tokio::spawn(toggle_bluetooth());
             }
         }
     }

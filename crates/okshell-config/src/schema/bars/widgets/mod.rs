@@ -1,5 +1,6 @@
 mod bar_toggle;
 mod cava;
+mod click_actions;
 mod hyprland_workspaces;
 mod media_controls;
 mod media_info;
@@ -11,6 +12,7 @@ mod tray;
 
 pub use bar_toggle::*;
 pub use cava::*;
+pub use click_actions::*;
 pub use hyprland_workspaces::*;
 pub use media_controls::*;
 pub use media_info::*;
@@ -30,12 +32,12 @@ use crate::schema::menus::SpacerConfig;
 widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum BarWidget {
-        AudioInput => "bar-widget-audio-input",
-        AudioOutput => "bar-widget-audio-output",
+        AudioInput(ClickActions<AudioClickAction>) => "bar-widget-audio-input",
+        AudioOutput(ClickActions<AudioClickAction>) => "bar-widget-audio-output",
         AudioVisualizer(CavaConfig) | "Cava" => "bar-widget-audio-visualizer",
         BarToggle(BarToggleConfig) => "bar-widget-bar-toggle",
         Battery => "bar-widget-battery",
-        Bluetooth => "bar-widget-bluetooth",
+        Bluetooth(ClickActions<BluetoothClickAction>) => "bar-widget-bluetooth",
         Clipboard => "bar-widget-clipboard",
         Clock => "bar-widget-clock",
         CpuUsage => "bar-widget-cpu-usage",
@@ -49,7 +51,7 @@ widget_enum! {
         MediaControls(MediaControlsConfig) => "bar-widget-media-controls",
         MediaInfo(MediaInfoConfig) => "bar-widget-media-info",
         MemoryUsage => "bar-widget-memory-usage",
-        Network => "bar-widget-network",
+        Network(ClickActions<NetworkClickAction>) => "bar-widget-network",
         NetworkUsage(NetworkUsageConfig) => "bar-widget-network-usage",
         NightLight => "bar-widget-night-light",
         Notifications(NotificationsConfig) => "bar-widget-notifications",

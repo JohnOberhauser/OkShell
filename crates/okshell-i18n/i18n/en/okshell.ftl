@@ -274,6 +274,14 @@ bar-toggle-action-description = What happens when you click the button. Applies 
 bar-toggle-skip-bars-hidden-by-default = Skip bars hidden by default
 bar-toggle-skip-bars-hidden-by-default-description = Leave bars with Reveal by default turned off alone. Only applies to the all-bars actions.
 
+## Bar page: mouse clicks of a widget
+
+bar-click-left = Left click
+bar-click-middle = Middle click
+bar-click-right = Right click
+bar-click-command = Command
+bar-click-command-placeholder = Shell command
+
 ## Bar page: audio visualizer widget
 
 bar-cava-appearance-section = Appearance
@@ -1023,6 +1031,15 @@ bar-toggle-option-top = Toggle top bar
 bar-toggle-option-bottom = Toggle bottom bar
 bar-toggle-option-left = Toggle left bar
 bar-toggle-option-right = Toggle right bar
+
+# Bar widget click actions
+click-action-nothing = Do nothing
+click-action-open-menu = Open menu
+click-action-toggle-mute = Toggle mute
+click-action-toggle-networking = Toggle networking
+click-action-toggle-airplane-mode = Toggle airplane mode
+click-action-toggle-bluetooth = Toggle Bluetooth
+click-action-run-command = Run command
 
 # Media control buttons
 media-control-shuffle = Shuffle

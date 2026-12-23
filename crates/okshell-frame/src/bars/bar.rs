@@ -670,16 +670,22 @@ impl BarModel {
         sender: &ComponentSender<Self>,
     ) -> Box<dyn GenericWidgetController> {
         match widget {
-            BarWidget::AudioInput => Box::new(
+            BarWidget::AudioInput(clicks) => Box::new(
                 AudioInputModel::builder()
-                    .launch(AudioInputInit { orientation })
+                    .launch(AudioInputInit {
+                        orientation,
+                        clicks: clicks.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         AudioInputOutput::Clicked => BarOutput::AudioInputClicked,
                     }),
             ),
-            BarWidget::AudioOutput => Box::new(
+            BarWidget::AudioOutput(clicks) => Box::new(
                 AudioOutputModel::builder()
-                    .launch(AudioOutputInit { orientation })
+                    .launch(AudioOutputInit {
+                        orientation,
+                        clicks: clicks.clone(),
+                    })
                     .forward(sender.output_sender(), |msg| match msg {
                         AudioOutputOutput::Clicked => BarOutput::AudioOutputClicked,
                     }),
@@ -698,14 +704,15 @@ impl BarModel {
                     BatteryOutput::Clicked => BarOutput::BatteryClicked,
                 },
             )),
-            BarWidget::Bluetooth => {
-                Box::new(BluetoothModel::builder().launch(BluetoothInit {}).forward(
-                    sender.output_sender(),
-                    |msg| match msg {
+            BarWidget::Bluetooth(clicks) => Box::new(
+                BluetoothModel::builder()
+                    .launch(BluetoothInit {
+                        clicks: clicks.clone(),
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
                         BluetoothOutput::Clicked => BarOutput::BluetoothClicked,
-                    },
-                ))
-            }
+                    }),
+            ),
             BarWidget::AudioVisualizer(config) => Box::new(
                 CavaModel::builder()
                     .launch(CavaInit {
@@ -803,12 +810,15 @@ impl BarModel {
                         QuickSettingOutput::Clicked => BarOutput::MainMenuClicked,
                     }),
             ),
-            BarWidget::Network => Box::new(NetworkModel::builder().launch(NetworkInit {}).forward(
-                sender.output_sender(),
-                |msg| match msg {
-                    NetworkOutput::Clicked => BarOutput::NetworkClicked,
-                },
-            )),
+            BarWidget::Network(clicks) => Box::new(
+                NetworkModel::builder()
+                    .launch(NetworkInit {
+                        clicks: clicks.clone(),
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        NetworkOutput::Clicked => BarOutput::NetworkClicked,
+                    }),
+            ),
             BarWidget::NetworkUsage(config) => Box::new(
                 NetworkUsageModel::builder()
                     .launch(NetworkUsageInit {

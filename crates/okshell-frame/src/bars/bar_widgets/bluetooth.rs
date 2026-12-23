@@ -1,5 +1,10 @@
-use okshell_utils::bluetooth::{set_bluetooth_icon, spawn_bluetooth_enabled_watcher};
-use relm4::gtk::prelude::{ButtonExt, WidgetExt};
+use crate::bars::click_actions::connect_click_actions;
+use okshell_config::schema::bars::{BluetoothClickAction, ClickActions};
+use okshell_utils::bluetooth::{
+    set_bluetooth_icon, spawn_bluetooth_enabled_watcher, toggle_bluetooth,
+};
+use okshell_utils::launch::run_shell_command;
+use relm4::gtk::prelude::WidgetExt;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone)]
@@ -13,7 +18,9 @@ pub(crate) enum BluetoothOutput {
     Clicked,
 }
 
-pub(crate) struct BluetoothInit {}
+pub(crate) struct BluetoothInit {
+    pub clicks: ClickActions<BluetoothClickAction>,
+}
 
 #[derive(Debug)]
 pub(crate) enum BluetoothCommandOutput {
@@ -33,9 +40,6 @@ impl Component for BluetoothModel {
             set_css_classes: &["bluetooth-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
-            connect_clicked[sender] => move |_| {
-                sender.output(BluetoothOutput::Clicked).unwrap_or_default();
-            },
 
             #[name="image"]
             gtk::Image {
@@ -48,7 +52,7 @@ impl Component for BluetoothModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -57,6 +61,17 @@ impl Component for BluetoothModel {
         let model = BluetoothModel {};
 
         let widgets = view_output!();
+
+        connect_click_actions(&root, params.clicks, move |click| match click.action {
+            BluetoothClickAction::Nothing => {}
+            BluetoothClickAction::OpenMenu => {
+                sender.output(BluetoothOutput::Clicked).unwrap_or_default();
+            }
+            BluetoothClickAction::ToggleBluetooth => {
+                tokio::spawn(toggle_bluetooth());
+            }
+            BluetoothClickAction::RunCommand => run_shell_command(&click.command),
+        });
 
         ComponentParts { model, widgets }
     }

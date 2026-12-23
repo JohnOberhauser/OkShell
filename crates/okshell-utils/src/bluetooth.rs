@@ -5,7 +5,23 @@ use relm4::gtk::gdk;
 use relm4::{Component, ComponentSender, gtk};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
+use tracing::warn;
 use wayle_bluetooth::core::device::Device;
+
+pub async fn toggle_bluetooth() {
+    let bluetooth = bluetooth_service();
+    if !bluetooth.available.get() {
+        return;
+    }
+    let result = if bluetooth.enabled.get() {
+        bluetooth.disable().await
+    } else {
+        bluetooth.enable().await
+    };
+    if let Err(err) = result {
+        warn!(error = %err, "cannot toggle Bluetooth");
+    }
+}
 
 pub fn set_bluetooth_icon(image: &gtk::Image) {
     let bluetooth = bluetooth_service();
