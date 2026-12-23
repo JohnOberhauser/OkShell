@@ -1,3 +1,4 @@
+use crate::battery_warnings::BatteryWarnings;
 use gtk4::glib;
 use gtk4::prelude::{GtkWindowExt, WidgetExt};
 use gtk4_layer_shell::{Layer, LayerShell};
@@ -11,6 +12,7 @@ use wayle_battery::types::DeviceState;
 pub struct SoundAlertsModel {
     battery_sound_tick_source: Option<glib::SourceId>,
     line_power_first_skipped: bool,
+    battery_warnings: BatteryWarnings,
 }
 
 #[derive(Debug)]
@@ -59,6 +61,7 @@ impl Component for SoundAlertsModel {
         let model = SoundAlertsModel {
             battery_sound_tick_source: None,
             line_power_first_skipped: false,
+            battery_warnings: BatteryWarnings::default(),
         };
 
         let widgets = view_output!();
@@ -84,6 +87,12 @@ impl Component for SoundAlertsModel {
             SoundAlertsCommandOutput::BatteryChanged => {
                 let battery_service = battery_service();
                 let device = battery_service.device.clone();
+                self.battery_warnings.update(
+                    device.is_present.get(),
+                    device.state.get(),
+                    device.percentage.get(),
+                );
+
                 let discharging_low = device.is_present.get()
                     && device.state.get() == DeviceState::Discharging
                     && device.percentage.get() < 4.0;

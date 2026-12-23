@@ -10,7 +10,9 @@ license.workspace = true
 [dependencies]
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
+notify-rust.workspace = true
 okshell-common.workspace = true
+okshell-i18n.workspace = true
 okshell-services.workspace = true
 okshell-sounds.workspace = true
 okshell-utils.workspace = true

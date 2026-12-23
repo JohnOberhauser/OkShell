@@ -122,6 +122,7 @@ Weather Hourly Graph
 ### Notifications
 
 OkShell manages notifications for you.
+It also warns you when your battery drops to 20%, 10% and 5%.
 
 ### OSD
 

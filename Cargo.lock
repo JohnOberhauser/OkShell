@@ -3558,7 +3558,9 @@ version = "0.22.0"
 dependencies = [
  "gtk4",
  "gtk4-layer-shell",
+ "notify-rust",
  "okshell-common",
+ "okshell-i18n",
  "okshell-services",
  "okshell-sounds",
  "okshell-utils",

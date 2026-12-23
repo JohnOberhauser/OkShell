@@ -1161,6 +1161,10 @@ lockscreen-scan-fingerprint = Scan fingerprint
 lockscreen-use-password = Use password instead
 lockscreen-authentication-failed = Authentication Failed
 lockscreen-caps-lock-on = Caps Lock is on
+battery-low = Battery low
+battery-critical = Battery critically low
+# $percent is the charge left.
+battery-remaining = { $percent }% remaining
 polkit-authentication-failed = Authentication failed. Try again.
 wallpaper-grid-empty = No wallpapers available
 # Button for a notification's default action.
