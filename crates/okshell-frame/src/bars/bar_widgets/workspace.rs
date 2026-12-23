@@ -18,6 +18,8 @@ pub(crate) struct WorkspaceModel {
 #[derive(Debug)]
 pub(crate) enum WorkspaceInput {
     ActiveUpdate(Vec<WorkspaceId>),
+    /// The workspace was renamed or moved.
+    WorkspaceUpdate(Workspace),
     WorkspaceClicked,
 }
 
@@ -72,7 +74,7 @@ impl Component for WorkspaceModel {
                         set_vexpand: true,
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
-                        set_label: &workspace_label(model.workspace.id.as_str(), model.use_letters),
+                        set_label: &workspace_label(&model.workspace.label, model.use_letters),
                     },
                 }
             }
@@ -120,6 +122,11 @@ impl Component for WorkspaceModel {
                 self.is_active = active.contains(&self.workspace.id);
                 self.apply_active(widgets);
             }
+            WorkspaceInput::WorkspaceUpdate(workspace) => {
+                let label = workspace_label(&workspace.label, self.use_letters);
+                widgets.label.set_label(&label);
+                self.workspace = workspace;
+            }
             WorkspaceInput::WorkspaceClicked => {
                 let id = self.workspace.id.clone();
                 tokio::spawn(async move {
@@ -160,9 +167,9 @@ fn font_attrs(font: &str) -> pango::AttrList {
     attrs
 }
 
-fn workspace_label(id: &str, use_letters: bool) -> String {
-    match id.parse::<u32>() {
+fn workspace_label(label: &str, use_letters: bool) -> String {
+    match label.parse::<u32>() {
         Ok(n @ 1..=26) if use_letters => char::from(b'a' + (n - 1) as u8).to_string(),
-        _ => id.to_string(),
+        _ => label.to_string(),
     }
 }

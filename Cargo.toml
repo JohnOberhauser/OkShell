@@ -68,6 +68,7 @@ image = { version = "0.25.10", features = ["png", "jpeg", "bmp"] }
 libc = "1.0.0-alpha.3"
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
 memmap2 = "0.9.12"
+niri-ipc = "=26.4.0"
 nix = { version = "0.32.0", features = ["signal", "user"] }
 notify = "9.0.1"
 notify-rust = "4.19.0"

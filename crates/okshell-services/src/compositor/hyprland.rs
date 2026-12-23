@@ -1,6 +1,5 @@
 use super::{
-    Capabilities, CompositorEvent, Output, Rect, ScreencastSource, Window, WindowId, Workspace,
-    WorkspaceId,
+    Capabilities, CompositorEvent, Output, Rect, Window, WindowId, Workspace, WorkspaceId,
 };
 use futures::StreamExt;
 use futures::future::ready;
@@ -102,6 +101,27 @@ impl HyprlandBackend {
             .boxed()
     }
 
+    /// Hyprland only reports captures starting and stopping, so one that was
+    /// already running when the shell started isn't known about.
+    pub(super) fn watch_screencasts(&self) -> BoxStream<'_, Vec<String>> {
+        let mut captures = Captures::default();
+        self.0
+            .events()
+            .filter_map(move |event| {
+                // The older `Screencast` event is sent as well, for the same capture.
+                let HyprlandEvent::ScreencastV2 { state, owner, name } = event else {
+                    return ready(None);
+                };
+                if state {
+                    captures.start(owner, name);
+                } else {
+                    captures.stop(owner, &name);
+                }
+                ready(Some(captures.names()))
+            })
+            .boxed()
+    }
+
     pub(super) fn watch_windows(&self) -> BoxStream<'static, ()> {
         self.0.clients.watch().map(|_| ()).boxed()
     }
@@ -183,8 +203,11 @@ fn workspace_id(address: &WorkspaceAddress) -> WorkspaceId {
 
 fn to_workspace(workspace: &wayle_hyprland::Workspace) -> Workspace {
     let name = workspace.name.get();
+    let label = workspace.address.get().to_string();
     Workspace {
         id: workspace_id(&workspace.address.get()),
+        position: label.parse().ok(),
+        label,
         special: name.starts_with("special:"),
         name,
         // Without an id the name isn't that of a real monitor.
@@ -207,17 +230,34 @@ fn to_event(event: HyprlandEvent) -> Option<CompositorEvent> {
         HyprlandEvent::ActiveWindowV2 { address } => Some(CompositorEvent::FocusedWindowChanged(
             (!address.as_str().is_empty()).then(|| window_id(&address)),
         )),
-        // The older `Screencast` event is sent as well, for the same capture.
-        HyprlandEvent::ScreencastV2 { state, owner, name } => Some(CompositorEvent::Screencast {
-            started: state,
-            source: match owner {
-                ScreencastOwner::Monitor => ScreencastSource::Output,
-                ScreencastOwner::Window => ScreencastSource::Window,
-                ScreencastOwner::Region => ScreencastSource::Region,
-            },
-            name,
-        }),
         _ => None,
+    }
+}
+
+/// The captures in progress, by what is being captured.
+#[derive(Default)]
+struct Captures(Vec<(ScreencastOwner, String)>);
+
+impl Captures {
+    fn start(&mut self, owner: ScreencastOwner, name: String) {
+        self.0.push((owner, name));
+    }
+
+    fn stop(&mut self, owner: ScreencastOwner, name: &str) {
+        // A window's title can change while it is captured. Fall back to any
+        // capture of the same kind so the indicator doesn't get stuck on.
+        let index = self
+            .0
+            .iter()
+            .position(|(s, n)| *s == owner && n == name)
+            .or_else(|| self.0.iter().position(|(s, _)| *s == owner));
+        if let Some(index) = index {
+            self.0.remove(index);
+        }
+    }
+
+    fn names(&self) -> Vec<String> {
+        self.0.iter().map(|(_, name)| name.clone()).collect()
     }
 }
 
@@ -245,19 +285,31 @@ mod tests {
     }
 
     #[test]
-    fn only_the_newer_screencast_event_is_used() {
-        let event = to_event(HyprlandEvent::ScreencastV2 {
-            state: true,
-            owner: ScreencastOwner::Monitor,
-            name: "DP-1".into(),
-        });
-        assert_eq!(
-            event,
-            Some(CompositorEvent::Screencast {
-                started: true,
-                source: ScreencastSource::Output,
-                name: "DP-1".into(),
-            })
-        );
+    fn stays_active_until_every_capture_stops() {
+        let mut captures = Captures::default();
+        captures.start(ScreencastOwner::Monitor, "DP-1".into());
+        captures.start(ScreencastOwner::Monitor, "DP-1".into());
+        assert_eq!(captures.names(), ["DP-1", "DP-1"]);
+
+        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        assert_eq!(captures.names(), ["DP-1"]);
+        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        assert!(captures.names().is_empty());
+    }
+
+    #[test]
+    fn a_renamed_window_still_stops() {
+        let mut captures = Captures::default();
+        captures.start(ScreencastOwner::Monitor, "DP-1".into());
+        captures.start(ScreencastOwner::Window, "old title".into());
+        captures.stop(ScreencastOwner::Window, "new title");
+        assert_eq!(captures.names(), ["DP-1"]);
+    }
+
+    #[test]
+    fn a_stop_without_a_start_is_ignored() {
+        let mut captures = Captures::default();
+        captures.stop(ScreencastOwner::Monitor, "DP-1");
+        assert!(captures.names().is_empty());
     }
 }

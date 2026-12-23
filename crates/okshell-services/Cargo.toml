@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 futures.workspace = true
+niri-ipc.workspace = true
 nix.workspace = true
 rustix.workspace = true
 serde.workspace = true

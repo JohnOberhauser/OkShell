@@ -1,11 +1,11 @@
+use std::cmp::Ordering;
 use std::fmt;
 
 /// Identifies a window. Opaque: only the backend that made it knows its format.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WindowId(pub(super) String);
 
-/// Identifies a workspace. Its text form is what the user sees as the
-/// workspace's number or name.
+/// Identifies a workspace. Opaque: show the user [`Workspace::label`] instead.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WorkspaceId(pub(super) String);
 
@@ -55,6 +55,12 @@ pub struct Window {
 pub struct Workspace {
     pub id: WorkspaceId,
     pub name: String,
+    /// The short number or name to show the user. Can change while the
+    /// workspace is open, and be the same as on another output.
+    pub label: String,
+    /// Where the workspace goes among those on its output. `None` puts it after
+    /// the ones that have a position.
+    pub position: Option<i64>,
     /// Connector name of the output the workspace is on, if any.
     pub output: Option<String>,
     /// A scratchpad rather than a regular workspace.
@@ -64,13 +70,25 @@ pub struct Workspace {
     pub layout: Option<String>,
 }
 
+impl Workspace {
+    /// Orders workspaces by output, then by position, then by label.
+    pub fn display_order(&self, other: &Self) -> Ordering {
+        let key = |w: &Self| (w.output.clone(), w.position.is_none(), w.position);
+        key(self)
+            .cmp(&key(other))
+            .then_with(|| self.label.cmp(&other.label))
+    }
+}
+
 /// A snapshot of a monitor.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Output {
     /// Connector name, such as `DP-1`.
     pub name: String,
+    /// Position in global coordinates.
     pub x: i32,
     pub y: i32,
+    /// Resolution in physical pixels.
     pub width: i32,
     pub height: i32,
     pub scale: f64,
@@ -89,19 +107,6 @@ pub enum CompositorEvent {
     WorkspacesChanged,
     /// `None` if no window has focus.
     FocusedWindowChanged(Option<WindowId>),
-    Screencast {
-        started: bool,
-        source: ScreencastSource,
-        /// What is being captured, such as an output name or window title.
-        name: String,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScreencastSource {
-    Output,
-    Window,
-    Region,
 }
 
 /// What the running compositor supports, so the UI can hide what it doesn't.

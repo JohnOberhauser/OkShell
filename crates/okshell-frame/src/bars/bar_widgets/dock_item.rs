@@ -6,7 +6,7 @@ use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields, Themes};
 use okshell_i18n::t;
-use okshell_services::compositor::{Window, WindowId};
+use okshell_services::compositor::{Window, WindowId, Workspace};
 use okshell_services::compositor_service;
 use okshell_utils::app_icon::app_icon::set_icon;
 use okshell_utils::shell_apps;
@@ -563,22 +563,36 @@ fn add_move_focused_window_to_menu(
     });
     action_group.add_action(&action);
 
-    workspaces.sort_by(|a, b| a.id.cmp(&b.id));
+    workspaces.sort_by(Workspace::display_order);
 
     let submenu = gio::Menu::new();
-    for workspace in workspaces {
+    for workspace in &workspaces {
         if focused_window.workspaces.contains(&workspace.id) {
             continue;
         }
-        let id = workspace.id.as_str();
-        let item = gio::MenuItem::new(Some(&t!("dock-workspace-address", address = id)), None);
-        item.set_action_and_target_value(Some("main.move-focused"), Some(&id.to_variant()));
+        let label = unambiguous_label(workspace, &workspaces);
+        let item = gio::MenuItem::new(Some(&t!("dock-workspace-address", address = label)), None);
+        item.set_action_and_target_value(
+            Some("main.move-focused"),
+            Some(&workspace.id.as_str().to_variant()),
+        );
         submenu.append_item(&item);
     }
 
     let menu_item = gio::MenuItem::new(Some(&t!("dock-move-focused")), None);
     menu_item.set_submenu(Some(&submenu));
     menu.append_item(&menu_item);
+}
+
+/// The workspace's label, with its output if another workspace has the same one.
+fn unambiguous_label(workspace: &Workspace, all: &[Workspace]) -> String {
+    let ambiguous = all
+        .iter()
+        .any(|other| other.id != workspace.id && other.label == workspace.label);
+    match &workspace.output {
+        Some(output) if ambiguous => format!("{} ({output})", workspace.label),
+        _ => workspace.label.clone(),
+    }
 }
 
 fn add_close_focused_to_menu(

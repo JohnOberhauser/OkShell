@@ -107,7 +107,16 @@ impl Component for WorkspacesModel {
                     Box::new(SimpleWidgetController::new(sep.upcast()))
                 }
             }),
-            update: None,
+            // Labels can change, such as when a workspace before this one closes.
+            update: Some(Box::new(|controller, item| {
+                if let WsRow::Workspace(workspace) = item
+                    && let Some(controller) = controller
+                        .as_ref()
+                        .downcast_ref::<Controller<WorkspaceModel>>()
+                {
+                    controller.emit(WorkspaceInput::WorkspaceUpdate(workspace.clone()));
+                }
+            })),
         };
 
         let transition_type = if params.orientation == Orientation::Horizontal {
@@ -221,13 +230,7 @@ impl WorkspacesModel {
     }
 
     fn workspaces_with_dividers(mut workspaces: Vec<Workspace>) -> Vec<WsRow> {
-        // Sort by output then id
-        workspaces.sort_by_cached_key(|w| {
-            let id = w.id.to_string();
-            let number = id.parse::<i64>().ok();
-            // Numeric ids first, in numeric order; named ones after, alphabetically.
-            (w.output.clone(), number.is_none(), number, id)
-        });
+        workspaces.sort_by(Workspace::display_order);
 
         let mut out = Vec::with_capacity(workspaces.len() + 4);
         let mut last_output: Option<String> = None;
