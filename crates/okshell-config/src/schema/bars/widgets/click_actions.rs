@@ -12,6 +12,8 @@ pub trait ClickAction: Copy + PartialEq + Default + 'static {
     const RUN_COMMAND: Self;
     /// What a middle click does unless configured otherwise.
     const DEFAULT_MIDDLE: Self;
+    /// What a right click does unless configured otherwise.
+    const DEFAULT_RIGHT: Self;
 
     fn display_name(self) -> String;
 }
@@ -50,7 +52,7 @@ impl<A: ClickAction> Default for ClickActions<A> {
         Self {
             left_click: ClickConfig::new(A::OPEN_MENU),
             middle_click: ClickConfig::new(A::DEFAULT_MIDDLE),
-            right_click: ClickConfig::default(),
+            right_click: ClickConfig::new(A::DEFAULT_RIGHT),
         }
     }
 }
@@ -75,6 +77,7 @@ impl ClickAction for AudioClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::ToggleMute;
+    const DEFAULT_RIGHT: Self = Self::ToggleMute;
 
     fn display_name(self) -> String {
         match self {
@@ -106,6 +109,7 @@ impl ClickAction for BluetoothClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::Nothing;
+    const DEFAULT_RIGHT: Self = Self::Nothing;
 
     fn display_name(self) -> String {
         match self {
@@ -142,6 +146,7 @@ impl ClickAction for NetworkClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::Nothing;
+    const DEFAULT_RIGHT: Self = Self::Nothing;
 
     fn display_name(self) -> String {
         match self {
@@ -178,6 +183,7 @@ impl ClickAction for MediaClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::Nothing;
+    const DEFAULT_RIGHT: Self = Self::Nothing;
 
     fn display_name(self) -> String {
         match self {
@@ -213,6 +219,7 @@ impl ClickAction for NotificationsClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::Nothing;
+    const DEFAULT_RIGHT: Self = Self::Nothing;
 
     fn display_name(self) -> String {
         match self {
@@ -240,6 +247,7 @@ impl ClickAction for UsageClickAction {
     const OPEN_MENU: Self = Self::OpenMenu;
     const RUN_COMMAND: Self = Self::RunCommand;
     const DEFAULT_MIDDLE: Self = Self::Nothing;
+    const DEFAULT_RIGHT: Self = Self::Nothing;
 
     fn display_name(self) -> String {
         match self {
@@ -263,7 +271,7 @@ mod tests {
         };
         assert_eq!(clicks.left_click.action, AudioClickAction::OpenMenu);
         assert_eq!(clicks.middle_click.action, AudioClickAction::ToggleMute);
-        assert_eq!(clicks.right_click.action, AudioClickAction::Nothing);
+        assert_eq!(clicks.right_click.action, AudioClickAction::ToggleMute);
     }
 
     #[test]
