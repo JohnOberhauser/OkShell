@@ -264,10 +264,28 @@ pub fn apply_theme_filter(
     })
 }
 
+/// Recolor an image that's already loaded to a theme's palette, at full strength.
+///
+/// Returns `None` if the theme has no CLUT (see [`has_clut`]).
+pub fn apply_theme_filter_to_pixbuf(pixbuf: &Pixbuf, theme: &Themes) -> Option<RemapResult> {
+    let hald_clut = load_clut(theme_clut(theme)?);
+    let mut img = pixbuf_to_rgba(pixbuf)?;
+    let (width, height) = img.dimensions();
+    correct_image(&mut img, &hald_clut);
+
+    Some(RemapResult {
+        buf: img.into_raw(),
+        width,
+        height,
+    })
+}
+
 /// Decode an image file to RGBA using gdk-pixbuf.
 pub fn decode_pixbuf_rgba(path: &Path) -> Option<RgbaImage> {
-    let pixbuf = Pixbuf::from_file(path).ok()?;
+    pixbuf_to_rgba(&Pixbuf::from_file(path).ok()?)
+}
 
+fn pixbuf_to_rgba(pixbuf: &Pixbuf) -> Option<RgbaImage> {
     let width = pixbuf.width() as u32;
     let height = pixbuf.height() as u32;
     let n_channels = pixbuf.n_channels() as u32;
@@ -394,6 +412,20 @@ fn apply_monochrome(buf: &mut [u8], tint: [u8; 3], factor: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loaded_images_are_recolored_only_with_a_clut() {
+        let pixbuf = Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, false, 8, 3, 2).unwrap();
+        pixbuf.fill(0xff00ffff);
+
+        assert!(apply_theme_filter_to_pixbuf(&pixbuf, &Themes::Default).is_none());
+
+        let result = apply_theme_filter_to_pixbuf(&pixbuf, &Themes::CatppuccinMocha).unwrap();
+        assert_eq!((result.width, result.height), (3, 2));
+        assert_eq!(result.buf.len(), 3 * 2 * 4);
+        assert_ne!(result.buf[..3], [255, 0, 255]);
+        assert_eq!(result.buf[3], 255);
+    }
 
     #[test]
     fn generated_cluts_match_the_embedded_ones() {

@@ -3327,6 +3327,7 @@ dependencies = [
  "gtk4-session-lock",
  "okshell-config",
  "okshell-i18n",
+ "okshell-image",
  "okshell-matugen",
  "reactive_graph",
  "relm4",

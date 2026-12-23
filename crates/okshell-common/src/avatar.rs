@@ -1,7 +1,14 @@
 //! A round user avatar, shown the same way everywhere.
 
+use crate::scoped_effects::EffectScope;
+use okshell_config::config_manager::config_manager;
+use okshell_config::custom_themes::custom_themes;
+use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::theme::{ThemeStoreFields, Themes};
+use okshell_image::lut::{apply_theme_filter_to_pixbuf, rgba_to_texture};
+use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::{self, gdk, gdk_pixbuf, gio, glib, prelude::*};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -10,15 +17,23 @@ const DECODE_SCALE: i32 = 3;
 /// Side of the square saved by [`save_avatar`].
 const SAVED_SIZE: i32 = 512;
 
-/// The user's picture in a circle, or the first letter of their name.
-#[derive(Debug, Clone)]
+/// The user's picture in a circle, or the first letter of their name. The picture
+/// is tinted to the color scheme if that's turned on, and follows its changes.
+#[derive(Debug)]
 pub struct Avatar {
+    inner: Rc<Inner>,
+    _effects: EffectScope,
+}
+
+#[derive(Debug)]
+struct Inner {
     root: gtk::Box,
     image: gtk::Image,
     initial: gtk::Label,
     size: i32,
     /// Counts loads, so a slow older one can't replace a newer one.
-    generation: Rc<Cell<u64>>,
+    generation: Cell<u64>,
+    path: RefCell<Option<PathBuf>>,
 }
 
 impl Avatar {
@@ -43,22 +58,52 @@ impl Avatar {
         root.append(&image);
         root.append(&initial);
 
-        Self {
+        let inner = Rc::new(Inner {
             root,
             image,
             initial,
             size,
-            generation: Rc::default(),
+            generation: Cell::default(),
+            path: RefCell::default(),
+        });
+
+        let mut effects = EffectScope::new();
+        let weak = Rc::downgrade(&inner);
+        effects.push(move |previous| {
+            let theme = config_manager().config().theme();
+            theme.clone().avatar_theme_filter().get();
+            custom_themes().track(&theme.theme().get());
+
+            // Nothing changed yet on the first run.
+            if previous.is_some()
+                && let Some(inner) = weak.upgrade()
+            {
+                inner.reload();
+            }
+        });
+
+        Self {
+            inner,
+            _effects: effects,
         }
     }
 
     pub fn widget(&self) -> &gtk::Box {
-        &self.root
+        &self.inner.root
     }
 
     /// Shows the picture at `path`, or the letter if it can't be loaded.
     pub fn set_user(&self, name: &str, path: Option<PathBuf>) {
-        self.initial.set_label(&initial(name));
+        self.inner.initial.set_label(&initial(name));
+        self.inner.path.replace(path);
+        self.inner.reload();
+    }
+}
+
+impl Inner {
+    fn reload(self: &Rc<Self>) {
+        let path = self.path.borrow().clone();
+        let filter = filter_theme();
 
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
@@ -66,7 +111,7 @@ impl Avatar {
         let this = self.clone();
         glib::spawn_future_local(async move {
             let texture = match path {
-                Some(path) => load(path, this.size * DECODE_SCALE).await,
+                Some(path) => load(path, this.size * DECODE_SCALE, filter).await,
                 None => None,
             };
             if this.generation.get() == generation {
@@ -76,6 +121,16 @@ impl Avatar {
             }
         });
     }
+}
+
+/// The color scheme to tint the picture to, if that's turned on.
+fn filter_theme() -> Option<Themes> {
+    let theme = config_manager().config().theme();
+    theme
+        .clone()
+        .avatar_theme_filter()
+        .get_untracked()
+        .then(|| theme.theme().get_untracked())
 }
 
 /// Saves the image at `source` as a square PNG fit for an avatar. Blocks.
@@ -124,21 +179,29 @@ fn square_pixbuf(path: &Path, size: i32) -> Result<gdk_pixbuf::Pixbuf, glib::Err
 }
 
 /// Decodes on a worker thread. `None` if the image is missing or unreadable.
-async fn load(path: PathBuf, size: i32) -> Option<gdk::MemoryTexture> {
+async fn load(path: PathBuf, size: i32, filter: Option<Themes>) -> Option<gdk::Texture> {
     gio::spawn_blocking(move || {
         let pixbuf = square_pixbuf(&path, size).ok()?;
+
+        // Dynamic color schemes can't be used as a filter; the picture stays as it is.
+        if let Some(tinted) = filter.and_then(|theme| apply_theme_filter_to_pixbuf(&pixbuf, &theme))
+        {
+            return rgba_to_texture(&tinted.buf, tinted.width, tinted.height);
+        }
+
         let format = if pixbuf.has_alpha() {
             gdk::MemoryFormat::R8g8b8a8
         } else {
             gdk::MemoryFormat::R8g8b8
         };
-        Some(gdk::MemoryTexture::new(
+        let texture = gdk::MemoryTexture::new(
             pixbuf.width(),
             pixbuf.height(),
             format,
             &pixbuf.pixel_bytes()?,
             pixbuf.rowstride() as usize,
-        ))
+        );
+        Some(texture.upcast())
     })
     .await
     .ok()

@@ -38,6 +38,7 @@ pub(crate) struct ThemeSettingsModel {
     available_app_icon_themes: gtk::StringList,
     active_apps_theme: String,
     apply_theme_filter: bool,
+    avatar_theme_filter: bool,
     filter_strength: f64,
     contrast_strength: f64,
     monochrome_strength: f64,
@@ -74,6 +75,7 @@ pub(crate) enum ThemeSettingsInput {
     ShellIconThemeSelected(Option<String>),
     AppIconThemeSelected(Option<String>),
     ThemeFilterChanged(bool),
+    AvatarFilterChanged(bool),
     FilterStrengthChanged(f64),
     ContrastStrengthChanged(f64),
     MonochromeStrengthChanged(f64),
@@ -101,6 +103,7 @@ pub(crate) enum ThemeSettingsInput {
     ShellIconEffect(String),
     AppIconEffect(String),
     ThemeFilterEffect(bool),
+    AvatarFilterEffect(bool),
     FilterStrengthEffect(f64),
     ContrastStrengthEffect(f64),
     MonochromeStrengthEffect(f64),
@@ -1130,6 +1133,59 @@ impl Component for ThemeSettingsModel {
 
                     gtk::Label {
                         set_css_classes: &["label-large-bold", "settings-section-title"],
+                        set_label: &t!("theme-user-picture-section"),
+                        set_halign: gtk::Align::Start,
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-group",
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Box {
+                            add_css_class: "settings-row",
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 16,
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+
+                                gtk::Label {
+                                    set_css_classes: &["label-medium", "settings-row-title"],
+                                    set_label: &t!("theme-user-picture-filter"),
+                                    set_halign: gtk::Align::Start,
+                                },
+                                gtk::Label {
+                                    set_css_classes: &["label-small", "settings-row-subtitle"],
+                                    set_label: &t!("theme-user-picture-filter-description"),
+                                    set_halign: gtk::Align::Start,
+                                    set_xalign: 0.0,
+                                    set_wrap: true,
+                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                },
+                            },
+
+                            gtk::Switch {
+                                set_valign: gtk::Align::Center,
+                                #[watch]
+                                #[block_signal(avatar_theme_filter_handler)]
+                                set_active: model.avatar_theme_filter,
+                                connect_state_set[sender] => move |_, enabled| {
+                                    sender.input(ThemeSettingsInput::AvatarFilterChanged(enabled));
+                                    glib::Propagation::Proceed
+                                } @avatar_theme_filter_handler,
+                            },
+                        },
+                    },
+                },
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 8,
+
+                    gtk::Label {
+                        set_css_classes: &["label-large-bold", "settings-section-title"],
                         set_label: &t!("theme-custom-css-section"),
                         set_halign: gtk::Align::Start,
                     },
@@ -1249,6 +1305,16 @@ impl Component for ThemeSettingsModel {
                 .apply_theme_filter()
                 .get();
             sender_clone.input(ThemeSettingsInput::ThemeFilterEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager()
+                .config()
+                .theme()
+                .avatar_theme_filter()
+                .get();
+            sender_clone.input(ThemeSettingsInput::AvatarFilterEffect(value));
         });
 
         let sender_clone = sender.clone();
@@ -1420,6 +1486,11 @@ impl Component for ThemeSettingsModel {
                 .theme()
                 .icons()
                 .app_icon_theme()
+                .get_untracked(),
+            avatar_theme_filter: config_manager()
+                .config()
+                .theme()
+                .avatar_theme_filter()
                 .get_untracked(),
             apply_theme_filter: config_manager()
                 .config()
@@ -1598,6 +1669,11 @@ impl Component for ThemeSettingsModel {
                     config.theme.icons.apply_theme_filter = apply;
                 })
             }
+            ThemeSettingsInput::AvatarFilterChanged(apply) => {
+                config_manager().update_config(|config| {
+                    config.theme.avatar_theme_filter = apply;
+                })
+            }
             ThemeSettingsInput::FilterStrengthChanged(value) => {
                 config_manager().update_config(|config| {
                     config.theme.icons.filter_strength = ThemeFilterStrength::new(value);
@@ -1751,6 +1827,9 @@ impl Component for ThemeSettingsModel {
             }
             ThemeSettingsInput::ThemeFilterEffect(filter) => {
                 self.apply_theme_filter = filter;
+            }
+            ThemeSettingsInput::AvatarFilterEffect(filter) => {
+                self.avatar_theme_filter = filter;
             }
             ThemeSettingsInput::FilterStrengthEffect(value) => {
                 self.filter_strength = value;

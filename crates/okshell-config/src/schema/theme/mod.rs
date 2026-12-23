@@ -25,6 +25,8 @@ pub struct Theme {
     pub matugen: Matugen,
     pub css_file: String,
     pub attributes: ThemeAttributes,
+    /// Tint the user's picture to match a static color scheme.
+    pub avatar_theme_filter: bool,
 }
 
 impl Default for Theme {
@@ -36,6 +38,7 @@ impl Default for Theme {
             matugen: Matugen::default(),
             css_file: String::new(),
             attributes: ThemeAttributes::default(),
+            avatar_theme_filter: false,
         }
     }
 }
