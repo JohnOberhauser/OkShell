@@ -103,7 +103,7 @@ impl Default for Menus {
                 spacing: 20,
             },
             screenshot_menu: Menu {
-                position: Position::TopLeft,
+                position: Position::BottomLeft,
                 widgets: vec![MenuWidget::Screenshots, MenuWidget::ScreenRecording],
                 minimum_width: 410,
                 spacing: 20,
