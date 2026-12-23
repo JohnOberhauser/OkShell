@@ -15,6 +15,7 @@ widget_enum! {
     pub enum QuickActionWidget {
         AirplaneMode => "quick-action-airplane-mode",
         DoNotDisturb => "quick-action-do-not-disturb",
+        Hibernate => "quick-action-hibernate",
         HyprPicker => "quick-action-hypr-picker",
         IdleInhibitor => "quick-action-idle-inhibitor",
         Lock => "quick-action-lock",
@@ -23,6 +24,7 @@ widget_enum! {
         Reboot => "quick-action-reboot",
         Settings => "quick-action-settings",
         Shutdown => "quick-action-shutdown",
+        Suspend => "quick-action-suspend",
     }
 }
 

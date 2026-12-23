@@ -8,3 +8,4 @@ pub(crate) mod night_light;
 pub(crate) mod reboot;
 pub(crate) mod settings;
 pub(crate) mod shutdown;
+pub(crate) mod sleep;

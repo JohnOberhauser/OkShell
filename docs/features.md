@@ -23,6 +23,7 @@ Clipboard
 Clock  
 Cpu Usage  
 Disk Usage  
+Hibernate  
 Hyprland Dock  
 Hyprland Layout Switcher  
 Hyprland Workspaces  
@@ -45,6 +46,7 @@ Removable Disks
 Screenshot  
 Shutdown  
 Spacer  
+Suspend  
 Tray  
 Vpn Indicator  
 Wallpaper  
@@ -96,6 +98,7 @@ Notifications
 PowerProfiles  
 Quick Action: Airplane Mode  
 Quick Action: Do Not Disturb  
+Quick Action: Hibernate  
 Quick Action: HyprPicker  
 Quick Action: Idle Inhibitor  
 Quick Action: Lock  
@@ -104,6 +107,7 @@ Quick Action: Nightlight
 Quick Action: Reboot  
 Quick Action: Settings  
 Quick Action: Shutdown  
+Quick Action: Suspend  
 Screenshots  
 Screen Recording  
 Spacer  

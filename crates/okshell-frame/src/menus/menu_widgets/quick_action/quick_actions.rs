@@ -20,8 +20,12 @@ use crate::menus::menu_widgets::quick_action::actions::settings::{
     SettingsInit, SettingsModel, SettingsOutput,
 };
 use crate::menus::menu_widgets::quick_action::actions::shutdown::{ShutdownInit, ShutdownModel};
+use crate::menus::menu_widgets::quick_action::actions::sleep::{
+    SleepInit, SleepModel, SleepOutput,
+};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_config::schema::menus::{QuickActionWidget, QuickActionsConfig};
+use okshell_session::sleep::SleepAction;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 
@@ -103,6 +107,15 @@ impl QuickActionsModel {
                     .launch(DoNotDisturbInit {})
                     .detach(),
             ),
+            QuickActionWidget::Hibernate => Box::new(
+                SleepModel::builder()
+                    .launch(SleepInit {
+                        action: SleepAction::Hibernate,
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        SleepOutput::CloseMenu => QuickActionsOutput::CloseMenu,
+                    }),
+            ),
             QuickActionWidget::HyprPicker => Box::new(
                 HyprPickerModel::builder()
                     .launch(HyprPickerInit {})
@@ -143,6 +156,15 @@ impl QuickActionsModel {
             QuickActionWidget::Shutdown => {
                 Box::new(ShutdownModel::builder().launch(ShutdownInit {}).detach())
             }
+            QuickActionWidget::Suspend => Box::new(
+                SleepModel::builder()
+                    .launch(SleepInit {
+                        action: SleepAction::Suspend,
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        SleepOutput::CloseMenu => QuickActionsOutput::CloseMenu,
+                    }),
+            ),
         }
     }
 }

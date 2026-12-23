@@ -3669,6 +3669,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "wayle-notification",
+ "zbus 6.7.0",
 ]
 
 [[package]]

@@ -43,6 +43,7 @@ use crate::bars::bar_widgets::recording_indicator::{
 use crate::bars::bar_widgets::removable_disks::{RemovableDisksInit, RemovableDisksModel};
 use crate::bars::bar_widgets::screenshot::{ScreenshotInit, ScreenshotModel, ScreenshotOutput};
 use crate::bars::bar_widgets::shutdown::{ShutdownInit, ShutdownModel};
+use crate::bars::bar_widgets::sleep::{SleepInit, SleepModel, SleepOutput};
 use crate::bars::bar_widgets::system_tray::{SystemTrayInit, SystemTrayModel};
 use crate::bars::bar_widgets::vpn_indicator::{VpnIndicatorInit, VpnIndicatorModel};
 use crate::bars::bar_widgets::wallpaper::{WallpaperInit, WallpaperModel, WallpaperOutput};
@@ -54,6 +55,7 @@ use okshell_config::schema::bars::{
     BarWidget, BarsStoreFields, FrameStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_session::sleep::SleepAction;
 use okshell_utils::clear_box::clear_box;
 use reactive_graph::traits::*;
 use relm4::gtk::gdk;
@@ -753,6 +755,16 @@ impl BarModel {
                         DisksUsageOutput::Clicked => BarOutput::SystemInfoClicked,
                     }),
             ),
+            BarWidget::Hibernate => Box::new(
+                SleepModel::builder()
+                    .launch(SleepInit {
+                        action: SleepAction::Hibernate,
+                        orientation,
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        SleepOutput::CloseMenu => BarOutput::CloseMenu,
+                    }),
+            ),
             BarWidget::HyprlandDock => Box::new(
                 HyprlandDockModel::builder()
                     .launch(HyprlandDockInit {
@@ -912,6 +924,16 @@ impl BarModel {
                     })
                     .forward(sender.output_sender(), |msg| match msg {
                         MediaInfoOutput::Clicked => BarOutput::MediaClicked,
+                    }),
+            ),
+            BarWidget::Suspend => Box::new(
+                SleepModel::builder()
+                    .launch(SleepInit {
+                        action: SleepAction::Suspend,
+                        orientation,
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        SleepOutput::CloseMenu => BarOutput::CloseMenu,
                     }),
             ),
             BarWidget::Tray(config) => Box::new(

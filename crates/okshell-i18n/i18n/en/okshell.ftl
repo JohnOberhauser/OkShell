@@ -936,6 +936,7 @@ bar-widget-clipboard = Clipboard
 bar-widget-clock = Clock
 bar-widget-cpu-usage = CPU Usage
 bar-widget-disk-usage = Disk Usage
+bar-widget-hibernate = Hibernate
 bar-widget-hyprland-dock = Hyprland Dock
 bar-widget-hyprland-layout-switcher = Hyprland Layout Switcher
 bar-widget-hyprland-workspaces = Hyprland Workspaces
@@ -958,6 +959,7 @@ bar-widget-removable-disks = Removable Disks
 bar-widget-screenshot = Screenshot
 bar-widget-shutdown = Shutdown
 bar-widget-spacer = Spacer
+bar-widget-suspend = Suspend
 bar-widget-tray = Tray
 bar-widget-vpn-indicator = VPN Indicator
 bar-widget-wallpaper = Wallpaper
@@ -997,6 +999,7 @@ menu-widget-weather-hourly-graph = Weather Hourly Graph
 # Quick action names
 quick-action-airplane-mode = Airplane Mode
 quick-action-do-not-disturb = Do Not Disturb
+quick-action-hibernate = Hibernate
 quick-action-hypr-picker = Color Picker
 quick-action-idle-inhibitor = Idle Inhibitor
 quick-action-lock = Lock
@@ -1005,6 +1008,7 @@ quick-action-nightlight = Night Light
 quick-action-reboot = Reboot
 quick-action-settings = Settings
 quick-action-shutdown = Shutdown
+quick-action-suspend = Suspend
 
 # Cava styles
 cava-style-bars = Bars
