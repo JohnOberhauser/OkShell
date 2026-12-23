@@ -3,7 +3,7 @@ use okshell_config::schema::bars::{NotificationsClickAction, NotificationsConfig
 use okshell_services::notification_service;
 use okshell_utils::launch::run_shell_command;
 use okshell_utils::notifications::{
-    clear_all_notifications, spawn_notifications_watcher, toggle_do_not_disturb,
+    clear_all_notifications, spawn_dnd_watcher, spawn_notifications_watcher, toggle_do_not_disturb,
 };
 use relm4::gtk::Orientation;
 use relm4::gtk::prelude::WidgetExt;
@@ -32,6 +32,7 @@ pub(crate) struct NotificationsInit {
 #[derive(Debug)]
 pub(crate) enum NotificationsCommandOutput {
     NotificationsChanged,
+    DndChanged,
 }
 
 #[relm4::component(pub)]
@@ -75,6 +76,7 @@ impl Component for NotificationsModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         spawn_notifications_watcher(&sender, || NotificationsCommandOutput::NotificationsChanged);
+        spawn_dnd_watcher(&sender, || NotificationsCommandOutput::DndChanged);
 
         let clicks = params.config.clicks.clone();
         let model = NotificationsModel {
@@ -110,9 +112,12 @@ impl Component for NotificationsModel {
         _root: &Self::Root,
     ) {
         match message {
-            NotificationsCommandOutput::NotificationsChanged => {
+            NotificationsCommandOutput::NotificationsChanged
+            | NotificationsCommandOutput::DndChanged => {
                 let service = notification_service();
-                if !self.config.show_alert_dot || service.notifications.get().is_empty() {
+                if service.dnd.get() {
+                    self.icon_name = "notification-disabled-symbolic".into();
+                } else if !self.config.show_alert_dot || service.notifications.get().is_empty() {
                     self.icon_name = "notification-symbolic".into();
                 } else {
                     self.icon_name = "notification-alert-symbolic".into();
