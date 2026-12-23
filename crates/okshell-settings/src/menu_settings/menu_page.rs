@@ -154,6 +154,10 @@ fn read_min_width(kind: MenuKind, tracked: bool) -> i32 {
     with_menu!(kind, menu => read!(menu.minimum_width(), tracked), screenshare => 0)
 }
 
+fn read_spacing(kind: MenuKind, tracked: bool) -> i32 {
+    with_menu!(kind, menu => read!(menu.spacing(), tracked), screenshare => 0)
+}
+
 fn read_widgets(kind: MenuKind, tracked: bool) -> Vec<MenuWidget> {
     with_menu!(kind, menu => read!(menu.widgets(), tracked), screenshare => Vec::new())
 }
@@ -195,6 +199,14 @@ fn write_min_width(kind: MenuKind, width: i32) {
     });
 }
 
+fn write_spacing(kind: MenuKind, spacing: i32) {
+    config_manager().update_config(move |config| {
+        if let Some(menu) = menu_mut(&mut config.menus, kind) {
+            menu.spacing = spacing;
+        }
+    });
+}
+
 fn write_widgets(kind: MenuKind, widgets: Vec<MenuWidget>) {
     config_manager().update_config(move |config| {
         if let Some(menu) = menu_mut(&mut config.menus, kind) {
@@ -210,6 +222,7 @@ pub(crate) struct MenuPageModel {
     kind: MenuKind,
     position: Position,
     min_width: i32,
+    spacing: i32,
     widget_list: Option<Controller<MenuWidgetListModel>>,
     _effects: EffectScope,
 }
@@ -218,10 +231,12 @@ pub(crate) struct MenuPageModel {
 pub(crate) enum MenuPageInput {
     PositionChanged(Position),
     MinWidthChanged(i32),
+    SpacingChanged(i32),
     WidgetsChanged(Vec<MenuWidget>),
 
     PositionEffect(Position),
     MinWidthEffect(i32),
+    SpacingEffect(i32),
     WidgetsEffect(Vec<MenuWidget>),
 }
 
@@ -333,6 +348,45 @@ impl Component for MenuPageModel {
                             } @min_width_handler,
                         },
                     },
+
+                    #[name = "spacing_row"]
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: &t!("menus-spacing"),
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: &t!("menus-spacing-description"),
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            set_range: (0.0, 100.0),
+                            set_increments: (1.0, 10.0),
+                            #[watch]
+                            #[block_signal(spacing_handler)]
+                            set_value: model.spacing as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(MenuPageInput::SpacingChanged(s.value() as i32));
+                            } @spacing_handler,
+                        },
+                    },
                 },
             },
         }
@@ -355,6 +409,11 @@ impl Component for MenuPageModel {
             let s = sender.clone();
             effects.push(move |_| {
                 s.input(MenuPageInput::MinWidthEffect(read_min_width(kind, true)));
+            });
+
+            let s = sender.clone();
+            effects.push(move |_| {
+                s.input(MenuPageInput::SpacingEffect(read_spacing(kind, true)));
             });
 
             let s = sender.clone();
@@ -384,6 +443,7 @@ impl Component for MenuPageModel {
             kind,
             position: read_position(kind, false),
             min_width: read_min_width(kind, false),
+            spacing: read_spacing(kind, false),
             widget_list,
             _effects: effects,
         };
@@ -394,8 +454,10 @@ impl Component for MenuPageModel {
             root.append(list.widget());
         } else {
             // Removed rather than hidden so the group's last-row styling stays right.
-            if let Some(group) = widgets.min_width_row.parent().and_downcast::<gtk::Box>() {
-                group.remove(&widgets.min_width_row);
+            for row in [&widgets.min_width_row, &widgets.spacing_row] {
+                if let Some(group) = row.parent().and_downcast::<gtk::Box>() {
+                    group.remove(row);
+                }
             }
         }
 
@@ -412,6 +474,10 @@ impl Component for MenuPageModel {
                 self.min_width = width;
                 write_min_width(self.kind, width);
             }
+            MenuPageInput::SpacingChanged(spacing) => {
+                self.spacing = spacing;
+                write_spacing(self.kind, spacing);
+            }
             MenuPageInput::WidgetsChanged(widgets) => {
                 write_widgets(self.kind, widgets);
             }
@@ -420,6 +486,9 @@ impl Component for MenuPageModel {
             }
             MenuPageInput::MinWidthEffect(width) => {
                 self.min_width = width;
+            }
+            MenuPageInput::SpacingEffect(spacing) => {
+                self.spacing = spacing;
             }
             MenuPageInput::WidgetsEffect(widgets) => {
                 if let Some(list) = &self.widget_list {

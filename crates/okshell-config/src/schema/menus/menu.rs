@@ -12,6 +12,8 @@ pub struct Menu {
     pub position: Position,
     pub widgets: Vec<MenuWidget>,
     pub minimum_width: i32,
+    /// Space between widgets, in pixels.
+    pub spacing: i32,
 }
 
 impl Default for Menu {
@@ -20,6 +22,7 @@ impl Default for Menu {
             position: Position::Left,
             widgets: Vec::new(),
             minimum_width: 410,
+            spacing: 20,
         }
     }
 }

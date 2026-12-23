@@ -49,6 +49,7 @@ pub(crate) struct BarVisibility {
 pub(crate) struct MenuModel {
     widget_controllers: Vec<Box<dyn GenericWidgetController>>,
     minimum_width: i32,
+    spacing: i32,
     css_class: String,
     /// The frame isn't drawn, so the menu floats with gaps around it.
     floating: bool,
@@ -65,6 +66,7 @@ pub(crate) enum MenuInput {
     RevealChanged(bool),
     SetWidget(Vec<MenuWidget>),
     SetMinimumWidth(i32),
+    SetSpacing(i32),
     SetFloating(bool),
     SetOuterGap(i32),
     SetInnerGap(i32),
@@ -112,6 +114,8 @@ impl Component for MenuModel {
             #[name = "widget_container"]
             gtk::Box {
                 set_margin_all: 20,
+                #[watch]
+                set_spacing: model.spacing,
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: false,
             }
@@ -146,6 +150,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().clock_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().clock_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::Clipboard => {
                 css_class = "clipboard-menu".to_string();
@@ -162,6 +173,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().clipboard_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().clipboard_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::QuickSettings => {
@@ -180,6 +198,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().quick_settings_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().quick_settings_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::Notifications => {
                 css_class = "notifications-menu".to_string();
@@ -196,6 +221,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().notification_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().notification_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::Screenshot => {
@@ -214,6 +246,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().screenshot_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().screenshot_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::AppLauncher => {
                 css_class = "app-launcher-menu".to_string();
@@ -230,6 +269,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().app_launcher_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().app_launcher_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::Wallpaper => {
@@ -248,6 +294,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().wallpaper_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().wallpaper_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::Network => {
                 css_class = "network-menu".to_string();
@@ -264,6 +317,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().network_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().network_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::Bluetooth => {
@@ -282,6 +342,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().bluetooth_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().bluetooth_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::AudioOutput => {
                 css_class = "audio-output-menu".to_string();
@@ -298,6 +365,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().audio_output_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().audio_output_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::AudioInput => {
@@ -316,6 +390,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().audio_input_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().audio_input_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::Battery => {
                 css_class = "battery-menu".to_string();
@@ -333,6 +414,13 @@ impl Component for MenuModel {
                     let minimum_width = config.menus().battery_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
                 });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().battery_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
             }
             MenuType::Media => {
                 css_class = "media-menu".to_string();
@@ -349,6 +437,13 @@ impl Component for MenuModel {
                     let config = config.clone();
                     let minimum_width = config.menus().media_menu().minimum_width().get();
                     sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().media_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }
             MenuType::HyprlandScreenshare => {
@@ -393,6 +488,7 @@ impl Component for MenuModel {
         let model = MenuModel {
             widget_controllers: Vec::new(),
             minimum_width: 410,
+            spacing: 20,
             css_class,
             floating: false,
             outer_gap: 0,
@@ -436,6 +532,9 @@ impl Component for MenuModel {
             }
             MenuInput::SetMinimumWidth(width) => {
                 self.minimum_width = width;
+            }
+            MenuInput::SetSpacing(spacing) => {
+                self.spacing = spacing.max(0);
             }
             MenuInput::SetFloating(floating) => {
                 self.floating = floating;

@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::bars::NetworkUsageConfig;
-use crate::schema::common::Position;
+use crate::schema::common::{Orientation, Position};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
@@ -42,38 +42,39 @@ impl Default for Menus {
                 position: Position::Left,
                 widgets: vec![
                     MenuWidget::Date,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Calendar,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::ClockTools(ClockToolsConfig::default()),
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Weather,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::WeatherHourlyGraph,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::WeatherDailyGraph,
                 ],
                 minimum_width: 410,
+                spacing: 20,
             },
             clipboard_menu: Menu {
                 position: Position::Left,
                 widgets: vec![MenuWidget::Clipboard],
                 minimum_width: 410,
+                spacing: 20,
             },
             quick_settings_menu: Menu {
                 position: Position::Left,
                 widgets: vec![
                     MenuWidget::Clock,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::User,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
-                    MenuWidget::Network(NetworkMenuWidgetConfig::default()),
-                    MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
-                    MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig::default()),
-                    MenuWidget::AudioInput(AudioInputMenuWidgetConfig::default()),
-                    MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig::default()),
+                    MenuWidget::Container(ContainerConfig {
+                        widgets: vec![
+                            MenuWidget::Network(NetworkMenuWidgetConfig::default()),
+                            MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
+                            MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig::default()),
+                            MenuWidget::AudioInput(AudioInputMenuWidgetConfig::default()),
+                            MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig::default()),
+                        ],
+                        spacing: 10,
+                        orientation: Orientation::Vertical,
+                        minimum_width: 0,
+                    }),
                     MenuWidget::MediaPlayer,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::QuickActions(QuickActionsConfig {
                         widgets: vec![
                             QuickActionWidget::AirplaneMode,
@@ -82,7 +83,6 @@ impl Default for Menus {
                             QuickActionWidget::Settings,
                         ],
                     }),
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::QuickActions(QuickActionsConfig {
                         widgets: vec![
                             QuickActionWidget::Logout,
@@ -91,44 +91,37 @@ impl Default for Menus {
                             QuickActionWidget::Shutdown,
                         ],
                     }),
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::CpuUsage,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::MemoryUsage,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::DiskUsage,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],
                 minimum_width: 410,
+                spacing: 20,
             },
             notification_menu: Menu {
                 position: Position::Left,
                 widgets: vec![MenuWidget::Notifications],
                 minimum_width: 410,
+                spacing: 20,
             },
             screenshot_menu: Menu {
                 position: Position::Left,
-                widgets: vec![
-                    MenuWidget::Screenshots,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
-                    MenuWidget::ScreenRecording,
-                ],
+                widgets: vec![MenuWidget::Screenshots, MenuWidget::ScreenRecording],
                 minimum_width: 410,
+                spacing: 20,
             },
             app_launcher_menu: Menu {
                 position: Position::Left,
                 widgets: vec![MenuWidget::AppLauncher],
                 minimum_width: 410,
+                spacing: 20,
             },
             wallpaper_menu: Menu {
                 position: Position::Bottom,
-                widgets: vec![
-                    MenuWidget::ThemePicker,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
-                    MenuWidget::Wallpaper,
-                ],
+                widgets: vec![MenuWidget::ThemePicker, MenuWidget::Wallpaper],
                 minimum_width: 1200,
+                spacing: 20,
             },
             network_menu: Menu {
                 position: Position::TopRight,
@@ -136,6 +129,7 @@ impl Default for Menus {
                     always_expanded: true,
                 })],
                 minimum_width: 410,
+                spacing: 20,
             },
             bluetooth_menu: Menu {
                 position: Position::TopRight,
@@ -143,6 +137,7 @@ impl Default for Menus {
                     always_expanded: true,
                 })],
                 minimum_width: 410,
+                spacing: 20,
             },
             audio_output_menu: Menu {
                 position: Position::TopRight,
@@ -150,6 +145,7 @@ impl Default for Menus {
                     always_expanded: true,
                 })],
                 minimum_width: 410,
+                spacing: 20,
             },
             audio_input_menu: Menu {
                 position: Position::TopRight,
@@ -157,22 +153,24 @@ impl Default for Menus {
                     always_expanded: true,
                 })],
                 minimum_width: 410,
+                spacing: 20,
             },
             battery_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![
                     MenuWidget::Battery,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig {
                         always_expanded: true,
                     }),
                 ],
                 minimum_width: 410,
+                spacing: 20,
             },
             media_menu: Menu {
                 position: Position::BottomRight,
                 widgets: vec![MenuWidget::MediaPlayer],
                 minimum_width: 410,
+                spacing: 20,
             },
             screenshare_menu: ScreenshareMenu {
                 position: Position::Left,

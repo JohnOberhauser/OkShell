@@ -119,7 +119,6 @@ where
 
             #[name = "revealer"]
             gtk::Revealer {
-                set_margin_top: 10,
                 set_transition_duration: if model.always_revealed { 0 } else { 200 },
                 set_transition_type: gtk::RevealerTransitionType::SlideDown,
                 #[watch]
@@ -127,6 +126,7 @@ where
 
                 #[name = "revealer_row_content"]
                 gtk::Box {
+                    set_margin_top: 10,
                     #[watch]
                     set_css_classes: if model.revealed || model.always_revealed {
                             &["revealer-row-content", "revealed"]
