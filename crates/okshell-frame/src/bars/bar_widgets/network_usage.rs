@@ -19,7 +19,9 @@ pub(crate) struct NetworkUsageModel {
 pub(crate) enum NetworkUsageInput {}
 
 #[derive(Debug)]
-pub(crate) enum NetworkUsageOutput {}
+pub(crate) enum NetworkUsageOutput {
+    Clicked,
+}
 
 pub(crate) struct NetworkUsageInit {
     pub(crate) config: NetworkUsageConfig,
@@ -39,15 +41,21 @@ impl Component for NetworkUsageModel {
 
     view! {
         #[root]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["network-usage-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
+            connect_clicked[sender] => move |_| {
+                sender.output(NetworkUsageOutput::Clicked).unwrap_or_default();
+            },
 
             #[local_ref]
-            ring_widget -> gtk::Overlay {},
+            ring_widget -> gtk::Overlay {
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
+            },
         }
     }
 

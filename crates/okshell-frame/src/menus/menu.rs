@@ -32,6 +32,7 @@ pub(crate) enum MenuType {
     AudioOutput,
     AudioInput,
     Battery,
+    SystemInfo,
     Media,
     HyprlandScreenshare,
 }
@@ -419,6 +420,30 @@ impl Component for MenuModel {
                 effects.push(move |_| {
                     let config = config.clone();
                     let spacing = config.menus().battery_menu().spacing().get();
+                    sender_clone.input(MenuInput::SetSpacing(spacing));
+                });
+            }
+            MenuType::SystemInfo => {
+                css_class = "system-info-menu".to_string();
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let widgets = config.menus().system_info_menu().widgets().get();
+                    sender_clone.input(MenuInput::SetWidget(widgets));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let minimum_width = config.menus().system_info_menu().minimum_width().get();
+                    sender_clone.input(MenuInput::SetMinimumWidth(minimum_width));
+                });
+                let config = base_config.clone();
+                let sender_clone = sender.clone();
+                effects.push(move |_| {
+                    let config = config.clone();
+                    let spacing = config.menus().system_info_menu().spacing().get();
                     sender_clone.input(MenuInput::SetSpacing(spacing));
                 });
             }

@@ -15,7 +15,9 @@ pub(crate) struct CpuUsageModel {
 pub(crate) enum CpuUsageInput {}
 
 #[derive(Debug)]
-pub(crate) enum CpuUsageOutput {}
+pub(crate) enum CpuUsageOutput {
+    Clicked,
+}
 
 pub(crate) struct CpuUsageInit {}
 
@@ -33,15 +35,21 @@ impl Component for CpuUsageModel {
 
     view! {
         #[root]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["cpu-usage-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
+            connect_clicked[sender] => move |_| {
+                sender.output(CpuUsageOutput::Clicked).unwrap_or_default();
+            },
 
             #[local_ref]
-            ring_widget -> gtk::Overlay {},
+            ring_widget -> gtk::Overlay {
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
+            },
         }
     }
 

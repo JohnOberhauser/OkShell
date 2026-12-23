@@ -17,7 +17,9 @@ pub(crate) struct DisksUsageModel {
 pub(crate) enum DisksUsageInput {}
 
 #[derive(Debug)]
-pub(crate) enum DisksUsageOutput {}
+pub(crate) enum DisksUsageOutput {
+    Clicked,
+}
 
 pub(crate) struct DisksUsageInit {}
 
@@ -35,15 +37,21 @@ impl Component for DisksUsageModel {
 
     view! {
         #[root]
-        gtk::Box {
+        gtk::Button {
             set_css_classes: &["disk-usage-bar-widget", "ok-button-surface", "ok-bar-widget"],
             set_hexpand: false,
             set_vexpand: false,
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
+            connect_clicked[sender] => move |_| {
+                sender.output(DisksUsageOutput::Clicked).unwrap_or_default();
+            },
 
             #[local_ref]
-            ring_widget -> gtk::Overlay {},
+            ring_widget -> gtk::Overlay {
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
+            },
         }
     }
 

@@ -28,6 +28,7 @@ pub struct Menus {
     pub audio_output_menu: Menu,
     pub audio_input_menu: Menu,
     pub battery_menu: Menu,
+    pub system_info_menu: Menu,
     pub media_menu: Menu,
     pub screenshare_menu: ScreenshareMenu,
     pub left_menu_expansion_type: VerticalMenuExpansion,
@@ -58,7 +59,7 @@ impl Default for Menus {
                 spacing: 20,
             },
             quick_settings_menu: Menu {
-                position: Position::Left,
+                position: Position::TopLeft,
                 widgets: vec![
                     MenuWidget::Clock,
                     MenuWidget::User,
@@ -91,10 +92,6 @@ impl Default for Menus {
                             QuickActionWidget::Shutdown,
                         ],
                     }),
-                    MenuWidget::CpuUsage,
-                    MenuWidget::MemoryUsage,
-                    MenuWidget::DiskUsage,
-                    MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],
                 minimum_width: 410,
                 spacing: 20,
@@ -106,7 +103,7 @@ impl Default for Menus {
                 spacing: 20,
             },
             screenshot_menu: Menu {
-                position: Position::Left,
+                position: Position::TopLeft,
                 widgets: vec![MenuWidget::Screenshots, MenuWidget::ScreenRecording],
                 minimum_width: 410,
                 spacing: 20,
@@ -166,6 +163,17 @@ impl Default for Menus {
                 minimum_width: 410,
                 spacing: 20,
             },
+            system_info_menu: Menu {
+                position: Position::Right,
+                widgets: vec![
+                    MenuWidget::CpuUsage,
+                    MenuWidget::MemoryUsage,
+                    MenuWidget::DiskUsage,
+                    MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
+                ],
+                minimum_width: 410,
+                spacing: 20,
+            },
             media_menu: Menu {
                 position: Position::BottomRight,
                 widgets: vec![MenuWidget::MediaPlayer],
@@ -176,7 +184,7 @@ impl Default for Menus {
                 position: Position::Left,
             },
             left_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
-            right_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
+            right_menu_expansion_type: VerticalMenuExpansion::ExpandBothWays,
             animation: MenuAnimation::default(),
         }
     }

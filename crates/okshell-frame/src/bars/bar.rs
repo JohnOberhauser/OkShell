@@ -8,8 +8,8 @@ use crate::bars::bar_widgets::bluetooth::{BluetoothInit, BluetoothModel, Bluetoo
 use crate::bars::bar_widgets::cava::{CavaInit, CavaModel};
 use crate::bars::bar_widgets::clipboard::{ClipboardInit, ClipboardModel, ClipboardOutput};
 use crate::bars::bar_widgets::clock::{ClockInit, ClockModel, ClockOutput};
-use crate::bars::bar_widgets::cpu::{CpuUsageInit, CpuUsageModel};
-use crate::bars::bar_widgets::disks::{DisksUsageInit, DisksUsageModel};
+use crate::bars::bar_widgets::cpu::{CpuUsageInit, CpuUsageModel, CpuUsageOutput};
+use crate::bars::bar_widgets::disks::{DisksUsageInit, DisksUsageModel, DisksUsageOutput};
 use crate::bars::bar_widgets::hypr_picker::{HyprPickerInit, HyprPickerModel};
 use crate::bars::bar_widgets::hyprland_dock::{
     HyprlandDockInit, HyprlandDockModel, HyprlandDockOutput,
@@ -22,9 +22,11 @@ use crate::bars::bar_widgets::lock::{LockInit, LockModel, LockOutput};
 use crate::bars::bar_widgets::logout::{LogoutInit, LogoutModel};
 use crate::bars::bar_widgets::media_controls::{MediaControlsInit, MediaControlsModel};
 use crate::bars::bar_widgets::media_info::{MediaInfoInit, MediaInfoModel, MediaInfoOutput};
-use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel};
+use crate::bars::bar_widgets::memory::{MemoryUsageInit, MemoryUsageModel, MemoryUsageOutput};
 use crate::bars::bar_widgets::network::{NetworkInit, NetworkModel, NetworkOutput};
-use crate::bars::bar_widgets::network_usage::{NetworkUsageInit, NetworkUsageModel};
+use crate::bars::bar_widgets::network_usage::{
+    NetworkUsageInit, NetworkUsageModel, NetworkUsageOutput,
+};
 use crate::bars::bar_widgets::night_light::{NightLightInit, NightLightModel};
 use crate::bars::bar_widgets::notifications::{
     NotificationsInit, NotificationsModel, NotificationsOutput,
@@ -127,6 +129,7 @@ pub(crate) enum BarOutput {
     AudioOutputClicked,
     AudioInputClicked,
     BatteryClicked,
+    SystemInfoClicked,
     MediaClicked,
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
@@ -726,12 +729,19 @@ impl BarModel {
                     }),
             ),
             BarWidget::CpuUsage => {
-                Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).detach())
+                Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).forward(
+                    sender.output_sender(),
+                    |msg| match msg {
+                        CpuUsageOutput::Clicked => BarOutput::SystemInfoClicked,
+                    },
+                ))
             }
             BarWidget::DiskUsage => Box::new(
                 DisksUsageModel::builder()
                     .launch(DisksUsageInit {})
-                    .detach(),
+                    .forward(sender.output_sender(), |msg| match msg {
+                        DisksUsageOutput::Clicked => BarOutput::SystemInfoClicked,
+                    }),
             ),
             BarWidget::HyprlandDock => Box::new(
                 HyprlandDockModel::builder()
@@ -779,7 +789,9 @@ impl BarModel {
             BarWidget::MemoryUsage => Box::new(
                 MemoryUsageModel::builder()
                     .launch(MemoryUsageInit {})
-                    .detach(),
+                    .forward(sender.output_sender(), |msg| match msg {
+                        MemoryUsageOutput::Clicked => BarOutput::SystemInfoClicked,
+                    }),
             ),
             BarWidget::QuickSettings(config) => Box::new(
                 QuickSettingsModel::builder()
@@ -802,7 +814,9 @@ impl BarModel {
                     .launch(NetworkUsageInit {
                         config: config.clone(),
                     })
-                    .detach(),
+                    .forward(sender.output_sender(), |msg| match msg {
+                        NetworkUsageOutput::Clicked => BarOutput::SystemInfoClicked,
+                    }),
             ),
             BarWidget::NightLight => Box::new(
                 NightLightModel::builder()

@@ -140,6 +140,15 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                         app_sender.emit(ShellInput::ToggleBatteryMenu(None));
                     }
                 }
+                IPCCommand::SystemInfo => {
+                    if let Some(active_workspace) = hyprland_service().active_workspace().await {
+                        app_sender.emit(ShellInput::ToggleSystemInfoMenu(Some(
+                            active_workspace.monitor.get(),
+                        )));
+                    } else {
+                        app_sender.emit(ShellInput::ToggleSystemInfoMenu(None));
+                    }
+                }
                 IPCCommand::Media => {
                     if let Some(active_workspace) = hyprland_service().active_workspace().await {
                         app_sender.emit(ShellInput::ToggleMediaMenu(Some(
@@ -311,6 +320,7 @@ enum IPCCommand {
     AudioOutput,
     AudioInput,
     Battery,
+    SystemInfo,
     Media,
     CloseAllMenus,
     VolumeUp,
@@ -384,6 +394,10 @@ impl IPCService {
     }
     async fn battery(&self) {
         let _ = self.tx.send(IPCCommand::Battery);
+    }
+
+    async fn system_info(&self) {
+        let _ = self.tx.send(IPCCommand::SystemInfo);
     }
     async fn media(&self) {
         let _ = self.tx.send(IPCCommand::Media);

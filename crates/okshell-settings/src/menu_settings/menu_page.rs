@@ -31,6 +31,7 @@ pub(crate) enum MenuKind {
     AudioOutput,
     AudioInput,
     Battery,
+    SystemInfo,
     Media,
     Screenshare,
 }
@@ -50,6 +51,7 @@ impl MenuKind {
             MenuKind::AudioOutput => t!("menus-audio-output"),
             MenuKind::AudioInput => t!("menus-audio-input"),
             MenuKind::Battery => t!("menus-battery"),
+            MenuKind::SystemInfo => t!("menus-system-info"),
             MenuKind::Media => t!("menus-media"),
             MenuKind::Screenshare => t!("menus-screen-share"),
         }
@@ -131,6 +133,10 @@ macro_rules! with_menu {
                 let $menu = menus.battery_menu();
                 $body
             }
+            MenuKind::SystemInfo => {
+                let $menu = menus.system_info_menu();
+                $body
+            }
             MenuKind::Media => {
                 let $menu = menus.media_menu();
                 $body
@@ -176,6 +182,7 @@ fn menu_mut(menus: &mut Menus, kind: MenuKind) -> Option<&mut Menu> {
         MenuKind::AudioOutput => Some(&mut menus.audio_output_menu),
         MenuKind::AudioInput => Some(&mut menus.audio_input_menu),
         MenuKind::Battery => Some(&mut menus.battery_menu),
+        MenuKind::SystemInfo => Some(&mut menus.system_info_menu),
         MenuKind::Media => Some(&mut menus.media_menu),
         MenuKind::Screenshare => None,
     }
