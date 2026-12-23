@@ -39,6 +39,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // Initialize the effects in the wallpaper store
     let _ = okshell_cache::wallpaper::wallpaper_store();
 
+    okshell_wallpaper::cycle::start();
+
     // Start the gamma service now, so the configured temperature and the night
     // light schedule apply from startup rather than when the menu is built.
     let _ = okshell_gamma::gamma_service();

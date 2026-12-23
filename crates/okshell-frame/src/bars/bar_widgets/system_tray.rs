@@ -1,10 +1,10 @@
 use crate::bars::bar_widgets::system_tray_item::SystemTrayItemModel;
-use okshell_config::schema::bars::TrayConfig;
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::watch;
+use okshell_config::schema::bars::TrayConfig;
 use okshell_services::sys_tray_service;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{Orientation, RevealerTransitionType};

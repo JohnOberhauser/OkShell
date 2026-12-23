@@ -8,11 +8,14 @@ use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked, Update};
 use reactive_stores::{ArcStore, Store};
 use relm4::gtk::glib;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{Read, Write};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
+use std::time::SystemTime;
 use tracing::info;
 
 // ── Cache paths ──────────────────────────────────────────────────────────────
@@ -24,6 +27,12 @@ fn cache_dir() -> PathBuf {
 /// The original wallpaper as provided by the user (raw bytes, any format).
 pub fn source_path() -> PathBuf {
     cache_dir().join("wallpaper_source")
+}
+
+/// Holds the path the current wallpaper was set from. Written on every change,
+/// so its modification time is when the wallpaper was last changed.
+fn origin_path() -> PathBuf {
+    cache_dir().join("wallpaper_path")
 }
 
 /// Persisted display wallpaper on disk: [u32 width][u32 height][RGBA pixels]
@@ -129,6 +138,12 @@ pub fn set_wallpaper(path: &Path) {
     let dir = cache_dir();
     fs::create_dir_all(&dir).ok();
 
+    // Recorded even if the copy fails, so that cycling moves on to the next file
+    // instead of trying the same one forever.
+    if let Err(e) = fs::write(origin_path(), path.as_os_str().as_bytes()) {
+        eprintln!("Failed to save wallpaper path: {e}");
+    }
+
     if let Err(e) = fs::copy(path, source_path()) {
         eprintln!("Failed to copy wallpaper source: {e}");
         return;
@@ -141,6 +156,7 @@ pub fn set_wallpaper(path: &Path) {
 pub fn clear_wallpaper() {
     fs::remove_file(source_path()).ok();
     fs::remove_file(display_cache_path()).ok();
+    fs::remove_file(origin_path()).ok();
     if let Ok(mut inner) = WALLPAPER_INNER.lock() {
         inner.image = None;
     }
@@ -150,6 +166,17 @@ pub fn clear_wallpaper() {
 /// Returns true if a wallpaper is currently set.
 pub fn has_wallpaper() -> bool {
     source_path().exists()
+}
+
+/// The file the current wallpaper was set from. It may no longer exist.
+pub fn wallpaper_path() -> Option<PathBuf> {
+    let bytes = fs::read(origin_path()).ok()?;
+    Some(PathBuf::from(OsString::from_vec(bytes)))
+}
+
+/// When the wallpaper was last changed, if known.
+pub fn wallpaper_changed_at() -> Option<SystemTime> {
+    fs::metadata(origin_path()).ok()?.modified().ok()
 }
 
 // ── Internal ─────────────────────────────────────────────────────────────────

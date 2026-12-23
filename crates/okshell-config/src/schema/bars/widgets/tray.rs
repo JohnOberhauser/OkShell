@@ -2,7 +2,9 @@ use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema,
+)]
 #[serde(default)]
 pub struct TrayConfig {
     /// Always show the tray items and hide the button that expands them.

@@ -228,6 +228,13 @@ wallpaper-theme-filter-section = Theme filter
 wallpaper-theme-filter = Theme filter
 wallpaper-theme-filter-description = Tint the wallpaper to match a static color scheme. Wallpaper transitions may take longer with this on.
 wallpaper-filter-strength = Filter strength
+wallpaper-cycle-section = Cycle wallpapers
+wallpaper-cycle = Cycle wallpapers
+wallpaper-cycle-description = Automatically switch between the wallpapers in the folder.
+wallpaper-cycle-interval = Change every
+wallpaper-cycle-interval-description = Time between wallpapers. Choosing one yourself restarts the wait.
+wallpaper-cycle-order = Order
+wallpaper-cycle-order-description = Go through the wallpapers by file name or pick them at random.
 wallpaper-choose-folder-dialog-title = Choose Wallpaper Directory
 
 ## Bar page
@@ -821,6 +828,7 @@ wallpaper-menu-change-wallpaper-directory = Change wallpaper directory
 wallpaper-menu-fit = Fit
 wallpaper-menu-tint-wallpaper = Tint wallpaper
 wallpaper-menu-strength = Strength
+wallpaper-menu-cycle = Cycle wallpapers
 wallpaper-menu-tint-unavailable = Only available with a static theme
 
 ## Weather menu widget
@@ -1091,6 +1099,14 @@ content-fit-contain = Contain
 content-fit-cover = Cover
 content-fit-fill = Fill
 content-fit-scale-down = Scale Down
+
+# Wallpaper cycling
+cycle-order-in-order = In Order
+cycle-order-random = Random
+cycle-unit-seconds = Seconds
+cycle-unit-minutes = Minutes
+cycle-unit-hours = Hours
+cycle-unit-days = Days
 
 # Menu expansion
 menu-expansion-always-expanded = Always Expanded

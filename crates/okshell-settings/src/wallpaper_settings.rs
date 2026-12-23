@@ -7,7 +7,7 @@ use okshell_common::wallpaper_grid::{
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::common::ThemeFilterStrength;
 use okshell_config::schema::config::ConfigStoreFields;
-use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
+use okshell_config::schema::wallpaper::{ContentFit, CycleOrder, CycleUnit, WallpaperStoreFields};
 use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{
@@ -24,6 +24,10 @@ pub(crate) struct WallpaperSettingsModel {
     content_fit: ContentFit,
     apply_theme_filter: bool,
     filter_strength: f64,
+    cycle_enabled: bool,
+    cycle_interval: u32,
+    cycle_unit: CycleUnit,
+    cycle_order: CycleOrder,
     _effects: EffectScope,
 }
 
@@ -36,11 +40,19 @@ pub(crate) enum WallpaperSettingsInput {
     ContentFitChanged(ContentFit),
     ThemeFilterChanged(bool),
     FilterStrengthChanged(f64),
+    CycleEnabledChanged(bool),
+    CycleIntervalChanged(u32),
+    CycleUnitChanged(CycleUnit),
+    CycleOrderChanged(CycleOrder),
 
     WallpaperDirectoryEffect(String),
     ContentFitEffect(ContentFit),
     ThemeFilterEffect(bool),
     FilterStrengthEffect(f64),
+    CycleEnabledEffect(bool),
+    CycleIntervalEffect(u32),
+    CycleUnitEffect(CycleUnit),
+    CycleOrderEffect(CycleOrder),
 }
 
 #[derive(Debug)]
@@ -208,6 +220,154 @@ impl Component for WallpaperSettingsModel {
 
                         gtk::Label {
                             set_css_classes: &["label-large-bold", "settings-section-title"],
+                            set_label: &t!("wallpaper-cycle-section"),
+                            set_halign: gtk::Align::Start,
+                        },
+
+                        gtk::Box {
+                            add_css_class: "settings-group",
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("wallpaper-cycle"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("wallpaper-cycle-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::Switch {
+                                    set_valign: gtk::Align::Center,
+                                    #[watch]
+                                    #[block_signal(cycle_enabled_handler)]
+                                    set_active: model.cycle_enabled,
+                                    connect_state_set[sender] => move |_, enabled| {
+                                        sender.input(WallpaperSettingsInput::CycleEnabledChanged(enabled));
+                                        glib::Propagation::Proceed
+                                    } @cycle_enabled_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.cycle_enabled,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("wallpaper-cycle-interval"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("wallpaper-cycle-interval-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_increments: (1.0, 10.0),
+                                    set_digits: 0,
+                                    #[watch]
+                                    #[block_signal(cycle_interval_handler)]
+                                    set_range: (model.cycle_unit.min_interval() as f64, 999.0),
+                                    #[watch]
+                                    #[block_signal(cycle_interval_handler)]
+                                    set_value: model.cycle_interval as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(WallpaperSettingsInput::CycleIntervalChanged(s.value() as u32));
+                                    } @cycle_interval_handler,
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 120,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&CycleUnit::display_names().into_iter().collect::<gtk::StringList>()),
+                                    #[watch]
+                                    #[block_signal(cycle_unit_handler)]
+                                    set_selected: model.cycle_unit.to_index(),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        sender.input(WallpaperSettingsInput::CycleUnitChanged(CycleUnit::from_index(dd.selected())));
+                                    } @cycle_unit_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.cycle_enabled,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("wallpaper-cycle-order"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("wallpaper-cycle-order-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&CycleOrder::display_names().into_iter().collect::<gtk::StringList>()),
+                                    #[watch]
+                                    #[block_signal(cycle_order_handler)]
+                                    set_selected: model.cycle_order.to_index(),
+                                    connect_selected_notify[sender] => move |dd| {
+                                        sender.input(WallpaperSettingsInput::CycleOrderChanged(CycleOrder::from_index(dd.selected())));
+                                    } @cycle_order_handler,
+                                },
+                            },
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            set_css_classes: &["label-large-bold", "settings-section-title"],
                             set_label: &t!("wallpaper-theme-filter-section"),
                             set_halign: gtk::Align::Start,
                         },
@@ -353,6 +513,34 @@ impl Component for WallpaperSettingsModel {
             sender_clone.input(WallpaperSettingsInput::FilterStrengthEffect(value.get()));
         });
 
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().wallpaper().cycle_enabled().get();
+            sender_clone.input(WallpaperSettingsInput::CycleEnabledEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().wallpaper().cycle_interval().get();
+            sender_clone.input(WallpaperSettingsInput::CycleIntervalEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager()
+                .config()
+                .wallpaper()
+                .cycle_interval_unit()
+                .get();
+            sender_clone.input(WallpaperSettingsInput::CycleUnitEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let value = config_manager().config().wallpaper().cycle_order().get();
+            sender_clone.input(WallpaperSettingsInput::CycleOrderEffect(value));
+        });
+
         let model = WallpaperSettingsModel {
             grid,
             wallpaper_directory: config_manager()
@@ -376,6 +564,26 @@ impl Component for WallpaperSettingsModel {
                 .theme_filter_strength()
                 .get_untracked()
                 .get(),
+            cycle_enabled: config_manager()
+                .config()
+                .wallpaper()
+                .cycle_enabled()
+                .get_untracked(),
+            cycle_interval: config_manager()
+                .config()
+                .wallpaper()
+                .cycle_interval()
+                .get_untracked(),
+            cycle_unit: config_manager()
+                .config()
+                .wallpaper()
+                .cycle_interval_unit()
+                .get_untracked(),
+            cycle_order: config_manager()
+                .config()
+                .wallpaper()
+                .cycle_order()
+                .get_untracked(),
             _effects: effects,
         };
 
@@ -435,6 +643,29 @@ impl Component for WallpaperSettingsModel {
                 .update_config(|config| {
                     config.wallpaper.theme_filter_strength = ThemeFilterStrength::new(strength)
                 }),
+            WallpaperSettingsInput::CycleEnabledChanged(value) => {
+                config_manager().update_config(|config| {
+                    config.wallpaper.cycle_enabled = value;
+                });
+            }
+            WallpaperSettingsInput::CycleIntervalChanged(value) => {
+                config_manager().update_config(|config| {
+                    config.wallpaper.cycle_interval = value;
+                });
+            }
+            WallpaperSettingsInput::CycleUnitChanged(value) => {
+                config_manager().update_config(|config| {
+                    config.wallpaper.cycle_interval_unit = value;
+                    // The new unit may not allow an interval this short.
+                    config.wallpaper.cycle_interval =
+                        config.wallpaper.cycle_interval.max(value.min_interval());
+                });
+            }
+            WallpaperSettingsInput::CycleOrderChanged(value) => {
+                config_manager().update_config(|config| {
+                    config.wallpaper.cycle_order = value;
+                });
+            }
 
             WallpaperSettingsInput::WallpaperDirectoryEffect(path) => {
                 self.grid
@@ -449,6 +680,18 @@ impl Component for WallpaperSettingsModel {
             }
             WallpaperSettingsInput::FilterStrengthEffect(filter) => {
                 self.filter_strength = filter;
+            }
+            WallpaperSettingsInput::CycleEnabledEffect(value) => {
+                self.cycle_enabled = value;
+            }
+            WallpaperSettingsInput::CycleIntervalEffect(value) => {
+                self.cycle_interval = value;
+            }
+            WallpaperSettingsInput::CycleUnitEffect(value) => {
+                self.cycle_unit = value;
+            }
+            WallpaperSettingsInput::CycleOrderEffect(value) => {
+                self.cycle_order = value;
             }
         }
 

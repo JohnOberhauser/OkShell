@@ -35,6 +35,7 @@ pub(crate) struct WallpaperMenuWidgetModel {
     tint_available: bool,
     apply_theme_filter: bool,
     filter_strength: f64,
+    cycle_enabled: bool,
 
     _effects: EffectScope,
 }
@@ -51,11 +52,13 @@ pub(crate) enum WallpaperMenuWidgetInput {
     ContentFitChanged(ContentFit),
     ThemeFilterChanged(bool),
     FilterStrengthChanged(f64),
+    CycleEnabledChanged(bool),
 
     DirectoryEffect(String),
     ContentFitEffect(ContentFit),
     ThemeFilterEffect(bool),
     FilterStrengthEffect(f64),
+    CycleEnabledEffect(bool),
     ThemeEffect(Themes),
 }
 
@@ -222,6 +225,28 @@ impl Component for WallpaperMenuWidgetModel {
                             } @filter_strength_handler,
                         },
                     },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 10,
+                        set_halign: gtk::Align::Start,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: &t!("wallpaper-menu-cycle"),
+                        },
+
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            #[block_signal(cycle_enabled_handler)]
+                            set_active: model.cycle_enabled,
+                            connect_state_set[sender] => move |_, enabled| {
+                                sender.input(WallpaperMenuWidgetInput::CycleEnabledChanged(enabled));
+                                glib::Propagation::Proceed
+                            } @cycle_enabled_handler,
+                        },
+                    },
                 },
 
                 // Search
@@ -305,6 +330,12 @@ impl Component for WallpaperMenuWidgetModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let value = config_manager().config().wallpaper().cycle_enabled().get();
+            sender_clone.input(WallpaperMenuWidgetInput::CycleEnabledEffect(value));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let value = config_manager().config().theme().theme().get();
             sender_clone.input(WallpaperMenuWidgetInput::ThemeEffect(value));
         });
@@ -328,6 +359,7 @@ impl Component for WallpaperMenuWidgetModel {
                 .theme_filter_strength()
                 .get_untracked()
                 .get(),
+            cycle_enabled: wallpaper_config().cycle_enabled().get_untracked(),
 
             _effects: effects,
         };
@@ -409,6 +441,11 @@ impl Component for WallpaperMenuWidgetModel {
                 .update_config(|config| {
                     config.wallpaper.theme_filter_strength = ThemeFilterStrength::new(strength)
                 }),
+            WallpaperMenuWidgetInput::CycleEnabledChanged(enabled) => {
+                config_manager().update_config(|config| {
+                    config.wallpaper.cycle_enabled = enabled;
+                });
+            }
 
             WallpaperMenuWidgetInput::ContentFitEffect(content_fit) => {
                 self.content_fit = content_fit;
@@ -418,6 +455,9 @@ impl Component for WallpaperMenuWidgetModel {
             }
             WallpaperMenuWidgetInput::FilterStrengthEffect(filter) => {
                 self.filter_strength = filter;
+            }
+            WallpaperMenuWidgetInput::CycleEnabledEffect(enabled) => {
+                self.cycle_enabled = enabled;
             }
             WallpaperMenuWidgetInput::SearchFilterActivate => {}
             WallpaperMenuWidgetInput::SearchFilterChanged(text) => {

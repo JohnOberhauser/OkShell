@@ -134,6 +134,9 @@ On screen display for volume and brightness.
 OkShell manages wallpaper for you.
 If your theme is set to Matugen, then your theme will change when you change your wallpaper.
 
+OkShell can also cycle through the wallpapers in your wallpaper folder, in order or at random.
+Set the time between wallpapers in the wallpaper settings, and turn cycling on or off there or in the wallpaper menu.
+
 ### Lock Screen
 
 The lockscreen shares the same wallpaper as your desktop.

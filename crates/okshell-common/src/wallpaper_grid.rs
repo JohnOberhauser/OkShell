@@ -21,6 +21,20 @@ fn is_image_file(path: &Path) -> bool {
         })
 }
 
+/// The images directly in `dir`, sorted by path. Empty if it can't be read.
+pub fn image_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| is_image_file(path))
+        .collect();
+    files.sort();
+    files
+}
+
 #[derive(Debug)]
 pub struct WallpaperGridModel {
     dir_monitor: Option<gio::FileMonitor>,
@@ -289,18 +303,7 @@ impl WallpaperGridModel {
 
         let dir = gio::File::for_path(path);
 
-        if let Ok(enumerator) = dir.enumerate_children(
-            gio::FILE_ATTRIBUTE_STANDARD_NAME,
-            gio::FileQueryInfoFlags::NONE,
-            gio::Cancellable::NONE,
-        ) {
-            while let Ok(Some(info)) = enumerator.next_file(gio::Cancellable::NONE) {
-                let child_path = path.join(info.name());
-                if is_image_file(&child_path) {
-                    self.files.push(child_path);
-                }
-            }
-        }
+        self.files = image_files(path);
 
         if let Ok(monitor) =
             dir.monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
@@ -323,9 +326,7 @@ impl WallpaperGridModel {
             self.dir_monitor = Some(monitor);
         }
 
-        let mut sorted: Vec<_> = self.files.iter().collect();
-        sorted.sort();
-        for file_path in sorted {
+        for file_path in &self.files {
             self.list_store
                 .append(&gtk::StringObject::new(&file_path.to_string_lossy()));
         }
