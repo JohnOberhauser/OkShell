@@ -1,7 +1,7 @@
-/// WireGuard configuration file parser.
-pub mod config_parser;
 mod controls;
 mod monitoring;
+#[cfg(test)]
+mod tests;
 mod types;
 
 use std::sync::Arc;
@@ -33,6 +33,9 @@ pub struct WireGuard {
     #[debug(skip)]
     settings: Arc<Settings>,
     /// Saved WireGuard tunnel configurations with their runtime state.
+    ///
+    /// Emits when a tunnel is added or removed, and when the state of any tunnel
+    /// changes. A tunnel keeps the same `Arc` for as long as its profile exists.
     pub tunnels: Property<Vec<Arc<WireGuardTunnel>>>,
 }
 
@@ -113,11 +116,8 @@ impl WireGuard {
     /// # Errors
     ///
     /// Returns `Error::OperationFailed` if the activation fails.
-    pub async fn activate(
-        &self,
-        connection_path: &OwnedObjectPath,
-    ) -> Result<OwnedObjectPath, Error> {
-        WireGuardControls::activate(&self.zbus_connection, connection_path).await
+    pub async fn activate(&self, tunnel: &WireGuardTunnel) -> Result<OwnedObjectPath, Error> {
+        WireGuardControls::activate(&self.zbus_connection, &tunnel.profile.object_path).await
     }
 
     /// Deactivate an active WireGuard tunnel.
@@ -171,21 +171,6 @@ impl WireGuard {
 
         // Not currently active — nothing to do
         Ok(())
-    }
-
-    /// Import a WireGuard `.conf` file as a new connection.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - Human-readable name for the connection.
-    /// * `content` - The raw text content of the `.conf` file.
-    ///
-    /// # Errors
-    ///
-    /// Returns `Error::DataConversionFailed` if the config is malformed.
-    /// Returns `Error::OperationFailed` if saving the connection fails.
-    pub async fn import(&self, name: &str, content: &str) -> Result<OwnedObjectPath, Error> {
-        WireGuardControls::import(&self.zbus_connection, name, content, &self.settings).await
     }
 
     /// Delete a WireGuard connection profile.

@@ -12,7 +12,6 @@ use std::time::Duration;
 use wayle_network::core::access_point::AccessPoint;
 use wayle_network::core::device::Device;
 use wayle_network::core::settings_connection::ConnectionSettings;
-use wayle_network::types::connectivity::ConnectionType;
 use wayle_network::types::states::NMActiveConnectionState;
 use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
@@ -110,23 +109,12 @@ pub async fn set_profile_password(
 
 /// Deletes a saved profile, disconnecting it first if it's in use.
 pub async fn forget_profile(profile: &ConnectionSettings) -> anyhow::Result<()> {
-    profile.delete().await?;
-
-    // Deleted WireGuard profiles stay in the tunnels list. Can be removed
-    // if/when wayle-services is fixed.
-    if profile.connection_type.get() == ConnectionType::WireGuard
-        && let Some(wireguard) = network_service().wireguard.get()
-    {
-        let mut tunnels = wireguard.tunnels.get();
-        tunnels.retain(|tunnel| tunnel.profile.object_path != profile.object_path);
-        wireguard.tunnels.replace(tunnels);
-    }
-    Ok(())
+    Ok(profile.delete().await?)
 }
 
 /// Imports a WireGuard `.conf` file as a new profile.
 pub async fn import_wireguard(path: &Path) -> anyhow::Result<()> {
-    // Importing with wayle-network doesn't work yet, so this uses nmcli.
+    // NetworkManager has no D-Bus method for this. nmcli parses the file itself.
     let output = tokio::process::Command::new("nmcli")
         .args(["connection", "import", "type", "wireguard", "file"])
         .arg(path)

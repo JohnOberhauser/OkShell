@@ -11,7 +11,10 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
 - `wayle-sysinfo`: `name` and `is_removable` on `DiskData`
   ([#57](https://github.com/wayle-rs/wayle-services/pull/57)).
 - `wayle-network`: WireGuard tunnel management, by Daniel Ostrow
-  ([#8](https://github.com/wayle-rs/wayle-services/pull/8)).
+  ([#8](https://github.com/wayle-rs/wayle-services/pull/8)), with changes:
+  tunnels are updated in place instead of rebuilt, and follow saved profiles and
+  connection state; the unfinished `.conf` import is removed;
+  `WireGuard::activate` takes a tunnel.
 - Manifests: package metadata and lints are written into each crate instead of
   inherited from wayle's workspace. Dependency versions come from OkShell's
   workspace.

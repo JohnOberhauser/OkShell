@@ -151,7 +151,7 @@ impl Component for WireguardRevealedContentModel {
                         return;
                     };
 
-                    let _ = wg.activate(&connection.profile.object_path).await;
+                    let _ = wg.activate(&connection).await;
                 });
             }
             WireguardRevealedContentInput::Disconnect => {
@@ -226,17 +226,6 @@ impl Component for WireguardRevealedContentModel {
                     };
 
                     let _ = wg.delete(&connection).await;
-
-                    // delete doesn't remove the connection from the tunnels list.
-                    // Can delete this if/when wayle-services is fixed.
-                    wg.tunnels.replace(
-                        wg.tunnels
-                            .get()
-                            .iter()
-                            .filter(|tun| tun.profile.object_path != connection.profile.object_path)
-                            .cloned()
-                            .collect(),
-                    );
                 });
             }
         }
