@@ -80,6 +80,7 @@ fn get_icon_name(icon: QuickSettingsIcon) -> &'static str {
         QuickSettingsIcon::Arch => "arch-symbolic",
         QuickSettingsIcon::Fedora => "fedora-symbolic",
         QuickSettingsIcon::Hyprland => "hyprland-symbolic",
+        QuickSettingsIcon::Niri => "niri-symbolic",
         QuickSettingsIcon::Nix => "nix-symbolic",
     }
 }

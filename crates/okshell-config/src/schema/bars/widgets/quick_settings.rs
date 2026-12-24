@@ -26,6 +26,7 @@ pub enum QuickSettingsIcon {
     Nix,
     Fedora,
     Hyprland,
+    Niri,
 }
 
 impl_patch_field!(QuickSettingsIcon);
@@ -36,6 +37,7 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Arch => "Arch",
             QuickSettingsIcon::Fedora => "Fedora",
             QuickSettingsIcon::Hyprland => "Hyprland",
+            QuickSettingsIcon::Niri => "Niri",
             QuickSettingsIcon::Nix => "Nix",
         }
     }
@@ -49,6 +51,7 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Arch,
             QuickSettingsIcon::Fedora,
             QuickSettingsIcon::Hyprland,
+            QuickSettingsIcon::Niri,
             QuickSettingsIcon::Nix,
         ]
     }
@@ -58,7 +61,8 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Arch => 0,
             QuickSettingsIcon::Fedora => 1,
             QuickSettingsIcon::Hyprland => 2,
-            QuickSettingsIcon::Nix => 3,
+            QuickSettingsIcon::Niri => 3,
+            QuickSettingsIcon::Nix => 4,
         }
     }
 
@@ -67,6 +71,7 @@ impl QuickSettingsIcon {
             0 => QuickSettingsIcon::Arch,
             1 => QuickSettingsIcon::Fedora,
             2 => QuickSettingsIcon::Hyprland,
+            3 => QuickSettingsIcon::Niri,
             _ => QuickSettingsIcon::Nix,
         }
     }

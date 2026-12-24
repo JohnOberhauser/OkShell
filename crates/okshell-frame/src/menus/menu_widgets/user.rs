@@ -184,7 +184,7 @@ fn compositor_name(env: impl Fn(&str) -> Option<String>) -> String {
 
     for (key, name) in [
         ("HYPRLAND_INSTANCE_SIGNATURE", "Hyprland"),
-        ("NIRI_SOCKET", "niri"),
+        ("NIRI_SOCKET", "Niri"),
         ("SWAYSOCK", "Sway"),
     ] {
         if var(key).is_some() {
@@ -207,6 +207,7 @@ fn compositor_name(env: impl Fn(&str) -> Option<String>) -> String {
 fn compositor_icon(name: &str) -> &'static str {
     match name {
         "Hyprland" => "hyprland-symbolic",
+        "Niri" => "niri-symbolic",
         _ => "video-display-symbolic",
     }
 }
