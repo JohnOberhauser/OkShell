@@ -35,7 +35,7 @@
     </a>
 </p>
 
-OkShell is a customizable desktop shell for Hyprland. It is built in Rust using [Relm4](https://relm4.org/) and [Wayle-services](https://github.com/wayle-rs/wayle-services).
+OkShell is a customizable desktop shell for Wayland. It is built in Rust using [Relm4](https://relm4.org/) and [Wayle-services](https://github.com/wayle-rs/wayle-services).
 
 ![screenshot](/docs/public/assets/screenshot1.png)
 ![screenshot](/docs/public/assets/screenshot2.png)

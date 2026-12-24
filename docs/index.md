@@ -4,7 +4,7 @@ layout: home
 
 hero:
   name: "OkShell"
-  text: "A customizable desktop shell for Hyprland"
+  text: "A customizable desktop shell for Wayland"
   tagline: It's okay.
   image: /assets/logo.svg
   actions:

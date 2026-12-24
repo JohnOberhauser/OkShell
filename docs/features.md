@@ -141,7 +141,7 @@ Set the time between wallpapers in the wallpaper settings, and turn cycling on o
 ### Lock Screen
 
 The lockscreen shares the same wallpaper as your desktop.
-I recommend setting session lock xray to true in your hyprland config for a smooth animation when locking and unlocking.
+On Hyprland, I recommend setting session lock xray to true in your config for a smooth animation when locking and unlocking.
 
 ```
 hl.config({

@@ -1,5 +1,7 @@
 # Installation
 
+OkShell runs on Hyprland or niri. See [Compositors](/compositors) for the differences.
+
 ## Arch
 
 ### Install via the AUR
@@ -18,7 +20,6 @@ accountsservice \
 bluez \
 gtk4 \
 gtk4-layer-shell \
-hyprland \
 hyprpicker \
 libnotify \
 libpipewire \
@@ -32,6 +33,8 @@ udisks2 \
 upower \
 wf-recorder
 ```
+
+You also need a compositor, either `hyprland` or `niri`.
 
 #### Install Make Dependencies
 
