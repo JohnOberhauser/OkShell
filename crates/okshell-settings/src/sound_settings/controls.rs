@@ -11,7 +11,7 @@ use std::future::Future;
 use tracing::error;
 
 /// A dropdown whose options change at runtime.
-pub(super) struct Choice {
+pub(crate) struct Choice {
     pub widget: gtk::DropDown,
     options: Vec<String>,
     handler: SignalHandlerId,

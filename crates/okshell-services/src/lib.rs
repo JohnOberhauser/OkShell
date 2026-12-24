@@ -1,4 +1,5 @@
 pub mod audio_devices;
+mod battery;
 pub mod bluetooth_devices;
 pub mod compositor;
 pub mod media_site;
@@ -8,6 +9,7 @@ mod privacy;
 mod user;
 mod weather_retry;
 
+pub use battery::{BatteryHealth, ChargeLimitService, battery_health};
 use compositor::CompositorService;
 pub use networking::NetworkingService;
 pub use privacy::{PrivacyService, PrivacyState, SensorUsage};
@@ -95,6 +97,16 @@ pub async fn init_services(
     }
     MEDIA_SERVICE.set(media).ok();
     NETWORK_SERVICE.set(Arc::new(network)).ok();
+    // Optional: without it the battery menu has no charge limit switch.
+    match ChargeLimitService::new().await {
+        Ok(charge_limit) => {
+            CHARGE_LIMIT_SERVICE.set(charge_limit).ok();
+        }
+        Err(err) => {
+            warn!(error = %err, "battery charge limit unavailable");
+            CHARGE_LIMIT_SERVICE.set(None).ok();
+        }
+    }
     // Optional: without it the network toggle is just unavailable.
     match NetworkingService::new().await {
         Ok(networking) => {
@@ -188,6 +200,13 @@ pub async fn cava_service() -> CavaService {
         .build()
         .await
         .unwrap()
+}
+
+static CHARGE_LIMIT_SERVICE: OnceLock<Option<Arc<ChargeLimitService>>> = OnceLock::new();
+
+/// The battery charge limit, if a battery supports it.
+pub fn charge_limit_service() -> Option<Arc<ChargeLimitService>> {
+    CHARGE_LIMIT_SERVICE.get().cloned().flatten()
 }
 
 static COMPOSITOR_SERVICE: OnceLock<Arc<CompositorService>> = OnceLock::new();

@@ -1,12 +1,15 @@
 use std::rc::Rc;
 
+use okshell_common::watch;
 use okshell_i18n::t;
-use okshell_services::battery_service;
+use okshell_services::{battery_service, charge_limit_service};
 use okshell_utils::battery::{
     get_battery_icon, get_charging_battery_icon, spawn_battery_details_watcher,
 };
+use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+use tracing::warn;
 use wayle_battery::types::DeviceState;
 
 use super::level_anim::LevelAnim;
@@ -26,10 +29,17 @@ pub(crate) struct BatteryModel {
     time_title: String,
     /// `None` when there is no estimate, e.g. while fully charged.
     time_label: Option<String>,
+    limit_supported: bool,
+    limit_enabled: bool,
+    /// A change was requested and hasn't finished.
+    limit_pending: bool,
+    limit_description: String,
 }
 
 #[derive(Debug)]
-pub(crate) enum BatteryInput {}
+pub(crate) enum BatteryInput {
+    ChargeLimitToggled(bool),
+}
 
 #[derive(Debug)]
 pub(crate) enum BatteryOutput {}
@@ -39,6 +49,9 @@ pub(crate) struct BatteryInit {}
 #[derive(Debug)]
 pub(crate) enum BatteryCommandOutput {
     BatteryStateChanged,
+    ChargeLimitChanged,
+    /// The requested change was made, or if false, refused.
+    ChargeLimitSet(bool),
 }
 
 #[relm4::component(pub)]
@@ -167,6 +180,45 @@ impl Component for BatteryModel {
 
             #[local_ref]
             charge_bar -> gtk::LevelBar {},
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 12,
+                set_visible: model.limit_supported,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_hexpand: true,
+                    set_valign: gtk::Align::Center,
+
+                    gtk::Label {
+                        add_css_class: "label-medium-bold",
+                        set_label: &t!("sysinfo-battery-charge-limit"),
+                        set_xalign: 0.0,
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-small",
+                        set_label: model.limit_description.as_str(),
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                    },
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    #[watch]
+                    set_sensitive: !model.limit_pending,
+                    #[watch]
+                    #[block_signal(limit_handler)]
+                    set_active: model.limit_enabled,
+                    connect_state_set[sender] => move |_, enabled| {
+                        sender.input(BatteryInput::ChargeLimitToggled(enabled));
+                        glib::Propagation::Proceed
+                    } @limit_handler,
+                },
+            },
         }
     }
 
@@ -176,6 +228,13 @@ impl Component for BatteryModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         spawn_battery_details_watcher(&sender, || BatteryCommandOutput::BatteryStateChanged);
+
+        let charge_limit = charge_limit_service();
+        if let Some(charge_limit) = &charge_limit {
+            watch!(sender, [charge_limit.watch()], |out| {
+                let _ = out.send(BatteryCommandOutput::ChargeLimitChanged);
+            });
+        }
 
         let mut model = BatteryModel {
             charge_bar: LevelAnim::new(),
@@ -188,6 +247,13 @@ impl Component for BatteryModel {
             power_label: String::new(),
             time_title: String::new(),
             time_label: None,
+            limit_supported: charge_limit.is_some(),
+            limit_enabled: charge_limit.as_ref().is_some_and(|limit| limit.enabled()),
+            limit_pending: false,
+            limit_description: match charge_limit.and_then(|limit| limit.percent()) {
+                Some(percent) => t!("sysinfo-battery-charge-limit-percent", percent = percent),
+                None => t!("sysinfo-battery-charge-limit-description"),
+            },
         };
 
         // Fill labels and bar right away instead of waiting for the first update.
@@ -197,6 +263,31 @@ impl Component for BatteryModel {
         let widgets = view_output!();
 
         ComponentParts { model, widgets }
+    }
+
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match message {
+            BatteryInput::ChargeLimitToggled(enabled) => {
+                if let Some(charge_limit) = charge_limit_service() {
+                    self.limit_enabled = enabled;
+                    self.limit_pending = true;
+                    sender.oneshot_command(async move {
+                        let result = charge_limit.set_enabled(enabled).await;
+                        if let Err(err) = &result {
+                            warn!(error = %err, "cannot change the battery charge limit");
+                        }
+                        BatteryCommandOutput::ChargeLimitSet(result.is_ok())
+                    });
+                }
+            }
+        }
+        self.update_view(widgets, sender);
     }
 
     fn update_cmd_with_view(
@@ -210,12 +301,29 @@ impl Component for BatteryModel {
             BatteryCommandOutput::BatteryStateChanged => {
                 self.refresh();
             }
+            BatteryCommandOutput::ChargeLimitChanged => {
+                if !self.limit_pending {
+                    self.read_charge_limit();
+                }
+            }
+            BatteryCommandOutput::ChargeLimitSet(changed) => {
+                self.limit_pending = false;
+                // Put the switch back. After a change, the service may not have
+                // heard from UPower yet, so leave the switch where it is.
+                if !changed {
+                    self.read_charge_limit();
+                }
+            }
         }
         self.update_view(widgets, sender);
     }
 }
 
 impl BatteryModel {
+    fn read_charge_limit(&mut self) {
+        self.limit_enabled = charge_limit_service().is_some_and(|limit| limit.enabled());
+    }
+
     fn refresh(&mut self) {
         let battery = &battery_service().device;
 

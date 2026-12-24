@@ -593,6 +593,23 @@ user-settings-save = Save
 user-settings-saved = Saved
 user-settings-failed = The change couldn't be made.
 
+## Settings: Power page
+
+power-settings-title = Power
+power-settings-profile-section = Power profile
+power-settings-profile = Profile
+power-settings-profile-failed = The power profile couldn't be changed.
+power-settings-degraded-lap = Performance is reduced because the computer seems to be on your lap.
+power-settings-degraded-heat = Performance is reduced because the computer is close to overheating.
+power-settings-degraded = Performance is reduced right now.
+power-settings-battery-section = Battery
+power-settings-limit-failed = The charge limit couldn't be changed.
+power-settings-health = Health
+power-settings-health-value = { $percent }% of its original capacity
+power-settings-cycles = Charge cycles
+# A row about one of several batteries, e.g. "Health (BAT0)".
+power-settings-row-for-battery = { $title } ({ $battery })
+
 ## Power actions (bar buttons and quick actions)
 
 power-logout-confirm = Are you sure you want to log out?
@@ -806,6 +823,9 @@ sysinfo-battery-full = Fully charged
 # Plugged in, but held at its current level, e.g. by a charge limit.
 sysinfo-battery-not-charging = Not charging
 sysinfo-battery-unknown = Unknown
+sysinfo-battery-charge-limit = Charge limit
+sysinfo-battery-charge-limit-percent = Stops charging at { $percent }% to make the battery last longer
+sysinfo-battery-charge-limit-description = Stops charging early to make the battery last longer
 # Durations, e.g. "3h 20m" and "45m".
 sysinfo-battery-hours-minutes = { $hours }h { $minutes }m
 sysinfo-battery-minutes = { $minutes }m

@@ -8,6 +8,7 @@ use crate::menu_settings::menu_settings::{MenuSettingsInit, MenuSettingsInput, M
 use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSettingsModel};
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
+use crate::power_settings::PowerSettingsModel;
 use crate::sound_settings::sound_settings::SoundSettingsModel;
 use crate::theme_settings::theme_settings::{
     ThemeSettingsInit, ThemeSettingsInput, ThemeSettingsModel,
@@ -27,7 +28,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 12] = [
+const SECTIONS: [Section; 13] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -84,6 +85,11 @@ const SECTIONS: [Section; 12] = [
         icon: "audio-volume-high-symbolic",
     },
     Section {
+        name: "power",
+        label: || t!("power-settings-title"),
+        icon: "power-profile-balanced-symbolic",
+    },
+    Section {
         name: "user",
         label: || t!("user-settings-title"),
         icon: "user-symbolic",
@@ -106,6 +112,7 @@ pub(crate) struct SettingsWindowModel {
     network_settings_controller: Controller<NetworkSettingsModel>,
     bluetooth_settings_controller: Controller<BluetoothSettingsModel>,
     sound_settings_controller: Controller<SoundSettingsModel>,
+    power_settings_controller: Controller<PowerSettingsModel>,
     user_settings_controller: Controller<UserSettingsModel>,
     /// The sidebar buttons, by section name.
     section_buttons: Vec<(&'static str, gtk::ToggleButton)>,
@@ -218,6 +225,7 @@ impl Component for SettingsWindowModel {
             network_settings_controller: NetworkSettingsModel::builder().launch(()).detach(),
             bluetooth_settings_controller: BluetoothSettingsModel::builder().launch(()).detach(),
             sound_settings_controller: SoundSettingsModel::builder().launch(()).detach(),
+            power_settings_controller: PowerSettingsModel::builder().launch(()).detach(),
             user_settings_controller: UserSettingsModel::builder().launch(()).detach(),
             section_buttons: Vec::new(),
         };
@@ -248,6 +256,9 @@ impl Component for SettingsWindowModel {
 
             let button = sidebar_button(&(section.label)(), section.icon);
             button.set_group(group_leader.as_ref());
+            if section.name == "power" {
+                button.set_visible(PowerSettingsModel::has_content());
+            }
 
             let stack = widgets.stack.clone();
             let name = section.name;
@@ -331,6 +342,7 @@ impl SettingsWindowModel {
             "network" => self.network_settings_controller.widget().clone().upcast(),
             "bluetooth" => self.bluetooth_settings_controller.widget().clone().upcast(),
             "sound" => self.sound_settings_controller.widget().clone().upcast(),
+            "power" => self.power_settings_controller.widget().clone().upcast(),
             "user" => self.user_settings_controller.widget().clone().upcast(),
             other => unreachable!("no settings page for sidebar section {other:?}"),
         }

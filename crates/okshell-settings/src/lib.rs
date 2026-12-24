@@ -11,6 +11,7 @@ mod menu_settings;
 mod network_settings;
 mod night_light_settings;
 mod notification_settings;
+mod power_settings;
 mod reorder_list;
 mod rows;
 pub mod settings;

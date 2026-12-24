@@ -32,6 +32,11 @@ Pair new devices from the Bluetooth menu.
 
 Settings -> Sound has the output and input devices, their volume and balance, the volume and device of each app, and the modes of sound cards.
 
+### Power
+
+Settings -> Power has the power profile, the battery's health and charge limit, and tells you when the PC is being slowed down.
+It only shows what your PC supports. The charge limit is also in the battery menu.
+
 ### User
 
 Settings -> User lets you change your picture and full name.

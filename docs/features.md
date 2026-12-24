@@ -128,6 +128,10 @@ Weather Hourly Graph
 OkShell manages notifications for you.  Notifications show the app's icon and any picture that came with them, tinted to match static color schemes.  You can turn the tint off in the notification settings.
 It also warns you when your battery drops to 20%, 10% and 5%.
 
+### Battery Charge Limit
+
+On laptops that support it, the battery menu has a switch that stops charging early, usually at 80%, to make the battery last longer.  Needs UPower to support your laptop.
+
 ### OSD
 
 On screen display for volume and brightness.
