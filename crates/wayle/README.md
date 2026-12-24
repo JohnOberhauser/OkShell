@@ -26,6 +26,12 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
   ([#54](https://github.com/wayle-rs/wayle-services/pull/54)).
   Also, a timeout only applies to the notification it was set for, not to a later
   one with the same ID, and stored leftovers with a timeout of 0 are cleared once.
+- `wayle-systray`: one task owns the tray items
+  ([#34](https://github.com/wayle-rs/wayle-services/pull/34)), with changes: an
+  item's owner is looked up instead of assumed to be whoever registered it; an
+  item is removed when its app releases its name; the menu listener follows the
+  menu path; properties are read again in one call; and there are tests that run
+  against `dbus-daemon`.
 - Manifests: package metadata and lints are written into each crate instead of
   inherited from wayle's workspace. Dependency versions come from OkShell's
   workspace.

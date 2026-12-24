@@ -1,5 +1,6 @@
 use std::sync::{Arc, Weak};
 
+use futures::stream::BoxStream;
 use tokio::time::{Duration, Instant, sleep};
 use tokio_stream::StreamExt;
 use tokio_util::sync::CancellationToken;
@@ -12,7 +13,7 @@ use crate::{
     error::Error,
     proxy::{dbusmenu::DBusMenuProxy, status_notifier_item::StatusNotifierItemProxy},
     types::{
-        item::{Category, IconPixmap, Status, Tooltip},
+        item::{Category, IconPixmap, RawPixmaps, Status, Tooltip},
         menu::MenuItem,
     },
 };
@@ -40,16 +41,8 @@ impl ModelMonitoring for TrayItem {
         let path = id.path.to_string();
 
         let item_proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(service.clone())
-            .path(path.clone())
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-
-        let menu_path = self.menu_path.get().as_str().to_string();
-        let menu_proxy = DBusMenuProxy::builder(&self.zbus_connection)
             .destination(service)
-            .path(menu_path)
+            .path(path)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
@@ -58,7 +51,7 @@ impl ModelMonitoring for TrayItem {
         let weak_self = Arc::downgrade(&self);
 
         tokio::spawn(async move {
-            monitor_properties(&bus_name, weak_self, item_proxy, menu_proxy, cancel_token).await;
+            monitor_properties(&bus_name, weak_self, item_proxy, cancel_token).await;
         });
 
         Ok(())
@@ -72,7 +65,6 @@ async fn monitor_properties(
     bus_name: &str,
     weak_item: Weak<TrayItem>,
     item_proxy: StatusNotifierItemProxy<'static>,
-    menu_proxy: DBusMenuProxy<'static>,
     cancellation_token: CancellationToken,
 ) {
     let mut category_changed = item_proxy.receive_category_changed().await;
@@ -125,31 +117,37 @@ async fn monitor_properties(
         }
     };
 
-    let mut layout_updated = match menu_proxy.receive_layout_updated().await {
-        Ok(layout) => layout,
-        Err(error) => {
-            error!(error = %error, "cannot subscribe to menu layout updates");
-            return;
-        }
+    // The item was loaded before the subscriptions above, and apps often register
+    // first and fill in the rest right after. Read it again so nothing set in
+    // between is missed.
+    let Some(tray_item) = weak_item.upgrade() else {
+        return;
     };
-
-    let mut items_properties_updated = match menu_proxy.receive_items_properties_updated().await {
-        Ok(stream) => stream,
-        Err(error) => {
-            error!(error = %error, "cannot subscribe to menu items properties updates");
-            return;
-        }
+    let mut menu = tokio::select! {
+        () = cancellation_token.cancelled() => return,
+        menu = async {
+            resync_properties(&item_proxy, &tray_item).await;
+            MenuWatch::new(&item_proxy, &tray_item).await
+        } => match menu {
+            Ok(menu) => menu,
+            Err(error) => {
+                error!(error = %error, "cannot subscribe to menu updates");
+                return;
+            }
+        },
     };
+    drop(tray_item);
 
-    let mut new_icon_has_name_property = true;
-    let mut menu_dirty = false;
-    let menu_debounce = sleep(MENU_DEBOUNCE);
+    // Fetch the menu again too, for the same reason.
+    let mut menu_dirty = true;
+    let menu_debounce = sleep(Duration::ZERO);
     tokio::pin!(menu_debounce);
 
     loop {
         let Some(tray_item) = weak_item.upgrade() else {
             return;
         };
+        let mut menu_moved = false;
 
         tokio::select! {
             _ = cancellation_token.cancelled() => {
@@ -161,14 +159,14 @@ async fn monitor_properties(
                 debug!("menu debounce fired, fetching layout");
                 menu_dirty = false;
 
-                match menu_proxy.get_layout(0, -1, vec![]).await {
+                match menu.proxy.get_layout(0, -1, vec![]).await {
                     Ok(layout) => {
                         let menu_item = MenuItem::from(layout);
                         tray_item.menu.set(Some(menu_item));
                     }
                     Err(error) => {
                         tray_item.menu.set(None);
-                        error!(error = %error, "cannot update menu layout");
+                        debug!(error = %error, "cannot update menu layout");
                     }
                 }
             }
@@ -283,10 +281,8 @@ async fn monitor_properties(
                 }
             }
 
-            Some(change) = menu_changed.next() => {
-                if let Ok(new_menu_path) = change.get().await {
-                    tray_item.menu_path.set(new_menu_path);
-                }
+            Some(_) = menu_changed.next() => {
+                menu_moved = true;
             }
 
             Some(change) = icon_theme_path_changed.next() => {
@@ -301,44 +297,18 @@ async fn monitor_properties(
             }
 
             Some(_) = new_menu.next() => {
-                debug!("new_menu signal received, scheduling debounced refresh");
-                menu_dirty = true;
-                menu_debounce.as_mut().reset(Instant::now() + MENU_DEBOUNCE);
+                menu_moved = true;
             }
 
-            Some(_) = layout_updated.next() => {
-                debug!("layout_updated signal received, scheduling debounced refresh");
-                menu_dirty = true;
-                menu_debounce.as_mut().reset(Instant::now() + MENU_DEBOUNCE);
-            }
-
-            Some(_) = items_properties_updated.next() => {
-                debug!("items_properties_updated signal received, scheduling debounced refresh");
+            Some(()) = menu.updates.next() => {
+                debug!("menu update received, scheduling debounced refresh");
                 menu_dirty = true;
                 menu_debounce.as_mut().reset(Instant::now() + MENU_DEBOUNCE);
             }
 
             Some(_) = new_icon.next() => {
                 debug!("NewIcon signal received");
-                if new_icon_has_name_property {
-                    match item_proxy.icon_name().await {
-                        Ok(name) => {
-                            let icon_name = if name.is_empty() { None } else { Some(name) };
-                            tray_item.icon_name.set(icon_name);
-                        }
-                        Err(error) => {
-                            if is_unknown_property_error(&error) {
-                                debug!("IconName property is unsupported for this tray item; skipping future refreshes");
-                                new_icon_has_name_property = false;
-                                tray_item.icon_name.set(None);
-                            }
-                        }
-                    }
-                }
-                if let Ok(pixmaps) = item_proxy.icon_pixmap().await {
-                    let pixmaps: Vec<IconPixmap> = pixmaps.into_iter().map(Into::into).collect();
-                    tray_item.icon_pixmap.set(pixmaps);
-                }
+                refresh_icon(&item_proxy, &tray_item).await;
             }
 
             Some(_) = new_attention_icon.next() => {
@@ -370,5 +340,144 @@ async fn monitor_properties(
                 break;
             }
         }
+
+        if menu_moved {
+            debug!("menu changed, scheduling debounced refresh");
+            if let Ok(path) = item_proxy.menu().await
+                && path != tray_item.menu_path.get()
+            {
+                tray_item.menu_path.set(path);
+                match MenuWatch::new(&item_proxy, &tray_item).await {
+                    Ok(new_menu) => menu = new_menu,
+                    Err(error) => error!(error = %error, "cannot subscribe to menu updates"),
+                }
+            }
+            menu_dirty = true;
+            menu_debounce.as_mut().reset(Instant::now() + MENU_DEBOUNCE);
+        }
+    }
+}
+
+/// The menu at an item's current menu path.
+struct MenuWatch {
+    proxy: DBusMenuProxy<'static>,
+    /// Emits when the layout or any menu item changes.
+    updates: BoxStream<'static, ()>,
+}
+
+impl MenuWatch {
+    async fn new(
+        item_proxy: &StatusNotifierItemProxy<'static>,
+        tray_item: &TrayItem,
+    ) -> zbus::Result<Self> {
+        let inner = item_proxy.inner();
+        let proxy = DBusMenuProxy::builder(inner.connection())
+            .destination(inner.destination().to_owned())
+            .path(tray_item.menu_path.get())
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await?;
+        let layout = proxy.receive_layout_updated().await?.map(|_| ());
+        let properties = proxy.receive_items_properties_updated().await?.map(|_| ());
+
+        Ok(Self {
+            proxy,
+            updates: Box::pin(layout.merge(properties)),
+        })
+    }
+}
+
+fn filter_empty(value: String) -> Option<String> {
+    if value.is_empty() { None } else { Some(value) }
+}
+
+fn convert_pixmaps(pixmaps: RawPixmaps) -> Vec<IconPixmap> {
+    pixmaps.into_iter().map(Into::into).collect()
+}
+
+/// A proxy that has just read all properties in one call.
+///
+/// Some apps, like ones using libappindicator, only include certain properties
+/// when all are read at once, and claim not to have them when asked for one.
+async fn read_all(
+    item_proxy: &StatusNotifierItemProxy<'static>,
+) -> zbus::Result<StatusNotifierItemProxy<'static>> {
+    let inner = item_proxy.inner();
+    StatusNotifierItemProxy::builder(inner.connection())
+        .destination(inner.destination().to_owned())
+        .path(inner.path().to_owned())
+        .cache_properties(CacheProperties::Yes)
+        .build()
+        .await
+}
+
+/// Reads every property again. One that can't be read keeps its value.
+#[allow(clippy::cognitive_complexity)]
+async fn resync_properties(item_proxy: &StatusNotifierItemProxy<'static>, tray_item: &TrayItem) {
+    let Ok(proxy) = read_all(item_proxy).await else {
+        return;
+    };
+
+    if let Ok(value) = proxy.id().await {
+        tray_item.id.set(value);
+    }
+    if let Ok(value) = proxy.title().await {
+        tray_item.title.set(value);
+    }
+    if let Ok(value) = proxy.category().await {
+        tray_item.category.set(Category::from(value.as_str()));
+    }
+    if let Ok(value) = proxy.status().await {
+        tray_item.status.set(Status::from(value.as_str()));
+    }
+    if let Ok(value) = proxy.window_id().await {
+        tray_item.window_id.set(value);
+    }
+    if let Ok(value) = proxy.item_is_menu().await {
+        tray_item.item_is_menu.set(value);
+    }
+    if let Ok(value) = proxy.icon_theme_path().await {
+        tray_item.icon_theme_path.set(filter_empty(value));
+    }
+    if let Ok(value) = proxy.tool_tip().await {
+        tray_item.tooltip.set(Tooltip::from(value));
+    }
+    if let Ok(value) = proxy.menu().await {
+        tray_item.menu_path.set(value);
+    }
+    if let Ok(value) = proxy.overlay_icon_name().await {
+        tray_item.overlay_icon_name.set(filter_empty(value));
+    }
+    if let Ok(value) = proxy.overlay_icon_pixmap().await {
+        tray_item.overlay_icon_pixmap.set(convert_pixmaps(value));
+    }
+    if let Ok(value) = proxy.attention_icon_name().await {
+        tray_item.attention_icon_name.set(filter_empty(value));
+    }
+    if let Ok(value) = proxy.attention_icon_pixmap().await {
+        tray_item.attention_icon_pixmap.set(convert_pixmaps(value));
+    }
+    if let Ok(value) = proxy.attention_movie_name().await {
+        tray_item.attention_movie_name.set(filter_empty(value));
+    }
+    set_icon(&proxy, tray_item).await;
+}
+
+/// Reads the icon again after a `NewIcon` signal.
+async fn refresh_icon(item_proxy: &StatusNotifierItemProxy<'static>, tray_item: &TrayItem) {
+    if let Ok(proxy) = read_all(item_proxy).await {
+        set_icon(&proxy, tray_item).await;
+    }
+}
+
+async fn set_icon(proxy: &StatusNotifierItemProxy<'static>, tray_item: &TrayItem) {
+    match proxy.icon_name().await {
+        Ok(name) => tray_item.icon_name.set(filter_empty(name)),
+        // The app only has a pixmap.
+        Err(error) if is_unknown_property_error(&error) => tray_item.icon_name.set(None),
+        Err(_) => {}
+    }
+    if let Ok(pixmaps) = proxy.icon_pixmap().await {
+        tray_item.icon_pixmap.set(convert_pixmaps(pixmaps));
     }
 }

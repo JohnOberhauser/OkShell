@@ -13,7 +13,7 @@ use std::sync::Arc;
 use wayle_systray::core::item::TrayItem;
 
 pub(crate) struct SystemTrayModel {
-    dynamic_box: Controller<DynamicBoxModel<Arc<TrayItem>, String>>,
+    dynamic_box: Controller<DynamicBoxModel<Arc<TrayItem>, usize>>,
     revealed: bool,
     orientation: Orientation,
     reversed: bool,
@@ -100,8 +100,10 @@ impl Component for SystemTrayModel {
     ) -> ComponentParts<Self> {
         Self::spawn_system_tray_watcher(&sender);
 
-        let factory = DynamicBoxFactory::<Arc<TrayItem>, String> {
-            id: Box::new(|item| item.id.get()),
+        let factory = DynamicBoxFactory::<Arc<TrayItem>, usize> {
+            // Not the item's own ID: apps can share one, and an app that restarts
+            // keeps it but is a new item.
+            id: Box::new(|item| Arc::as_ptr(item) as usize),
             create: Box::new(move |item| {
                 let controller: Controller<SystemTrayItemModel> =
                     SystemTrayItemModel::builder().launch(item.clone()).detach();
@@ -120,19 +122,18 @@ impl Component for SystemTrayModel {
             (_, true) => RevealerTransitionType::SwingLeft,
         };
 
-        let dynamic: Controller<DynamicBoxModel<Arc<TrayItem>, String>> =
-            DynamicBoxModel::builder()
-                .launch(DynamicBoxInit {
-                    factory,
-                    orientation: params.orientation,
-                    spacing: 0,
-                    transition_type,
-                    transition_duration_ms: 200,
-                    reverse: false,
-                    retain_entries: false,
-                    allow_drag_and_drop: false,
-                })
-                .detach();
+        let dynamic: Controller<DynamicBoxModel<Arc<TrayItem>, usize>> = DynamicBoxModel::builder()
+            .launch(DynamicBoxInit {
+                factory,
+                orientation: params.orientation,
+                spacing: 0,
+                transition_type,
+                transition_duration_ms: 200,
+                reverse: false,
+                retain_entries: false,
+                allow_drag_and_drop: false,
+            })
+            .detach();
 
         let model = SystemTrayModel {
             dynamic_box: dynamic,

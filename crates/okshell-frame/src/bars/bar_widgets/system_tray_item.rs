@@ -1,3 +1,4 @@
+use okshell_common::watch;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, Sender, gtk, gtk::gdk, gtk::glib};
 use std::sync::Arc;
@@ -19,9 +20,14 @@ pub(crate) enum SystemTrayItemInput {
 #[derive(Debug)]
 pub(crate) enum SystemTrayItemOutput {}
 
+#[derive(Debug)]
+pub(crate) enum SystemTrayItemCommandOutput {
+    IconChanged,
+}
+
 #[relm4::component(pub)]
 impl Component for SystemTrayItemModel {
-    type CommandOutput = ();
+    type CommandOutput = SystemTrayItemCommandOutput;
     type Input = SystemTrayItemInput;
     type Output = SystemTrayItemOutput;
     type Init = Arc<TrayItem>;
@@ -59,6 +65,18 @@ impl Component for SystemTrayItemModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        watch!(
+            sender,
+            [
+                params.icon_name.watch(),
+                params.icon_pixmap.watch(),
+                params.icon_theme_path.watch()
+            ],
+            |out| {
+                let _ = out.send(SystemTrayItemCommandOutput::IconChanged);
+            }
+        );
+
         let model = SystemTrayItemModel {
             tray_item: params,
             popover: None,
@@ -95,6 +113,18 @@ impl Component for SystemTrayItemModel {
                 popover.popup();
                 self.popover = Some(popover);
             }
+        }
+    }
+
+    fn update_cmd_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::CommandOutput,
+        _sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match message {
+            SystemTrayItemCommandOutput::IconChanged => self.update_icon(&widgets.image),
         }
     }
 

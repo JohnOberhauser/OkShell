@@ -93,11 +93,13 @@ pub mod dbus;
 mod discovery;
 /// Error types.
 pub mod error;
-mod events;
 mod monitoring;
 mod proxy;
+mod registrar;
 /// Main service implementation.
 pub mod service;
+#[cfg(test)]
+mod tests;
 /// SNI and DBusMenu protocol types.
 pub mod types;
 mod watcher;
