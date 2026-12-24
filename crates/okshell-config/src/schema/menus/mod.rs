@@ -69,6 +69,7 @@ impl Default for Menus {
                             MenuWidget::Bluetooth(BluetoothMenuWidgetConfig::default()),
                             MenuWidget::AudioOutput(AudioOutputMenuWidgetConfig::default()),
                             MenuWidget::AudioInput(AudioInputMenuWidgetConfig::default()),
+                            MenuWidget::Brightness,
                             MenuWidget::PowerProfiles(PowerProfilesMenuWidgetConfig::default()),
                         ],
                         spacing: 10,
