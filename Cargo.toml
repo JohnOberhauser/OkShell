@@ -71,7 +71,7 @@ memmap2 = "0.9.12"
 niri-ipc = "=26.4.0"
 nix = { version = "0.32.0", features = ["signal", "user"] }
 notify = "9.0.1"
-notify-rust = "4.19.0"
+notify-rust = "4.19.1"
 okshell-auth = { path = "crates/okshell-auth" }
 okshell-bluetooth = { path = "crates/okshell-bluetooth" }
 okshell-cache = { path = "crates/okshell-cache" }
@@ -114,14 +114,14 @@ rodio = { version = "0.23.0", default-features = false, features = [
     "playback",
 ] }
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
-rustix = { version = "1.1.6", features = ["shm", "fs"] }
+rustix = { version = "1.1.7", features = ["shm", "fs"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 serde_yaml = "0.9.34"
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 time = { version = "0.3.55", features = ["local-offset", "formatting"] }
-tokio = { version = "1.54.2", features = ["full"] }
+tokio = { version = "1.55.0", features = ["full"] }
 tokio-stream = "0.1.19"
 tokio-util = "0.7.20"
 tracing = "0.1.45"
@@ -147,5 +147,5 @@ wayle-power-profiles = "0.1.4"
 wayle-sysinfo = { git = "https://github.com/JohnOberhauser/wayle-services.git", branch = "disks" }
 wayle-systray = { version = "0.1.5", features = ["adapter-gtk"] }
 wayle-weather = "0.1.2"
-zbus = "6.7.0"
+zbus = "6.8.0"
 zvariant = "5.15.1"
