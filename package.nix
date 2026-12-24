@@ -25,6 +25,7 @@
   power-profiles-daemon,
   upower,
   wf-recorder,
+  wl-clipboard,
 }:
 
 rustPlatform.buildRustPackage rec {
@@ -83,6 +84,7 @@ rustPlatform.buildRustPackage rec {
     power-profiles-daemon
     upower
     wf-recorder
+    wl-clipboard
   ];
 
   # okshell-gamma's doctests fail to link glib in the Nix test sandbox.
@@ -103,7 +105,7 @@ rustPlatform.buildRustPackage rec {
   '';
 
   meta = {
-    description = "A customizable shell for Hyprland and niri";
+    description = "A customizable shell for Wayland";
     homepage = "https://github.com/JohnOberhauser/OkShell";
     license = lib.licenses.gpl3Only;
     platforms = lib.platforms.linux;

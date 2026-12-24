@@ -31,7 +31,8 @@ pipewire-alsa \
 power-profiles-daemon \
 udisks2 \
 upower \
-wf-recorder
+wf-recorder \
+wl-clipboard
 ```
 
 You also need a compositor, either `hyprland` or `niri`.

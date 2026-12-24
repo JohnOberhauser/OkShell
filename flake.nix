@@ -1,5 +1,5 @@
 {
-  description = "OkShell — a customizable shell for Hyprland and niri";
+  description = "OkShell — a customizable shell for Wayland";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
