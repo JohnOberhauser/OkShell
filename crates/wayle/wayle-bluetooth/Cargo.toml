@@ -20,6 +20,9 @@ wayle-core.workspace = true
 wayle-traits.workspace = true
 zbus.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["full"] }
+
 [lints.clippy]
 cognitive_complexity = "warn"
 expect_used = "deny"

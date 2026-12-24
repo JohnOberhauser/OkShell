@@ -86,6 +86,7 @@
 //! Device-level: `connect()`, `disconnect()`, `pair()`, `forget()`
 
 mod agent;
+mod bluez;
 /// Bluetooth domain models for adapters and devices.
 pub mod core;
 mod discovery;
@@ -93,6 +94,8 @@ mod error;
 mod monitoring;
 mod proxy;
 mod service;
+#[cfg(test)]
+mod tests;
 /// BlueZ type definitions for adapter/device properties.
 pub mod types;
 

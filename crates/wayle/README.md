@@ -41,6 +41,9 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
 - `wayle-audio`: the PulseAudio main loop no longer holds an `AsyncFd` while
   running callbacks, which may close its fd.
 - `wayle-cava`: bindgen's `runtime` feature is off, as it breaks `pam-sys`.
+- `wayle-bluetooth`: the service starts without BlueZ, and when BlueZ stops or
+  restarts, it loads the adapters and devices again and registers its pairing
+  agent again.
 - `wayle-weather`: `WeatherService::retry`; location lookups are retried like
   forecasts; requests time out; a replaced polling task no longer overwrites the
   status of its replacement.

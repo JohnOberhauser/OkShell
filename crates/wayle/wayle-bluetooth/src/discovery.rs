@@ -18,6 +18,7 @@ use super::{
     types::{ADAPTER_INTERFACE, BLUEZ_SERVICE, DEVICE_INTERFACE, ServiceNotification},
 };
 
+#[derive(Default)]
 pub(crate) struct BluetoothDiscovery {
     pub adapters: Vec<Arc<Adapter>>,
     pub primary_adapter: Option<Arc<Adapter>>,

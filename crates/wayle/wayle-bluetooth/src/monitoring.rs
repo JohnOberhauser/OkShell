@@ -1,14 +1,16 @@
 use std::sync::Arc;
 
 use futures::StreamExt;
-use tokio::sync::broadcast;
+use tokio::sync::{Mutex, broadcast};
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 use wayle_core::{Property, PropertyStream, ROOT_PATH, remove_and_cancel};
 use wayle_traits::{Reactive, ServiceMonitoring};
 use zbus::{Connection, OwnedObjectPath, fdo::ObjectManagerProxy};
 
 use super::{
+    agent,
+    bluez::BluezOwner,
     core::{
         adapter::{Adapter, LiveAdapterParams},
         device::{Device, LiveDeviceParams},
@@ -17,6 +19,7 @@ use super::{
     service::BluetoothService,
     types::{
         ADAPTER_INTERFACE, BATTERY_INTERFACE, BLUEZ_SERVICE, DEVICE_INTERFACE, ServiceNotification,
+        agent::{PairingRequest, PairingResponder},
     },
 };
 use crate::proxy::battery::Battery1Proxy;
@@ -28,9 +31,17 @@ impl ServiceMonitoring for BluetoothService {
         let object_manager =
             ObjectManagerProxy::new(&self.zbus_connection, BLUEZ_SERVICE, ROOT_PATH).await?;
 
+        monitor_agent(
+            &self.zbus_connection,
+            self.bluez_owner.clone(),
+            self.cancellation_token.child_token(),
+            &self.pairing_responder,
+            &self.pairing_request,
+        );
         monitor_devices(
             &self.zbus_connection,
             &object_manager,
+            self.bluez_owner.clone(),
             self.cancellation_token.child_token(),
             &self.devices,
             &self.notifier_tx,
@@ -39,6 +50,7 @@ impl ServiceMonitoring for BluetoothService {
         monitor_adapters(
             &self.zbus_connection,
             &object_manager,
+            self.bluez_owner.clone(),
             self.cancellation_token.child_token(),
             &self.adapters,
         )
@@ -72,15 +84,69 @@ impl ServiceMonitoring for BluetoothService {
         Ok(())
     }
 }
+
+/// Registers the pairing agent again when BlueZ restarts, which also ends any
+/// pairing that was under way.
+fn monitor_agent(
+    connection: &Connection,
+    mut bluez_owner: BluezOwner,
+    cancellation_token: CancellationToken,
+    pairing_responder: &Arc<Mutex<Option<PairingResponder>>>,
+    pairing_request: &Property<Option<PairingRequest>>,
+) {
+    let connection = connection.clone();
+    let pairing_responder = pairing_responder.clone();
+    let pairing_request = pairing_request.clone();
+
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = cancellation_token.cancelled() => {
+                    debug!("Bluetooth agent monitoring cancelled");
+                    return;
+                }
+                Ok(()) = bluez_owner.changed() => {
+                    let running = bluez_owner.borrow_and_update().is_some();
+                    *pairing_responder.lock().await = None;
+                    pairing_request.set(None);
+                    if running && let Err(error) = agent::register(&connection).await {
+                        warn!(error = %error, "cannot register Bluetooth pairing agent");
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// The objects BlueZ has with an interface.
+async fn object_paths(
+    object_manager: &ObjectManagerProxy<'_>,
+    interface: &str,
+) -> Vec<OwnedObjectPath> {
+    match object_manager.get_managed_objects().await {
+        Ok(objects) => objects
+            .into_iter()
+            .filter(|(_, interfaces)| interfaces.contains_key(interface))
+            .map(|(path, _)| path)
+            .collect(),
+        Err(error) => {
+            warn!(error = %error, "cannot load Bluetooth objects");
+            Vec::new()
+        }
+    }
+}
+
 async fn monitor_devices(
     connection: &Connection,
-    object_manager: &ObjectManagerProxy<'_>,
+    object_manager: &ObjectManagerProxy<'static>,
+    mut bluez_owner: BluezOwner,
     cancellation_token: CancellationToken,
     devices: &Property<Vec<Arc<Device>>>,
     notifier_tx: &broadcast::Sender<ServiceNotification>,
 ) -> Result<(), Error> {
     let mut interfaces_added = object_manager.receive_interfaces_added().await?;
     let mut interfaces_removed = object_manager.receive_interfaces_removed().await?;
+    let object_manager = object_manager.clone();
     let devices_prop = devices.clone();
     let connection = connection.clone();
     let notifier_tx = notifier_tx.clone();
@@ -88,6 +154,8 @@ async fn monitor_devices(
     tokio::spawn(async move {
         loop {
             tokio::select! {
+                // What a stopped BlueZ still sent comes before it stopping.
+                biased;
                 _ = cancellation_token.cancelled() => {
                     debug!("Bluetooth 'devices' monitoring cancelled");
                     return;
@@ -137,6 +205,28 @@ async fn monitor_devices(
                         handle_device_battery_removed(&devices_prop, object_path);
                     }
                 }
+                Ok(()) = bluez_owner.changed() => {
+                    let running = bluez_owner.borrow_and_update().is_some();
+                    for device in devices_prop.get() {
+                        if let Some(token) = &device.cancellation_token {
+                            token.cancel();
+                        }
+                    }
+                    devices_prop.set(Vec::new());
+                    if running {
+                        for path in object_paths(&object_manager, DEVICE_INTERFACE).await {
+                            handle_device_added(
+                                &connection,
+                                cancellation_token.child_token(),
+                                &devices_prop,
+                                path,
+                                &notifier_tx,
+                            )
+                            .await;
+                        }
+                    }
+                    let _ = notifier_tx.send(ServiceNotification::DeviceConnectionChanged);
+                }
             }
         }
     });
@@ -146,19 +236,23 @@ async fn monitor_devices(
 
 async fn monitor_adapters(
     connection: &Connection,
-    object_manager: &ObjectManagerProxy<'_>,
+    object_manager: &ObjectManagerProxy<'static>,
+    mut bluez_owner: BluezOwner,
     cancellation_token: CancellationToken,
     adapters: &Property<Vec<Arc<Adapter>>>,
 ) -> Result<(), Error> {
     let mut interfaces_added = object_manager.receive_interfaces_added().await?;
     let mut interfaces_removed = object_manager.receive_interfaces_removed().await?;
 
+    let object_manager = object_manager.clone();
     let adapters_prop = adapters.clone();
     let connection = connection.clone();
 
     tokio::spawn(async move {
         loop {
             tokio::select! {
+                // What a stopped BlueZ still sent comes before it stopping.
+                biased;
                 _ = cancellation_token.cancelled() => {
                     debug!("Bluetooth 'adapter' monitoring cancelled");
                     return;
@@ -190,6 +284,26 @@ async fn monitor_adapters(
                     let object_path: OwnedObjectPath = args.object_path.into();
                     remove_and_cancel!(adapters_prop, object_path);
                 }
+                Ok(()) = bluez_owner.changed() => {
+                    let running = bluez_owner.borrow_and_update().is_some();
+                    for adapter in adapters_prop.get() {
+                        if let Some(token) = &adapter.cancellation_token {
+                            token.cancel();
+                        }
+                    }
+                    adapters_prop.set(Vec::new());
+                    if running {
+                        for path in object_paths(&object_manager, ADAPTER_INTERFACE).await {
+                            handle_adapter_added(
+                                &connection,
+                                cancellation_token.child_token(),
+                                &adapters_prop,
+                                path,
+                            )
+                            .await;
+                        }
+                    }
+                }
             }
         }
     });
@@ -216,8 +330,14 @@ async fn monitor_primary_adapter(
                 Some(adapters) = adapters_stream.next() => {
                     let current_primary = primary_adapter_prop.get();
 
-                    let new_primary = select_primary_adapter(current_primary, &adapters);
-                    primary_adapter_prop.set(new_primary);
+                    let new_primary = select_primary_adapter(current_primary.clone(), &adapters);
+                    // `set` would keep the old one if the paths are the same, but after
+                    // a restart of BlueZ that one is no longer updated.
+                    if new_primary.as_ref().map(Arc::as_ptr)
+                        != current_primary.as_ref().map(Arc::as_ptr)
+                    {
+                        primary_adapter_prop.replace(new_primary);
+                    }
                 }
             }
         }
@@ -238,12 +358,13 @@ fn select_primary_adapter(
         return find_best_adapter(adapters);
     };
 
-    if !adapters
+    let Some(current) = adapters
         .iter()
-        .any(|a| a.object_path == current.object_path)
-    {
+        .find(|a| a.object_path == current.object_path)
+        .cloned()
+    else {
         return find_best_adapter(adapters);
-    }
+    };
 
     if current.powered.get() {
         return Some(current);

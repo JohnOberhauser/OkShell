@@ -1,9 +1,25 @@
 pub(crate) mod event_processor;
 pub(crate) mod providers;
-use tokio::sync::{mpsc::UnboundedSender, oneshot};
-use zbus::{OwnedObjectPath, fdo, interface};
 
-use super::types::agent::AgentEvent;
+use tokio::sync::{mpsc::UnboundedSender, oneshot};
+use zbus::{Connection, ObjectPath, OwnedObjectPath, fdo, interface};
+
+use super::types::agent::{AgentCapability, AgentEvent};
+use crate::{Error, proxy::agent_manager::AgentManager1Proxy};
+
+pub(crate) const AGENT_PATH: &str = "/com/wayle/BluetoothAgent";
+
+/// Tells BlueZ to send pairing requests to the agent. Needed again each time BlueZ
+/// starts.
+pub(crate) async fn register(connection: &Connection) -> Result<(), Error> {
+    let path =
+        ObjectPath::try_from(AGENT_PATH).map_err(|err| Error::AgentRegistration(Box::new(err)))?;
+    AgentManager1Proxy::new(connection)
+        .await?
+        .register_agent(&path, &AgentCapability::DisplayYesNo.to_string())
+        .await?;
+    Ok(())
+}
 
 pub(crate) struct BluetoothAgent {
     pub service_tx: UnboundedSender<AgentEvent>,

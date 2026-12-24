@@ -6,13 +6,13 @@ use tokio::{
     time::sleep,
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{error, instrument};
+use tracing::{error, instrument, warn};
 use wayle_core::Property;
 use wayle_traits::{Reactive, ServiceMonitoring};
 use zbus::{Connection, OwnedObjectPath};
 
 use super::{
-    agent::{BluetoothAgent, event_processor, providers},
+    agent::{self, BluetoothAgent, event_processor, providers},
     core::{
         adapter::{Adapter, AdapterParams, LiveAdapterParams},
         device::{Device, DeviceParams, LiveDeviceParams},
@@ -24,9 +24,9 @@ use super::{
 };
 use crate::{
     Error,
+    bluez::{self, BluezOwner},
     discovery::BluetoothDiscovery,
-    proxy::agent_manager::AgentManager1Proxy,
-    types::agent::{AgentCapability, AgentEvent},
+    types::agent::AgentEvent,
 };
 
 /// Bluetooth connectivity via BlueZ D-Bus.
@@ -43,6 +43,8 @@ pub struct BluetoothService {
     pub(crate) notifier_tx: broadcast::Sender<ServiceNotification>,
     #[debug(skip)]
     pub(crate) pairing_responder: Arc<Mutex<Option<PairingResponder>>>,
+    #[debug(skip)]
+    pub(crate) bluez_owner: BluezOwner,
 
     /// All Bluetooth adapters on the system (live).
     pub adapters: Property<Vec<Arc<Adapter>>>,
@@ -67,13 +69,18 @@ impl BluetoothService {
     /// Establishes D-Bus connection, discovers available adapters,
     /// and initializes monitoring for device and adapter changes.
     ///
+    /// BlueZ doesn't have to be running: the service is empty until it is.
+    ///
     /// # Errors
     /// Returns error if D-Bus connection fails or service initialization fails.
     pub async fn new() -> Result<Self, Error> {
         let connection = Connection::system()
             .await
             .map_err(|err| Error::ServiceInitialization(Box::new(err)))?;
+        Self::new_on(connection).await
+    }
 
+    pub(crate) async fn new_on(connection: Connection) -> Result<Self, Error> {
         let cancellation_token = CancellationToken::new();
 
         let (notifier_tx, _) = broadcast::channel::<ServiceNotification>(100);
@@ -82,16 +89,32 @@ impl BluetoothService {
         let agent = BluetoothAgent {
             service_tx: agent_tx.clone(),
         };
-        let agent_path = OwnedObjectPath::try_from("/com/wayle/BluetoothAgent")
-            .map_err(|err| Error::AgentRegistration(Box::new(err)))?;
-
-        connection.object_server().at(&agent_path, agent).await?;
-
-        let agent_manager = AgentManager1Proxy::new(&connection).await?;
-        agent_manager
-            .register_agent(&agent_path, &AgentCapability::DisplayYesNo.to_string())
+        connection
+            .object_server()
+            .at(agent::AGENT_PATH, agent)
             .await?;
 
+        let bluez_owner = bluez::watch_owner(&connection, cancellation_token.child_token()).await?;
+        let running = bluez_owner.borrow().is_some();
+
+        // If either of these fails because BlueZ just stopped, they are done again
+        // when it's back.
+        let mut discovery = BluetoothDiscovery::default();
+        if running {
+            if let Err(error) = agent::register(&connection).await {
+                warn!(error = %error, "cannot register Bluetooth pairing agent");
+            }
+            match BluetoothDiscovery::new(
+                &connection,
+                cancellation_token.child_token(),
+                &notifier_tx,
+            )
+            .await
+            {
+                Ok(found) => discovery = found,
+                Err(error) => warn!(error = %error, "cannot load Bluetooth devices"),
+            }
+        }
         let BluetoothDiscovery {
             adapters,
             primary_adapter,
@@ -99,12 +122,12 @@ impl BluetoothService {
             available,
             enabled,
             connected,
-        } = BluetoothDiscovery::new(&connection, cancellation_token.child_token(), &notifier_tx)
-            .await?;
+        } = discovery;
 
         let service = Self {
             notifier_tx,
             pairing_responder: Arc::new(Mutex::new(None)),
+            bluez_owner,
             zbus_connection: connection.clone(),
             cancellation_token: cancellation_token.clone(),
             adapters: Property::new(adapters),
