@@ -816,6 +816,8 @@ sysinfo-battery-charge-rate = Charge rate:
 sysinfo-battery-power = Power:
 sysinfo-battery-time-left = Time left:
 sysinfo-battery-time-to-full = Until full:
+# How much the battery holds compared to when it was new, e.g. "Health: 87%".
+sysinfo-battery-health = Health:
 sysinfo-battery-charging = Charging
 sysinfo-battery-discharging = Discharging
 sysinfo-battery-empty = Empty

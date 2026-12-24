@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use okshell_common::watch;
 use okshell_i18n::t;
-use okshell_services::{battery_service, charge_limit_service};
+use okshell_services::{BatteryHealth, battery_health, battery_service, charge_limit_service};
 use okshell_utils::battery::{
     get_battery_icon, get_charging_battery_icon, spawn_battery_details_watcher,
 };
@@ -29,6 +29,8 @@ pub(crate) struct BatteryModel {
     time_title: String,
     /// `None` when there is no estimate, e.g. while fully charged.
     time_label: Option<String>,
+    /// `None` when it isn't known.
+    health_label: Option<String>,
     limit_supported: bool,
     limit_enabled: bool,
     /// A change was requested and hasn't finished.
@@ -38,6 +40,8 @@ pub(crate) struct BatteryModel {
 
 #[derive(Debug)]
 pub(crate) enum BatteryInput {
+    /// Health isn't watched, so it's read when the widget shows.
+    ReadHealth,
     ChargeLimitToggled(bool),
 }
 
@@ -52,6 +56,7 @@ pub(crate) enum BatteryCommandOutput {
     ChargeLimitChanged,
     /// The requested change was made, or if false, refused.
     ChargeLimitSet(bool),
+    HealthRead(Vec<BatteryHealth>),
 }
 
 #[relm4::component(pub)]
@@ -69,6 +74,7 @@ impl Component for BatteryModel {
             set_class_active: ("low", model.low),
             #[watch]
             set_visible: model.present,
+            connect_map => BatteryInput::ReadHealth,
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
             set_hexpand: true,
@@ -178,6 +184,25 @@ impl Component for BatteryModel {
                 },
             },
 
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_hexpand: true,
+                #[watch]
+                set_visible: model.health_label.is_some(),
+
+                gtk::Label {
+                    add_css_class: "label-medium-bold",
+                    set_label: &t!("sysinfo-battery-health"),
+                    set_margin_end: 12,
+                },
+
+                gtk::Label {
+                    add_css_class: "label-medium",
+                    #[watch]
+                    set_label: model.health_label.as_deref().unwrap_or_default(),
+                },
+            },
+
             #[local_ref]
             charge_bar -> gtk::LevelBar {},
 
@@ -247,6 +272,7 @@ impl Component for BatteryModel {
             power_label: String::new(),
             time_title: String::new(),
             time_label: None,
+            health_label: None,
             limit_supported: charge_limit.is_some(),
             limit_enabled: charge_limit.as_ref().is_some_and(|limit| limit.enabled()),
             limit_pending: false,
@@ -273,6 +299,14 @@ impl Component for BatteryModel {
         _root: &Self::Root,
     ) {
         match message {
+            BatteryInput::ReadHealth => {
+                sender.oneshot_command(async {
+                    BatteryCommandOutput::HealthRead(battery_health().await.unwrap_or_else(|err| {
+                        warn!(error = %err, "cannot read battery health");
+                        Vec::new()
+                    }))
+                });
+            }
             BatteryInput::ChargeLimitToggled(enabled) => {
                 if let Some(charge_limit) = charge_limit_service() {
                     self.limit_enabled = enabled;
@@ -300,6 +334,9 @@ impl Component for BatteryModel {
         match message {
             BatteryCommandOutput::BatteryStateChanged => {
                 self.refresh();
+            }
+            BatteryCommandOutput::HealthRead(health) => {
+                self.health_label = format_health(&health);
             }
             BatteryCommandOutput::ChargeLimitChanged => {
                 if !self.limit_pending {
@@ -376,6 +413,16 @@ impl BatteryModel {
     }
 }
 
+/// Like "87%", or "87%, 60%" with two batteries.
+fn format_health(batteries: &[BatteryHealth]) -> Option<String> {
+    let percents: Vec<String> = batteries
+        .iter()
+        .filter_map(|battery| battery.percent)
+        .map(|percent| format!("{percent:.0}%"))
+        .collect();
+    (!percents.is_empty()).then(|| percents.join(", "))
+}
+
 /// UPower reports 0 seconds while it has no estimate.
 fn format_duration(seconds: i64) -> Option<String> {
     if seconds <= 0 {
@@ -396,4 +443,24 @@ fn format_duration(seconds: i64) -> Option<String> {
     } else {
         t!("sysinfo-battery-minutes", minutes = minutes)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn health_lists_the_batteries_that_report_it() {
+        let battery = |percent| BatteryHealth {
+            name: String::new(),
+            percent,
+            cycles: None,
+        };
+        assert_eq!(format_health(&[]), None);
+        assert_eq!(format_health(&[battery(None)]), None);
+        assert_eq!(
+            format_health(&[battery(Some(87.4)), battery(None), battery(Some(60.0))]).as_deref(),
+            Some("87%, 60%")
+        );
+    }
 }
