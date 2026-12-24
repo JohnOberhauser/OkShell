@@ -1,5 +1,5 @@
 use wayle_core::NULL_PATH;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
     error::Error,

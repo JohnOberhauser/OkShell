@@ -14,7 +14,7 @@ pub async fn bus_command(method_name: &'static str) -> zbus::Result<()> {
     Ok(())
 }
 
-pub async fn bus_command_with_arg<A: serde::Serialize + zbus::zvariant::Type>(
+pub async fn bus_command_with_arg<A: serde::Serialize + zbus::Type>(
     method_name: &'static str,
     arg: &A,
 ) -> zbus::Result<()> {
@@ -31,7 +31,7 @@ pub async fn bus_command_with_arg<A: serde::Serialize + zbus::zvariant::Type>(
     Ok(())
 }
 
-pub async fn bus_command_with_reply<R: serde::de::DeserializeOwned + zbus::zvariant::Type>(
+pub async fn bus_command_with_reply<R: serde::de::DeserializeOwned + zbus::Type>(
     method_name: &'static str,
 ) -> zbus::Result<R> {
     let connection = connection::Builder::session().build().await?;

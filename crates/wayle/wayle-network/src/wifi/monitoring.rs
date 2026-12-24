@@ -5,7 +5,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error};
 use wayle_core::{Property, remove_and_cancel};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, proxy::PropertyStream, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath, proxy::PropertyStream};
 
 use super::Wifi;
 use crate::{

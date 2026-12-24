@@ -11,10 +11,7 @@ use tokio_util::sync::CancellationToken;
 pub(crate) use types::{ConnectionSettingsParams, LiveConnectionSettingsParams};
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{
-    Connection,
-    zvariant::{self, OwnedObjectPath, OwnedValue},
-};
+use zbus::{self, Connection, OwnedObjectPath, OwnedVariant};
 
 use super::access_point::types::Ssid;
 use crate::{
@@ -99,7 +96,7 @@ impl ConnectionSettings {
     /// Returns `NetworkError::OperationFailed` if the update operation fails.
     pub async fn update(
         &self,
-        properties: HashMap<String, HashMap<String, OwnedValue>>,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<(), Error> {
         ConnectionSettingsControls::update(&self.connection, &self.object_path, properties).await
     }
@@ -120,7 +117,7 @@ impl ConnectionSettings {
     /// Returns `NetworkError::OperationFailed` if the update operation fails.
     pub async fn update_unsaved(
         &self,
-        properties: HashMap<String, HashMap<String, OwnedValue>>,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<(), Error> {
         ConnectionSettingsControls::update_unsaved(&self.connection, &self.object_path, properties)
             .await
@@ -146,7 +143,7 @@ impl ConnectionSettings {
     /// Returns `NetworkError::OperationFailed` if retrieving settings fails.
     pub async fn get_settings(
         &self,
-    ) -> Result<HashMap<String, HashMap<String, OwnedValue>>, Error> {
+    ) -> Result<HashMap<String, HashMap<String, OwnedVariant>>, Error> {
         ConnectionSettingsControls::get_settings(&self.connection, &self.object_path).await
     }
 
@@ -167,7 +164,7 @@ impl ConnectionSettings {
     pub async fn get_secrets(
         &self,
         setting_name: &str,
-    ) -> Result<HashMap<String, HashMap<String, OwnedValue>>, Error> {
+    ) -> Result<HashMap<String, HashMap<String, OwnedVariant>>, Error> {
         ConnectionSettingsControls::get_secrets(&self.connection, &self.object_path, setting_name)
             .await
     }
@@ -217,10 +214,10 @@ impl ConnectionSettings {
     /// Returns `NetworkError::OperationFailed` if the update operation fails.
     pub async fn update2(
         &self,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: u32,
-        args: HashMap<String, OwnedValue>,
-    ) -> Result<HashMap<String, OwnedValue>, Error> {
+        args: HashMap<String, OwnedVariant>,
+    ) -> Result<HashMap<String, OwnedVariant>, Error> {
         ConnectionSettingsControls::update2(
             &self.connection,
             &self.object_path,
@@ -313,7 +310,7 @@ impl ConnectionSettings {
     /// Returns error if D-Bus proxy creation fails.
     pub async fn properties_changed_signal(
         &self,
-    ) -> Result<impl Stream<Item = HashMap<String, OwnedValue>>, Error> {
+    ) -> Result<impl Stream<Item = HashMap<String, OwnedVariant>>, Error> {
         let proxy = SettingsConnectionProxy::new(&self.connection, &self.object_path).await?;
         let stream = proxy.receive_properties_changed().await?;
 
@@ -345,7 +342,7 @@ impl ConnectionSettings {
 }
 
 fn extract_identity(
-    settings_map: &HashMap<String, HashMap<String, OwnedValue>>,
+    settings_map: &HashMap<String, HashMap<String, OwnedVariant>>,
 ) -> (String, String, ConnectionType, Option<Ssid>) {
     let connection_group = settings_map.get("connection");
 
@@ -368,7 +365,7 @@ fn extract_identity(
     let wifi_ssid = settings_map
         .get("802-11-wireless")
         .and_then(|wireless| wireless.get("ssid"))
-        .and_then(|val| val.downcast_ref::<zvariant::Array>().ok())
+        .and_then(|val| val.downcast_ref::<zbus::Array>().ok())
         .and_then(|arr| <Vec<u8>>::try_from(arr).ok())
         .map(Ssid::new);
 

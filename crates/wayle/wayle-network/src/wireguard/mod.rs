@@ -11,13 +11,10 @@ use derive_more::Debug;
 pub(crate) use types::{LiveWireGuardParams, WireGuardParams};
 use wayle_core::Property;
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
-    core::{
-        settings::Settings,
-        settings_connection::ConnectionSettings,
-    },
+    core::{settings::Settings, settings_connection::ConnectionSettings},
     error::Error,
     types::{connectivity::ConnectionType, states::NetworkStatus},
 };
@@ -128,10 +125,7 @@ impl WireGuard {
     /// # Errors
     ///
     /// Returns `Error::OperationFailed` if the deactivation fails.
-    pub async fn deactivate(
-        &self,
-        tunnel: &WireGuardTunnel,
-    ) -> Result<(), Error> {
+    pub async fn deactivate(&self, tunnel: &WireGuardTunnel) -> Result<(), Error> {
         let Some(ref active_path) = tunnel.active_connection_path.get() else {
             return Ok(());
         };
@@ -151,23 +145,17 @@ impl WireGuard {
     /// Returns `Error::OperationFailed` if the deactivation fails.
     pub async fn deactivate_by_uuid(&self, uuid: &str) -> Result<(), Error> {
         use crate::proxy::{
-            active_connection::ConnectionActiveProxy,
-            manager::NetworkManagerProxy,
+            active_connection::ConnectionActiveProxy, manager::NetworkManagerProxy,
         };
 
         let nm_proxy = NetworkManagerProxy::new(&self.zbus_connection)
             .await
             .map_err(Error::DbusError)?;
 
-        let active_paths = nm_proxy
-            .active_connections()
-            .await
-            .unwrap_or_default();
+        let active_paths = nm_proxy.active_connections().await.unwrap_or_default();
 
         for path in &active_paths {
-            let Ok(proxy) =
-                ConnectionActiveProxy::new(&self.zbus_connection, path.clone())
-                    .await
+            let Ok(proxy) = ConnectionActiveProxy::new(&self.zbus_connection, path.clone()).await
             else {
                 continue;
             };
@@ -177,11 +165,7 @@ impl WireGuard {
             };
 
             if active_uuid == uuid {
-                return WireGuardControls::deactivate(
-                    &self.zbus_connection,
-                    path,
-                )
-                .await;
+                return WireGuardControls::deactivate(&self.zbus_connection, path).await;
             }
         }
 
@@ -200,18 +184,8 @@ impl WireGuard {
     ///
     /// Returns `Error::DataConversionFailed` if the config is malformed.
     /// Returns `Error::OperationFailed` if saving the connection fails.
-    pub async fn import(
-        &self,
-        name: &str,
-        content: &str,
-    ) -> Result<OwnedObjectPath, Error> {
-        WireGuardControls::import(
-            &self.zbus_connection,
-            name,
-            content,
-            &self.settings,
-        )
-        .await
+    pub async fn import(&self, name: &str, content: &str) -> Result<OwnedObjectPath, Error> {
+        WireGuardControls::import(&self.zbus_connection, name, content, &self.settings).await
     }
 
     /// Delete a WireGuard connection profile.
@@ -237,7 +211,7 @@ impl WireGuard {
         &self,
         nm_settings: std::collections::HashMap<
             String,
-            std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+            std::collections::HashMap<String, zbus::OwnedVariant>,
         >,
     ) -> Result<OwnedObjectPath, Error> {
         WireGuardControls::create(&self.settings, nm_settings).await

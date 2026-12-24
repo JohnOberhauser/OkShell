@@ -3,11 +3,11 @@ use std::{
     fmt::{self, Debug, Display, Formatter},
 };
 
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 /// Raw menu item properties from D-Bus.
 /// (item_id, properties)
-pub type RawMenuItemProps = (i32, HashMap<String, OwnedValue>);
+pub type RawMenuItemProps = (i32, HashMap<String, OwnedVariant>);
 
 /// Collection of menu items with properties.
 pub type RawMenuItemsPropsList = Vec<RawMenuItemProps>;
@@ -19,7 +19,7 @@ pub(crate) type RawMenuItemKeysList = Vec<RawMenuItemKeys>;
 
 /// Raw menu layout data from D-Bus GetLayout method.
 /// (revision, (item_id, properties, children))
-pub type RawMenuLayout = (u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>));
+pub type RawMenuLayout = (u32, (i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>));
 
 /// Type of a DBusMenu item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -309,8 +309,8 @@ impl MenuItem {
 
     fn from_props(
         id: i32,
-        root_menu_props: HashMap<String, OwnedValue>,
-        children: Vec<OwnedValue>,
+        root_menu_props: HashMap<String, OwnedVariant>,
+        children: Vec<OwnedVariant>,
     ) -> Self {
         let label = root_menu_props
             .get("label")
@@ -376,7 +376,8 @@ impl MenuItem {
             .into_iter()
             .filter_map(|child| {
                 let (child_id, child_props, child_children) =
-                    <(i32, HashMap<String, OwnedValue>, Vec<OwnedValue>)>::try_from(child).ok()?;
+                    <(i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>)>::try_from(child)
+                        .ok()?;
                 Some(Self::from_props(child_id, child_props, child_children))
             })
             .collect();

@@ -15,7 +15,6 @@ image.workspace = true
 memmap2.workspace = true
 nix.workspace = true
 okshell-services.workspace = true
-okshell-style.workspace = true
 relm4.workspace = true
 rustix.workspace = true
 serde_json.workspace = true

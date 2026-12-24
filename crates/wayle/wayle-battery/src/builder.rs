@@ -1,7 +1,7 @@
 use tokio_util::sync::CancellationToken;
 use tracing::instrument;
 use wayle_traits::Reactive;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     core::device::{Device, types::LiveDeviceParams},
@@ -39,8 +39,8 @@ impl BatteryServiceBuilder {
     ///
     /// # Errors
     ///
-    /// Returns `Error::InvalidObjectPath` if the device path is invalid, or
-    /// `Error::Dbus` if D-Bus connection fails.
+    /// Returns `Error::Dbus` if the device path is invalid or the D-Bus
+    /// connection fails.
     #[instrument(skip_all)]
     pub async fn build(self) -> Result<BatteryService, Error> {
         let device_path = if let Some(path) = self.device_path {

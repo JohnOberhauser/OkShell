@@ -11,7 +11,7 @@ pub(crate) use types::{ActiveConnectionParams, LiveActiveConnectionParams};
 pub use types::{ActiveConnectionStateChangedEvent, VpnConnectionStateChangedEvent};
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     error::Error,

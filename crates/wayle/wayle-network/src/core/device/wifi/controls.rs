@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tracing::instrument;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{error::Error, proxy::devices::wireless::DeviceWirelessProxy};
 
@@ -37,7 +34,7 @@ impl DeviceWifiControls {
     pub(super) async fn request_scan(
         connection: &Connection,
         path: &OwnedObjectPath,
-        options: HashMap<String, OwnedValue>,
+        options: HashMap<String, OwnedVariant>,
     ) -> Result<(), Error> {
         let proxy = DeviceWirelessProxy::new(connection, path)
             .await

@@ -115,7 +115,7 @@ async fn is_registered(items: &Arc<RwLock<Vec<String>>>, bus_name: &str) -> bool
 async fn probe_sni(connection: &Connection, bus_name: &str) -> bool {
     let probe = async {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(bus_name)?
+            .destination(bus_name)
             .build()
             .await?;
         proxy.id().await

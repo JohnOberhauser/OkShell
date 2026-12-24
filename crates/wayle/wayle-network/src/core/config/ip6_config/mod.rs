@@ -6,10 +6,7 @@ use tracing::debug;
 pub(crate) use types::Ip6ConfigParams;
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::Static;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{error::Error, proxy::ip6_config::IP6ConfigProxy};
 
@@ -150,7 +147,7 @@ impl Ip6Config {
         }
     }
 
-    fn parse_address_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv6Address> {
+    fn parse_address_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv6Address> {
         data.into_iter()
             .filter_map(|entry| {
                 let address_value = entry.get("address")?;
@@ -174,7 +171,7 @@ impl Ip6Config {
         }
     }
 
-    fn parse_nameserver_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv6Addr> {
+    fn parse_nameserver_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv6Addr> {
         data.into_iter()
             .filter_map(|entry| {
                 let address_value = entry.get("address")?;
@@ -184,7 +181,7 @@ impl Ip6Config {
             .collect()
     }
 
-    fn parse_route_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv6Route> {
+    fn parse_route_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv6Route> {
         data.into_iter()
             .filter_map(|entry| {
                 let dest_value = entry.get("dest")?;

@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 pub(crate) use types::{LiveTrackMetadataParams, TrackMetadataParams, TrackProperties};
 use wayle_core::{Property, watch_all};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use self::art::ArtResolver;
 use crate::{error::Error, proxy::MediaPlayer2PlayerProxy};
@@ -103,7 +103,7 @@ impl TrackMetadata {
 
     pub(crate) fn update_from_dbus(
         metadata: &Arc<Self>,
-        dbus_metadata: HashMap<String, OwnedValue>,
+        dbus_metadata: HashMap<String, OwnedVariant>,
     ) {
         let props = TrackProperties::from_mpris(dbus_metadata);
 

@@ -17,10 +17,7 @@ use types::{AppliedConnection, DeviceProperties};
 pub(crate) use types::{DeviceParams, LiveDeviceParams};
 use wayle_core::{Property, unwrap_dbus, unwrap_dbus_or};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{
     error::Error,
@@ -421,7 +418,7 @@ impl Device {
     /// Returns error if the reapply operation fails.
     pub async fn reapply(
         &self,
-        connection_settings: HashMap<String, HashMap<String, OwnedValue>>,
+        connection_settings: HashMap<String, HashMap<String, OwnedVariant>>,
         version_id: u64,
         flags: u32,
     ) -> Result<(), Error> {

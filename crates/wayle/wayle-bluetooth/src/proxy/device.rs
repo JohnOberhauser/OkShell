@@ -1,10 +1,7 @@
 #![allow(missing_docs)]
 use std::collections::HashMap;
 
-use zbus::{
-    Result, proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, Result, proxy};
 
 #[proxy(interface = "org.bluez.Device1", default_service = "org.bluez")]
 pub(crate) trait Device1 {
@@ -110,7 +107,7 @@ pub(crate) trait Device1 {
     fn advertising_data(&self) -> Result<HashMap<u8, Vec<u8>>>;
 
     #[zbus(property)]
-    fn sets(&self) -> Result<Vec<(OwnedObjectPath, HashMap<String, OwnedValue>)>>;
+    fn sets(&self) -> Result<Vec<(OwnedObjectPath, HashMap<String, OwnedVariant>)>>;
 
     #[zbus(property)]
     fn preferred_bearer(&self) -> Result<String>;

@@ -14,11 +14,11 @@ use wayle_network::core::device::Device;
 use wayle_network::core::settings_connection::ConnectionSettings;
 use wayle_network::types::connectivity::ConnectionType;
 use wayle_network::types::states::NMActiveConnectionState;
-use zvariant::{OwnedObjectPath, OwnedValue, Value};
+use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
 /// A profile as NetworkManager's D-Bus API represents it: setting name, then
 /// property name.
-type ProfileSettings = HashMap<String, HashMap<String, OwnedValue>>;
+type ProfileSettings = HashMap<String, HashMap<String, OwnedVariant>>;
 
 const WIFI_SECURITY: &str = "802-11-wireless-security";
 
@@ -223,7 +223,7 @@ fn apply_autoconnect(settings: &mut ProfileSettings, autoconnect: bool) {
     settings
         .entry("connection".to_string())
         .or_default()
-        .insert("autoconnect".to_string(), OwnedValue::from(autoconnect));
+        .insert("autoconnect".to_string(), OwnedVariant::from(autoconnect));
 }
 
 fn apply_password(settings: &mut ProfileSettings, password: String) -> anyhow::Result<()> {
@@ -231,10 +231,10 @@ fn apply_password(settings: &mut ProfileSettings, password: String) -> anyhow::R
         bail!("the network has no shared password");
     }
     let security = settings.entry(WIFI_SECURITY.to_string()).or_default();
-    security.insert("psk".to_string(), Value::from(password).try_into()?);
+    security.insert("psk".to_string(), Variant::from(password).try_into()?);
     // Let NetworkManager store it. Otherwise it could be handed to a secret
     // agent, and lost if none is running.
-    security.insert("psk-flags".to_string(), OwnedValue::from(0u32));
+    security.insert("psk-flags".to_string(), OwnedVariant::from(0u32));
     Ok(())
 }
 
@@ -242,8 +242,8 @@ fn apply_password(settings: &mut ProfileSettings, password: String) -> anyhow::R
 mod tests {
     use super::*;
 
-    fn text(value: &str) -> OwnedValue {
-        Value::from(value).try_into().unwrap()
+    fn text(value: &str) -> OwnedVariant {
+        Variant::from(value).try_into().unwrap()
     }
 
     fn wifi_profile(key_mgmt: &str) -> ProfileSettings {

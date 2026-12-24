@@ -11,11 +11,7 @@ use tracing::instrument;
 use types::TrayItemProperties;
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{
-    Connection,
-    proxy::CacheProperties,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, proxy::CacheProperties};
 
 use crate::{
     error::Error,
@@ -314,8 +310,8 @@ impl TrayItem {
         .await?;
 
         let menu_proxy = DBusMenuProxy::builder(&self.zbus_connection)
-            .destination(service)?
-            .path(menu_path.as_str())?
+            .destination(service)
+            .path(menu_path.as_str())
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
@@ -377,7 +373,7 @@ impl TrayItem {
             self.menu_path.get().as_str(),
             id,
             &event.to_string(),
-            OwnedValue::from(0i32),
+            OwnedVariant::from(0i32),
             timestamp,
         )
         .await
@@ -429,7 +425,7 @@ impl TrayItem {
         let dbus_events = events
             .into_iter()
             .map(|(id, event, timestamp)| {
-                (id, event.to_string(), OwnedValue::from(0i32), timestamp)
+                (id, event.to_string(), OwnedVariant::from(0i32), timestamp)
             })
             .collect();
 
@@ -457,7 +453,7 @@ impl TrayItem {
     /// # Errors
     ///
     /// Returns error if the D-Bus call fails or the menu is unreachable.
-    pub async fn menu_get_property(&self, id: i32, property: &str) -> Result<OwnedValue, Error> {
+    pub async fn menu_get_property(&self, id: i32, property: &str) -> Result<OwnedVariant, Error> {
         TrayItemController::menu_get_property(
             &self.zbus_connection,
             &self.bus_name.get(),
@@ -503,8 +499,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_title().await?;
@@ -520,8 +516,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_icon().await?;
@@ -538,8 +534,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_attention_icon().await?;
@@ -556,8 +552,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_overlay_icon().await?;
@@ -573,8 +569,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_tool_tip().await?;
@@ -590,8 +586,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_status().await?;
@@ -612,8 +608,8 @@ impl TrayItem {
         let bus_name = &self.bus_name.get();
         let id = Self::parse_service_identifier(bus_name);
         let proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(id.service)?
-            .path(id.path)?
+            .destination(id.service)
+            .path(id.path)
             .build()
             .await?;
         let stream = proxy.receive_new_menu().await?;
@@ -648,8 +644,8 @@ impl TrayItem {
         let service_id = Self::parse_service_identifier(bus_name);
 
         let item_proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service_id.service)?
-            .path(service_id.path)?
+            .destination(service_id.service)
+            .path(service_id.path)
             .build()
             .await?;
 
@@ -684,8 +680,8 @@ impl TrayItem {
 
         let service = service_id.service.to_string();
         let menu_proxy = DBusMenuProxy::builder(connection)
-            .destination(service)?
-            .path(menu_path.clone())?
+            .destination(service)
+            .path(menu_path.clone())
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

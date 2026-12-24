@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::{Result, proxy, zvariant::ObjectPath};
+use zbus::{ObjectPath, Result, proxy};
 
 #[proxy(
     interface = "org.mpris.MediaPlayer2",
@@ -92,7 +92,7 @@ pub(crate) trait MediaPlayer2Player {
     fn set_shuffle(&self, shuffle: bool) -> Result<()>;
 
     #[zbus(property)]
-    fn metadata(&self) -> Result<HashMap<String, zbus::zvariant::OwnedValue>>;
+    fn metadata(&self) -> Result<HashMap<String, zbus::OwnedVariant>>;
 
     #[zbus(property)]
     fn volume(&self) -> Result<f64>;

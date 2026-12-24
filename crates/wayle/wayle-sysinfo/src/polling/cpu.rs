@@ -3,7 +3,7 @@ use std::time::Duration;
 use sysinfo::{Components, System};
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 use wayle_core::Property;
 
 use crate::types::{CoreData, CpuData};
@@ -45,8 +45,17 @@ pub(crate) fn spawn(
     temp_sensor: String,
 ) {
     tokio::spawn(async move {
-        let mut system = System::new();
-        let mut components = Components::new_with_refreshed_list();
+        let mut system = match System::new() {
+            Ok(system) => system,
+            Err(err) => {
+                warn!(error = %err, "CPU information unavailable");
+                return;
+            }
+        };
+        // Temperature is optional: keep reporting usage without it.
+        let mut components = Components::new_with_refreshed_list()
+            .inspect_err(|err| warn!(error = %err, "temperature sensors unavailable"))
+            .ok();
         let mut ticker = interval(poll_interval);
 
         loop {
@@ -66,14 +75,16 @@ pub(crate) fn spawn(
             }
 
             system.refresh_cpu_all();
-            components.refresh(false);
+            if let Some(components) = &mut components {
+                components.refresh(false);
+            }
 
             let cores: Vec<CoreData> = system
                 .cpus()
                 .iter()
                 .map(|c| CoreData {
                     name: c.name().to_string(),
-                    usage_percent: c.cpu_usage(),
+                    usage_percent: c.usage(),
                     frequency_mhz: c.frequency(),
                 })
                 .collect();
@@ -95,7 +106,9 @@ pub(crate) fn spawn(
                 (sum / cores.len() as u64, max, busiest)
             };
 
-            let temperature = find_cpu_temperature(&components, &temp_sensor);
+            let temperature = components
+                .as_ref()
+                .and_then(|components| find_cpu_temperature(components, &temp_sensor));
 
             cpu.set(CpuData {
                 usage_percent: system.global_cpu_usage(),

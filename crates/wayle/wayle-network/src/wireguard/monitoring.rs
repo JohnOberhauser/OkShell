@@ -8,14 +8,10 @@ use zbus::Connection;
 
 use super::{WireGuard, WireGuardTunnel};
 use crate::{
-    core::{
-        config::ip4_config::Ip4Config,
-        settings_connection::ConnectionSettings,
-    },
+    core::{config::ip4_config::Ip4Config, settings_connection::ConnectionSettings},
     error::Error,
     proxy::{
-        active_connection::ConnectionActiveProxy,
-        devices::DeviceProxy,
+        active_connection::ConnectionActiveProxy, devices::DeviceProxy,
         manager::NetworkManagerProxy,
     },
     types::{
@@ -73,12 +69,7 @@ async fn populate_tunnels(wg: &WireGuard) {
         let tunnel = WireGuardTunnel::new(profile);
 
         // Check if this connection is currently active
-        resolve_active_state(
-            &wg.zbus_connection,
-            &tunnel,
-            &active_connections,
-        )
-        .await;
+        resolve_active_state(&wg.zbus_connection, &tunnel, &active_connections).await;
 
         tunnels.push(Arc::new(tunnel));
     }
@@ -89,7 +80,7 @@ async fn populate_tunnels(wg: &WireGuard) {
 async fn resolve_active_state(
     connection: &Connection,
     tunnel: &WireGuardTunnel,
-    active_paths: &[zbus::zvariant::OwnedObjectPath],
+    active_paths: &[zbus::OwnedObjectPath],
 ) {
     let tunnel_uuid = tunnel.profile.uuid.get();
 
@@ -114,20 +105,15 @@ async fn resolve_active_state(
                 });
             }
 
-            tunnel
-                .active_connection_path
-                .set(Some(path.clone()));
+            tunnel.active_connection_path.set(Some(path.clone()));
 
             // Resolve IP from device
             if let Ok(devices) = proxy.devices().await
                 && let Some(device_path) = devices.first()
-                && let Ok(device_proxy) =
-                    DeviceProxy::new(connection, device_path.clone()).await
+                && let Ok(device_proxy) = DeviceProxy::new(connection, device_path.clone()).await
             {
                 if let Ok(ip4_path) = device_proxy.ip4_config().await {
-                    let ip =
-                        Ip4Config::resolve_address(connection, ip4_path)
-                            .await;
+                    let ip = Ip4Config::resolve_address(connection, ip4_path).await;
                     tunnel.ip4_address.set(ip);
                 }
 
@@ -146,8 +132,7 @@ async fn monitor_wireguard(
     nm_proxy: NetworkManagerProxy<'static>,
     cancellation_token: CancellationToken,
 ) -> Result<(), Error> {
-    let mut active_connections_changed =
-        nm_proxy.receive_active_connections_changed().await;
+    let mut active_connections_changed = nm_proxy.receive_active_connections_changed().await;
 
     loop {
         let Some(wg) = weak_wg.upgrade() else {
@@ -196,12 +181,7 @@ async fn handle_active_connections_changed(wg: &WireGuard) {
     for profile in wg_connections {
         let tunnel = WireGuardTunnel::new(profile);
 
-        resolve_active_state(
-            &wg.zbus_connection,
-            &tunnel,
-            &active_connections,
-        )
-        .await;
+        resolve_active_state(&wg.zbus_connection, &tunnel, &active_connections).await;
 
         tunnels.push(Arc::new(tunnel));
     }

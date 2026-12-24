@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tracing::instrument;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{
     error::Error, proxy::settings::SettingsProxy, types::flags::NMSettingsAddConnection2Flags,
@@ -37,7 +34,7 @@ impl SettingsController {
     #[instrument(skip(zbus_connection, connection), err)]
     pub(super) async fn add_connection(
         zbus_connection: &Connection,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<OwnedObjectPath, Error> {
         let settings_proxy = SettingsProxy::new(zbus_connection).await?;
         let created_connection = settings_proxy.add_connection(connection).await?;
@@ -48,7 +45,7 @@ impl SettingsController {
     #[instrument(skip(zbus_connection, connection), err)]
     pub(super) async fn add_connection_unsaved(
         zbus_connection: &Connection,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<OwnedObjectPath, Error> {
         let settings_proxy = SettingsProxy::new(zbus_connection).await?;
         let created_connection = settings_proxy.add_connection_unsaved(connection).await?;
@@ -63,10 +60,10 @@ impl SettingsController {
     )]
     pub(super) async fn add_connection2(
         zbus_connection: &Connection,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: NMSettingsAddConnection2Flags,
-        args: HashMap<String, OwnedValue>,
-    ) -> Result<(OwnedObjectPath, HashMap<String, OwnedValue>), Error> {
+        args: HashMap<String, OwnedVariant>,
+    ) -> Result<(OwnedObjectPath, HashMap<String, OwnedVariant>), Error> {
         let settings_proxy = SettingsProxy::new(zbus_connection).await?;
 
         let (path, result) = settings_proxy

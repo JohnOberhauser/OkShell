@@ -1,9 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::{
-    Result, proxy,
-    zvariant::{ObjectPath, OwnedObjectPath, Value},
-};
+use zbus::{ObjectPath, OwnedObjectPath, Result, Variant, proxy};
 
 #[proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
 pub(crate) trait Adapter1 {
@@ -13,13 +10,13 @@ pub(crate) trait Adapter1 {
 
     async fn remove_device(&self, device: &ObjectPath<'_>) -> Result<()>;
 
-    async fn set_discovery_filter(&self, filter: HashMap<String, Value<'_>>) -> Result<()>;
+    async fn set_discovery_filter(&self, filter: HashMap<String, Variant<'_>>) -> Result<()>;
 
     async fn get_discovery_filters(&self) -> Result<Vec<String>>;
 
     async fn connect_device(
         &self,
-        properties: HashMap<String, Value<'_>>,
+        properties: HashMap<String, Variant<'_>>,
     ) -> Result<OwnedObjectPath>;
 
     #[zbus(property)]

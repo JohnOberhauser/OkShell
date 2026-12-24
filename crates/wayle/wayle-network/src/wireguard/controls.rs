@@ -1,19 +1,12 @@
 use std::collections::HashMap;
 
 use tracing::{debug, instrument};
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue, Value},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, Variant};
 
 use super::config_parser::{self, WireGuardConfig};
-use crate::{
-    core::settings::Settings,
-    error::Error,
-    proxy::manager::NetworkManagerProxy,
-};
+use crate::{core::settings::Settings, error::Error, proxy::manager::NetworkManagerProxy};
 
-type ConnectionSettings = HashMap<String, HashMap<String, OwnedValue>>;
+type ConnectionSettings = HashMap<String, HashMap<String, OwnedVariant>>;
 
 pub(super) struct WireGuardControls;
 
@@ -26,8 +19,8 @@ impl WireGuardControls {
     ) -> Result<OwnedObjectPath, Error> {
         let proxy = NetworkManagerProxy::new(connection).await?;
 
-        let empty_path = OwnedObjectPath::try_from("/")
-            .map_err(|err| Error::DbusError(err.into()))?;
+        let empty_path =
+            OwnedObjectPath::try_from("/").map_err(|err| Error::DbusError(err.into()))?;
 
         // For WireGuard, device and specific_object are "/" (auto-detected)
         let active_connection_path = proxy
@@ -111,7 +104,7 @@ pub fn build_nm_settings(
     name: &str,
     config: &WireGuardConfig,
 ) -> Result<ConnectionSettings, Error> {
-    let to_owned = |value: Value| {
+    let to_owned = |value: Variant| {
         value.try_to_owned().map_err(|e| Error::OperationFailed {
             operation: "convert to owned value",
             source: e.into(),
@@ -122,11 +115,11 @@ pub fn build_nm_settings(
 
     // connection section
     let mut conn = HashMap::new();
-    conn.insert(String::from("type"), to_owned(Value::from("wireguard"))?);
-    conn.insert(String::from("id"), to_owned(Value::from(name))?);
+    conn.insert(String::from("type"), to_owned(Variant::from("wireguard"))?);
+    conn.insert(String::from("id"), to_owned(Variant::from(name))?);
     conn.insert(
         String::from("interface-name"),
-        to_owned(Value::from(name))?,
+        to_owned(Variant::from(name))?,
     );
     settings.insert(String::from("connection"), conn);
 
@@ -134,18 +127,18 @@ pub fn build_nm_settings(
     let mut wg = HashMap::new();
     wg.insert(
         String::from("private-key"),
-        to_owned(Value::from(config.interface.private_key.as_str()))?,
+        to_owned(Variant::from(config.interface.private_key.as_str()))?,
     );
 
     if let Some(port) = config.interface.listen_port {
         wg.insert(
             String::from("listen-port"),
-            to_owned(Value::from(u32::from(port)))?,
+            to_owned(Variant::from(u32::from(port)))?,
         );
     }
 
     if let Some(mtu) = config.interface.mtu {
-        wg.insert(String::from("mtu"), to_owned(Value::from(mtu))?);
+        wg.insert(String::from("mtu"), to_owned(Variant::from(mtu))?);
     }
 
     settings.insert(String::from("wireguard"), wg);
@@ -162,7 +155,7 @@ pub fn build_nm_settings(
 fn build_ipv4_section(
     iface: &config_parser::InterfaceConfig,
     settings: &mut ConnectionSettings,
-    to_owned: &dyn Fn(Value) -> Result<OwnedValue, Error>,
+    to_owned: &dyn Fn(Variant) -> Result<OwnedVariant, Error>,
 ) -> Result<(), Error> {
     let mut ipv4 = HashMap::new();
 
@@ -174,9 +167,9 @@ fn build_ipv4_section(
         .collect();
 
     if v4_addrs.is_empty() {
-        ipv4.insert(String::from("method"), to_owned(Value::from("disabled"))?);
+        ipv4.insert(String::from("method"), to_owned(Variant::from("disabled"))?);
     } else {
-        ipv4.insert(String::from("method"), to_owned(Value::from("manual"))?);
+        ipv4.insert(String::from("method"), to_owned(Variant::from("manual"))?);
     }
 
     settings.insert(String::from("ipv4"), ipv4);
@@ -187,16 +180,16 @@ fn build_ipv4_section(
 fn build_ipv6_section(
     iface: &config_parser::InterfaceConfig,
     settings: &mut ConnectionSettings,
-    to_owned: &dyn Fn(Value) -> Result<OwnedValue, Error>,
+    to_owned: &dyn Fn(Variant) -> Result<OwnedVariant, Error>,
 ) -> Result<(), Error> {
     let mut ipv6 = HashMap::new();
 
     let has_v6 = iface.addresses.iter().any(|a| a.contains(':'));
 
     if has_v6 {
-        ipv6.insert(String::from("method"), to_owned(Value::from("manual"))?);
+        ipv6.insert(String::from("method"), to_owned(Variant::from("manual"))?);
     } else {
-        ipv6.insert(String::from("method"), to_owned(Value::from("disabled"))?);
+        ipv6.insert(String::from("method"), to_owned(Variant::from("disabled"))?);
     }
 
     settings.insert(String::from("ipv6"), ipv6);

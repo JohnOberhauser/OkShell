@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -20,5 +20,5 @@ pub(crate) trait DnsManager {
 
     /// The current DNS configuration.
     #[zbus(property)]
-    fn configuration(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn configuration(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 }

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::Value};
+use zbus::{Variant, proxy};
 
 /// Standard `org.freedesktop.Notifications` D-Bus proxy.
 ///
@@ -116,7 +116,7 @@ pub trait Notifications {
         summary: &str,
         body: &str,
         actions: Vec<&str>,
-        hints: HashMap<&str, Value<'_>>,
+        hints: HashMap<&str, Variant<'_>>,
         expire_timeout: i32,
     ) -> zbus::Result<u32>;
 

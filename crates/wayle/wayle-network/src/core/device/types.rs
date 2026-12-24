@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tokio_util::sync::CancellationToken;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::types::states::{NMDeviceState, NMDeviceStateReason};
 
@@ -66,7 +63,7 @@ pub struct AppliedConnection {
     /// Each group contains its configuration parameters as key-value pairs.
     /// This is kept as raw data due to the complexity and variety of NetworkManager
     /// connection types (Ethernet, WiFi, VPN, Bridge, etc.), each with different settings.
-    pub settings: HashMap<String, HashMap<String, OwnedValue>>,
+    pub settings: HashMap<String, HashMap<String, OwnedVariant>>,
 
     /// Version identifier for this applied connection.
     ///
@@ -100,8 +97,8 @@ impl AppliedConnection {
     }
 }
 
-impl From<(HashMap<String, HashMap<String, OwnedValue>>, u64)> for AppliedConnection {
-    fn from((settings, version_id): (HashMap<String, HashMap<String, OwnedValue>>, u64)) -> Self {
+impl From<(HashMap<String, HashMap<String, OwnedVariant>>, u64)> for AppliedConnection {
+    fn from((settings, version_id): (HashMap<String, HashMap<String, OwnedVariant>>, u64)) -> Self {
         Self {
             settings,
             version_id,
@@ -121,24 +118,24 @@ pub struct DeviceStateChangedEvent {
 
 #[cfg(test)]
 mod tests {
-    use zbus::zvariant::Value;
+    use zbus::Variant;
 
     use super::*;
 
-    fn create_test_settings() -> HashMap<String, HashMap<String, OwnedValue>> {
+    fn create_test_settings() -> HashMap<String, HashMap<String, OwnedVariant>> {
         let mut settings = HashMap::new();
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "uuid".to_string(),
-            Value::from("test-uuid-123").try_to_owned().unwrap(),
+            Variant::from("test-uuid-123").try_to_owned().unwrap(),
         );
         connection_section.insert(
             "id".to_string(),
-            Value::from("Test Connection").try_to_owned().unwrap(),
+            Variant::from("Test Connection").try_to_owned().unwrap(),
         );
         connection_section.insert(
             "type".to_string(),
-            Value::from("802-11-wireless").try_to_owned().unwrap(),
+            Variant::from("802-11-wireless").try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
         settings
@@ -172,7 +169,7 @@ mod tests {
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "id".to_string(),
-            Value::from("Test").try_to_owned().unwrap(),
+            Variant::from("Test").try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
 
@@ -190,7 +187,7 @@ mod tests {
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "uuid".to_string(),
-            Value::from(42u32).try_to_owned().unwrap(),
+            Variant::from(42u32).try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
 
@@ -230,7 +227,7 @@ mod tests {
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "uuid".to_string(),
-            Value::from("test-uuid").try_to_owned().unwrap(),
+            Variant::from("test-uuid").try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
 
@@ -246,7 +243,10 @@ mod tests {
     fn id_returns_none_when_id_not_string() {
         let mut settings = HashMap::new();
         let mut connection_section = HashMap::new();
-        connection_section.insert("id".to_string(), Value::from(true).try_to_owned().unwrap());
+        connection_section.insert(
+            "id".to_string(),
+            Variant::from(true).try_to_owned().unwrap(),
+        );
         settings.insert("connection".to_string(), connection_section);
 
         let applied = AppliedConnection {
@@ -288,7 +288,7 @@ mod tests {
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "uuid".to_string(),
-            Value::from("test-uuid").try_to_owned().unwrap(),
+            Variant::from("test-uuid").try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
 
@@ -306,7 +306,7 @@ mod tests {
         let mut connection_section = HashMap::new();
         connection_section.insert(
             "type".to_string(),
-            Value::from(123i32).try_to_owned().unwrap(),
+            Variant::from(123i32).try_to_owned().unwrap(),
         );
         settings.insert("connection".to_string(), connection_section);
 

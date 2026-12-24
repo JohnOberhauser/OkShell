@@ -11,8 +11,8 @@ use wayle_bluetooth::Error;
 use wayle_bluetooth::core::adapter::Adapter;
 use wayle_bluetooth::core::device::Device;
 use wayle_bluetooth::types::agent::PairingRequest;
+use zbus::OwnedObjectPath;
 use zbus::{Connection, proxy};
-use zvariant::OwnedObjectPath;
 
 /// How long this PC stays visible to other devices once made discoverable.
 pub const DISCOVERABLE_TIME: Duration = Duration::from_mins(3);

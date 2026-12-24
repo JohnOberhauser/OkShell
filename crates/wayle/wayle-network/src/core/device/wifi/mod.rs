@@ -12,7 +12,7 @@ use types::{BitrateKbps, BootTimeMs, WifiProperties, WirelessCapabilities};
 pub(crate) use types::{DeviceWifiParams, LiveDeviceWifiParams};
 use wayle_core::{Property, unwrap_dbus, unwrap_dbus_or};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{Device, LiveDeviceParams};
 use crate::{

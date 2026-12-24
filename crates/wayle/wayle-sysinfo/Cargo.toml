@@ -3,7 +3,7 @@ name = "wayle-sysinfo"
 description = "CPU, memory, disk, and network metrics"
 version = "0.1.2"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
 publish = false
@@ -11,13 +11,15 @@ readme = "README.md"
 
 [dependencies]
 derive_more.workspace = true
-futures.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 wayle-core.workspace = true
+
+[dev-dependencies]
+futures.workspace = true
 
 [lints.clippy]
 cognitive_complexity = "warn"

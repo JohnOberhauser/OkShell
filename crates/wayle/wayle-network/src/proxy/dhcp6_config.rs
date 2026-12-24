@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::Value as Variant};
+use zbus::{OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -11,5 +11,5 @@ use zbus::{proxy, zvariant::Value as Variant};
 pub(crate) trait DHCP6Config {
     /// Configuration options returned by a DHCP server.
     #[zbus(property)]
-    fn options(&self) -> zbus::Result<HashMap<String, Variant<'_>>>;
+    fn options(&self) -> zbus::Result<HashMap<String, OwnedVariant>>;
 }

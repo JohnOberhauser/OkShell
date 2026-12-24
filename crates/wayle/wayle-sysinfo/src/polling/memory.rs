@@ -3,7 +3,7 @@ use std::time::Duration;
 use sysinfo::System;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 use wayle_core::Property;
 
 use crate::types::MemoryData;
@@ -14,7 +14,13 @@ pub(crate) fn spawn(
     poll_interval: Duration,
 ) {
     tokio::spawn(async move {
-        let mut system = System::new();
+        let mut system = match System::new() {
+            Ok(system) => system,
+            Err(err) => {
+                warn!(error = %err, "memory information unavailable");
+                return;
+            }
+        };
         let mut ticker = interval(poll_interval);
 
         loop {

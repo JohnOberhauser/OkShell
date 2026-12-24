@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{error, instrument};
 use wayle_core::Property;
 use wayle_traits::{Reactive, ServiceMonitoring};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
     agent::{BluetoothAgent, event_processor, providers},

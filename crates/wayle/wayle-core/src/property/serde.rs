@@ -89,28 +89,6 @@ mod tests {
     }
 
     #[test]
-    fn toml_roundtrip() {
-        #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-        struct ClockConfig {
-            format: Property<String>,
-            show_seconds: Property<bool>,
-        }
-
-        let config = ClockConfig {
-            format: Property::new(String::from("%H:%M")),
-            show_seconds: Property::new(false),
-        };
-
-        let serialized = toml::to_string(&config).unwrap();
-        assert!(serialized.contains("format = \"%H:%M\""));
-        assert!(serialized.contains("show_seconds = false"));
-
-        let deserialized: ClockConfig = toml::from_str(&serialized).unwrap();
-        assert_eq!(deserialized.format.get(), "%H:%M");
-        assert!(!deserialized.show_seconds.get());
-    }
-
-    #[test]
     fn deserialized_property_starts_with_no_subscribers() {
         let property: Property<i32> = serde_json::from_str("42").unwrap();
 

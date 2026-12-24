@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-    proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -16,7 +13,7 @@ pub(crate) trait DeviceWifiP2P {
     ///
     /// # Arguments
     /// * `options` - Options dictionary (currently unused)
-    fn start_find(&self, options: HashMap<String, OwnedValue>) -> zbus::Result<()>;
+    fn start_find(&self, options: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
 
     /// Stop a find operation.
     fn stop_find(&self) -> zbus::Result<()>;

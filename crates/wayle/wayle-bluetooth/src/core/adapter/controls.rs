@@ -1,9 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, Value},
-};
+use zbus::{Connection, OwnedObjectPath, Variant};
 
 use crate::{error::Error, proxy::adapter::Adapter1Proxy, types::adapter::DiscoveryFilter};
 
@@ -202,7 +199,7 @@ impl AdapterControls {
     pub(super) async fn connect_device(
         connection: &Connection,
         path: &OwnedObjectPath,
-        properties: HashMap<String, Value<'_>>,
+        properties: HashMap<String, Variant<'_>>,
     ) -> Result<OwnedObjectPath, Error> {
         let proxy = Adapter1Proxy::new(connection, path).await?;
 

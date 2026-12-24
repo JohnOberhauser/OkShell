@@ -40,29 +40,27 @@ members = [
 [workspace.package]
 version = "0.23.0"
 edition = "2024"
-rust-version = "1.92.0"
+rust-version = "1.95.0"
 repository = "https://github.com/JohnOberhauser/OkShell"
 license = "GPL-3"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
 any_spawner = { version = "0.3.0", features = ["glib", "async-executor"] }
-async-stream = "0.3.6"
-async-trait = "0.1.89"
-bitflags = "2.9.4"
+async-trait = "0.1.92"
+bitflags = "2.13.2"
 cairo-rs = "0.22.11"
-chrono = { version = "0.4.42", features = ["clock", "serde"] }
+chrono = { version = "0.4.46", features = ["clock", "serde"] }
 clap = { version = "4.6.10", features = ["color", "derive"] }
-derive_more = { version = "2.0.1", default-features = false, features = ["debug"] }
+derive_more = { version = "2.1.1", default-features = false, features = ["debug"] }
 dirs = "7.0.0"
 figment = { version = "0.10.19", features = ["yaml"] }
 fontconfig = "0.11.0"
 fluent-syntax = "0.12.0"
-fnv = "1.0"
+fnv = "1.0.7"
 futures = "0.3.34"
-gdk-pixbuf = "0.22.0"
 gio-unix = "0.22.11"
-glib = "0.22.0"
+glib = "0.22.11"
 grass = "0.13.4"
 gtk4 = { version = "0.11.5", features = ["v4_20"] }
 gtk4-layer-shell = "0.9.0"
@@ -74,7 +72,7 @@ i18n-embed = { version = "0.16.0", features = [
 i18n-embed-fl = "0.10.1"
 indexmap = { version = "2.15.0", features = ["serde"] }
 image = { version = "0.25.10", features = ["png", "jpeg", "bmp"] }
-libc = "1.0.0-alpha.3"
+libc = "0.2.192"
 libpulse-binding = { version = "2.30.1", features = ["pa_v13"] }
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
 memmap2 = "0.9.12"
@@ -114,30 +112,29 @@ okshell-utils = { path = "crates/okshell-utils" }
 okshell-wallpaper = { path = "crates/okshell-wallpaper" }
 pam = "0.8.0"
 pangocairo = "0.22.9"
-png = "0.18"
+png = "0.18.1"
 reactive_graph = { version = "0.2.16", features = ["effects"] }
 reactive_stores = "0.4.4"
 regex = "1.13.2"
 relm4 = { version = "0.11.0" }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query", "charset"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "query", "charset"] }
 rodio = { version = "0.23.0", default-features = false, features = [
     "vorbis",
     "playback",
 ] }
-rusqlite = { version = "0.38.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 rustix = { version = "1.1.7", features = ["shm", "fs"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 serde_yaml = "0.9.34"
-sysinfo = { version = "0.33", default-features = false, features = ["system", "component", "disk", "network", "user"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "component", "disk", "network", "user"] }
 thiserror = "2.0.24"
 time = { version = "0.3.55", features = ["local-offset", "formatting"] }
 tokio = { version = "1.55.0", features = ["full"] }
 tokio-stream = "0.1.19"
 tokio-util = "0.7.20"
-toml = "0.9.7"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 wayland-client = "0.31.15"
@@ -162,6 +159,5 @@ wayle-sysinfo = { path = "crates/wayle/wayle-sysinfo" }
 wayle-systray = { path = "crates/wayle/wayle-systray", features = ["adapter-gtk"] }
 wayle-traits = { path = "crates/wayle/wayle-traits" }
 wayle-weather = { path = "crates/wayle/wayle-weather" }
-wildcard = "0.3"
-zbus = "6.8.0"
-zvariant = "5.15.1"
+wildcard = "0.3.0"
+zbus = { version = "6.8.0", features = ["tokio"] }

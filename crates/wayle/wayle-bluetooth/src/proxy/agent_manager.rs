@@ -8,14 +8,11 @@ use zbus::proxy;
 pub(crate) trait AgentManager1 {
     async fn register_agent(
         &self,
-        agent: &zbus::zvariant::ObjectPath<'_>,
+        agent: &zbus::ObjectPath<'_>,
         capability: &str,
     ) -> zbus::Result<()>;
 
-    async fn unregister_agent(&self, agent: &zbus::zvariant::ObjectPath<'_>) -> zbus::Result<()>;
+    async fn unregister_agent(&self, agent: &zbus::ObjectPath<'_>) -> zbus::Result<()>;
 
-    async fn request_default_agent(
-        &self,
-        agent: &zbus::zvariant::ObjectPath<'_>,
-    ) -> zbus::Result<()>;
+    async fn request_default_agent(&self, agent: &zbus::ObjectPath<'_>) -> zbus::Result<()>;
 }

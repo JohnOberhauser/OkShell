@@ -3,7 +3,7 @@ name = "wayle-brightness"
 description = "Backlight control for internal displays"
 version = "0.1.2"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
 publish = false
@@ -11,18 +11,18 @@ readme = "README.md"
 
 [dependencies]
 derive_more.workspace = true
-futures.workspace = true
-nix = { version = "0.30", features = ["poll", "fs"] }
-udev = "0.9"
+nix = { workspace = true, features = ["poll", "fs"] }
+udev = "0.9.3"
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 wayle-core.workspace = true
 wayle-traits.workspace = true
-zbus = { version = "5.11.0", default-features = false, features = ["tokio"] }
+zbus.workspace = true
 
 [dev-dependencies]
+futures.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.clippy]

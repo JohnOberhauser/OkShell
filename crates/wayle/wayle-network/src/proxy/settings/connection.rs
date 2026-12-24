@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -13,7 +13,10 @@ pub(crate) trait SettingsConnection {
     ///
     /// # Arguments
     /// * `properties` - New connection settings
-    fn update(&self, properties: HashMap<String, HashMap<String, OwnedValue>>) -> zbus::Result<()>;
+    fn update(
+        &self,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
+    ) -> zbus::Result<()>;
 
     /// Update the connection with new settings and properties but do not immediately save the connection to disk.
     ///
@@ -21,7 +24,7 @@ pub(crate) trait SettingsConnection {
     /// * `properties` - New connection settings
     fn update_unsaved(
         &self,
-        properties: HashMap<String, HashMap<String, OwnedValue>>,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> zbus::Result<()>;
 
     /// Delete the connection from backing storage.
@@ -31,7 +34,7 @@ pub(crate) trait SettingsConnection {
     ///
     /// # Returns
     /// Connection settings (without secrets)
-    fn get_settings(&self) -> zbus::Result<HashMap<String, HashMap<String, OwnedValue>>>;
+    fn get_settings(&self) -> zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>;
 
     /// Get the secrets belonging to this network configuration.
     ///
@@ -43,7 +46,7 @@ pub(crate) trait SettingsConnection {
     fn get_secrets(
         &self,
         setting_name: &str,
-    ) -> zbus::Result<HashMap<String, HashMap<String, OwnedValue>>>;
+    ) -> zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>;
 
     /// Clear the secrets belonging to this network connection profile.
     fn clear_secrets(&self) -> zbus::Result<()>;
@@ -62,10 +65,10 @@ pub(crate) trait SettingsConnection {
     /// Currently no additional results
     fn update2(
         &self,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: u32,
-        args: HashMap<String, OwnedValue>,
-    ) -> zbus::Result<HashMap<String, OwnedValue>>;
+        args: HashMap<String, OwnedVariant>,
+    ) -> zbus::Result<HashMap<String, OwnedVariant>>;
 
     /// If set, indicates that the in-memory state of the connection does not match the on-disk state.
     #[zbus(property)]
@@ -81,7 +84,7 @@ pub(crate) trait SettingsConnection {
 
     /// Emitted when any property of any settings object within this Connection has changed.
     #[zbus(signal)]
-    fn properties_changed(&self, properties: HashMap<String, OwnedValue>) -> zbus::Result<()>;
+    fn properties_changed(&self, properties: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
 
     /// Emitted when the connection is updated.
     #[zbus(signal)]

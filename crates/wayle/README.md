@@ -13,7 +13,13 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
 - `wayle-network`: WireGuard tunnel management, by Daniel Ostrow
   ([#8](https://github.com/wayle-rs/wayle-services/pull/8)).
 - Manifests: package metadata and lints are written into each crate instead of
-  inherited from wayle's workspace. `zbus` and `libc` are pinned per crate
-  because OkShell's workspace uses newer, incompatible versions.
+  inherited from wayle's workspace. Dependency versions come from OkShell's
+  workspace.
+- Ported to zbus 6, sysinfo 0.40 and rusqlite 0.44. `Error::InvalidObjectPath`
+  (`wayle-battery`) and `Error::ZVariant` (`wayle-systray`) are gone, because
+  zbus 6 has a single error type.
+- `wayle-audio`: the PulseAudio main loop no longer holds an `AsyncFd` while
+  running callbacks, which may close its fd.
+- `wayle-cava`: bindgen's `runtime` feature is off, as it breaks `pam-sys`.
 
 Add any further changes to this list.

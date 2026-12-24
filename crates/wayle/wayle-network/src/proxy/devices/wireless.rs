@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-    proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -19,7 +16,7 @@ pub(crate) trait DeviceWireless {
     ///
     /// # Arguments
     /// * `options` - Options for scanning (currently unused)
-    fn request_scan(&self, options: HashMap<String, OwnedValue>) -> zbus::Result<()>;
+    fn request_scan(&self, options: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
 
     /// The active hardware address of the device.
     #[zbus(property)]

@@ -12,8 +12,7 @@ use zbus::{Result, proxy};
 #[proxy(
     interface = "com.wayle.Media1",
     default_service = "com.wayle.Media1",
-    default_path = "/com/wayle/Media",
-    gen_blocking = false
+    default_path = "/com/wayle/Media"
 )]
 pub trait Media {
     /// Toggles play/pause for a player.

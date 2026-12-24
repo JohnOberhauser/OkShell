@@ -11,10 +11,7 @@ use types::AdapterProperties;
 pub use types::{AdapterParams, LiveAdapterParams};
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, Value},
-};
+use zbus::{Connection, OwnedObjectPath, Variant};
 
 use crate::{
     error::Error,
@@ -397,7 +394,7 @@ impl Adapter {
     /// - `Failed` - Operation failed
     pub async fn connect_device(
         &self,
-        properties: HashMap<String, Value<'_>>,
+        properties: HashMap<String, Variant<'_>>,
     ) -> Result<OwnedObjectPath, Error> {
         AdapterControls::connect_device(&self.zbus_connection, &self.object_path, properties).await
     }

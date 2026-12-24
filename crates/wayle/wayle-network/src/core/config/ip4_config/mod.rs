@@ -6,10 +6,7 @@ use tracing::{debug, warn};
 pub(crate) use types::Ip4ConfigParams;
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::Static;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{error::Error, proxy::ip4_config::IP4ConfigProxy};
 
@@ -186,7 +183,7 @@ impl Ip4Config {
         }
     }
 
-    fn parse_address_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv4Address> {
+    fn parse_address_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv4Address> {
         data.into_iter()
             .filter_map(|entry| {
                 let address_value = entry.get("address")?;
@@ -212,7 +209,7 @@ impl Ip4Config {
         }
     }
 
-    fn parse_nameserver_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv4Addr> {
+    fn parse_nameserver_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv4Addr> {
         data.into_iter()
             .filter_map(|entry| {
                 let address_value = entry.get("address")?;
@@ -222,7 +219,7 @@ impl Ip4Config {
             .collect()
     }
 
-    fn parse_route_data(data: Vec<HashMap<String, OwnedValue>>) -> Vec<Ipv4Route> {
+    fn parse_route_data(data: Vec<HashMap<String, OwnedVariant>>) -> Vec<Ipv4Route> {
         data.into_iter()
             .filter_map(|entry| {
                 let dest_value = entry.get("dest")?;

@@ -1,5 +1,5 @@
 use tracing::instrument;
-use zbus::{Connection, zvariant::OwnedValue};
+use zbus::{Connection, OwnedVariant, fdo};
 
 use crate::{
     error::Error,
@@ -18,8 +18,8 @@ impl TrayItemController {
         token: &str,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service)?
-            .path(path)?
+            .destination(service)
+            .path(path)
             .build()
             .await?;
 
@@ -41,8 +41,8 @@ impl TrayItemController {
         y: i32,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service)?
-            .path(path)?
+            .destination(service)
+            .path(path)
             .build()
             .await?;
 
@@ -64,15 +64,13 @@ impl TrayItemController {
         y: i32,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service)?
-            .path(path)?
+            .destination(service)
+            .path(path)
             .build()
             .await?;
 
         proxy.activate(x, y).await.map_err(|source| {
-            const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
-            if let zbus::Error::MethodError(name, _, _) = &source
-                && name.as_str() == UNKNOWN_METHOD
+            if matches!(&source, zbus::Error::FDO(err) if matches!(**err, fdo::Error::UnknownMethod(_)))
             {
                 return Error::OperationNotSupported {
                     operation: "activate",
@@ -94,8 +92,8 @@ impl TrayItemController {
         y: i32,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service)?
-            .path(path)?
+            .destination(service)
+            .path(path)
             .build()
             .await?;
 
@@ -121,8 +119,8 @@ impl TrayItemController {
         orientation: &str,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(connection)
-            .destination(service)?
-            .path(path)?
+            .destination(service)
+            .path(path)
             .build()
             .await?;
 
@@ -167,7 +165,7 @@ impl TrayItemController {
         menu_path: &str,
         id: i32,
         event_id: &str,
-        data: OwnedValue,
+        data: OwnedVariant,
         timestamp: u32,
     ) -> Result<(), Error> {
         let proxy = DBusMenuProxy::new(connection, bus_name, menu_path).await?;
@@ -212,7 +210,7 @@ impl TrayItemController {
         connection: &Connection,
         bus_name: &str,
         menu_path: &str,
-        events: Vec<(i32, String, OwnedValue, u32)>,
+        events: Vec<(i32, String, OwnedVariant, u32)>,
     ) -> Result<Vec<i32>, Error> {
         let proxy = DBusMenuProxy::new(connection, bus_name, menu_path).await?;
 
@@ -236,7 +234,7 @@ impl TrayItemController {
         menu_path: &str,
         id: i32,
         property: &str,
-    ) -> Result<OwnedValue, Error> {
+    ) -> Result<OwnedVariant, Error> {
         let proxy = DBusMenuProxy::new(connection, bus_name, menu_path).await?;
 
         proxy

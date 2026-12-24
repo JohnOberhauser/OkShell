@@ -80,8 +80,4 @@ pub enum Error {
     /// Invalid service name format.
     #[error("invalid bus name format: {0}")]
     InvalidBusName(String),
-
-    /// ZVariant conversion error.
-    #[error("zvariant conversion failed")]
-    ZVariant(#[from] zbus::zvariant::Error),
 }

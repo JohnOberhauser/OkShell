@@ -3,7 +3,7 @@ use std::{collections::HashMap, time::Duration};
 use sysinfo::Networks;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 use wayle_core::Property;
 
 use crate::types::NetworkData;
@@ -16,7 +16,13 @@ pub(crate) fn spawn(
     let interval_secs = poll_interval.as_secs_f64();
 
     tokio::spawn(async move {
-        let mut networks = Networks::new_with_refreshed_list();
+        let mut networks = match Networks::new_with_refreshed_list() {
+            Ok(networks) => networks,
+            Err(err) => {
+                warn!(error = %err, "network statistics unavailable");
+                return;
+            }
+        };
         let mut ticker = interval(poll_interval);
         let mut prev_rx: HashMap<String, u64> = HashMap::new();
         let mut prev_tx: HashMap<String, u64> = HashMap::new();
@@ -45,11 +51,12 @@ pub(crate) fn spawn(
             let data: Vec<NetworkData> = networks
                 .iter()
                 .map(|(name, net)| {
+                    let name = name.to_string_lossy().into_owned();
                     let rx = net.total_received();
                     let tx = net.total_transmitted();
 
-                    let last_rx = prev_rx.get(name).copied().unwrap_or(rx);
-                    let last_tx = prev_tx.get(name).copied().unwrap_or(tx);
+                    let last_rx = prev_rx.get(&name).copied().unwrap_or(rx);
+                    let last_tx = prev_tx.get(&name).copied().unwrap_or(tx);
 
                     let rx_delta = rx.saturating_sub(last_rx);
                     let tx_delta = tx.saturating_sub(last_tx);
@@ -61,7 +68,7 @@ pub(crate) fn spawn(
                     prev_tx.insert(name.clone(), tx);
 
                     NetworkData {
-                        interface: name.clone(),
+                        interface: name,
                         rx_bytes: rx,
                         tx_bytes: tx,
                         rx_bytes_per_sec: rx_per_sec,

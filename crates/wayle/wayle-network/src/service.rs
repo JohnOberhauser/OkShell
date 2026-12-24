@@ -6,18 +6,17 @@ use tokio_util::sync::CancellationToken;
 use tracing::{instrument, warn};
 use wayle_core::Property;
 use wayle_traits::{Reactive, ServiceMonitoring, Static};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
     core::access_point::types::{AccessPointParams, LiveAccessPointParams},
     error::Error,
     types::connectivity::ConnectionType,
     wifi::Wifi,
-    wireguard::WireGuard,
     wired::Wired,
+    wireguard::WireGuard,
 };
 use crate::{
-    wireguard::LiveWireGuardParams,
     core::{
         access_point::AccessPoint,
         config::{
@@ -42,6 +41,7 @@ use crate::{
     types::states::NMState,
     wifi::LiveWifiParams,
     wired::LiveWiredParams,
+    wireguard::LiveWireGuardParams,
 };
 
 /// Entry point for network management. See [crate-level docs](crate) for usage.

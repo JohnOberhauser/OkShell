@@ -12,10 +12,7 @@ use tracing::warn;
 pub(crate) use types::{LiveSettingsParams, SettingsParams};
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use super::{
     access_point::types::Ssid,
@@ -120,7 +117,7 @@ impl Settings {
     /// Returns `NetworkError::DbusError` if the DBus operation fails.
     pub async fn add_connection(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<OwnedObjectPath, Error> {
         SettingsController::add_connection(&self.zbus_connection, connection).await
     }
@@ -145,7 +142,7 @@ impl Settings {
     /// Returns `NetworkError::DbusError` if the DBus operation fails.
     pub async fn add_connection_unsaved(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<OwnedObjectPath, Error> {
         SettingsController::add_connection_unsaved(&self.zbus_connection, connection).await
     }
@@ -178,10 +175,10 @@ impl Settings {
     /// Returns `NetworkError::DbusError` if the DBus operation fails.
     pub async fn add_connection2(
         &self,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: NMSettingsAddConnection2Flags,
-        args: HashMap<String, OwnedValue>,
-    ) -> Result<(OwnedObjectPath, HashMap<String, OwnedValue>), Error> {
+        args: HashMap<String, OwnedVariant>,
+    ) -> Result<(OwnedObjectPath, HashMap<String, OwnedVariant>), Error> {
         SettingsController::add_connection2(&self.zbus_connection, settings, flags, args).await
     }
 

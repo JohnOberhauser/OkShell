@@ -5,10 +5,7 @@ use std::collections::HashMap;
 pub(crate) use types::Dhcp4ConfigParams;
 use wayle_core::Property;
 use wayle_traits::Static;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{error::Error, proxy::dhcp4_config::DHCP4ConfigProxy};
 
@@ -22,7 +19,7 @@ pub struct Dhcp4Config {
     pub object_path: Property<OwnedObjectPath>,
 
     /// Configuration options returned by the DHCP server.
-    pub options: Property<HashMap<String, OwnedValue>>,
+    pub options: Property<HashMap<String, OwnedVariant>>,
 }
 
 impl Static for Dhcp4Config {
@@ -43,31 +40,15 @@ impl Dhcp4Config {
     async fn fetch_options(
         connection: &Connection,
         path: &OwnedObjectPath,
-    ) -> Result<HashMap<String, OwnedValue>, Error> {
+    ) -> Result<HashMap<String, OwnedVariant>, Error> {
         let proxy = DHCP4ConfigProxy::new(connection, path)
             .await
             .map_err(Error::DbusError)?;
 
-        let options = proxy.options().await.map_err(Error::DbusError)?;
-
-        let mut converted = HashMap::new();
-        for (key, value) in options {
-            match OwnedValue::try_from(&value) {
-                Ok(owned_value) => {
-                    converted.insert(key, owned_value);
-                }
-                Err(_) => {
-                    return Err(Error::DataConversionFailed {
-                        data_type: format!("DHCP4 option '{key}'"),
-                        reason: String::from("cannot convert to owned value"),
-                    });
-                }
-            }
-        }
-        Ok(converted)
+        proxy.options().await.map_err(Error::DbusError)
     }
 
-    fn from_options(path: OwnedObjectPath, options: HashMap<String, OwnedValue>) -> Self {
+    fn from_options(path: OwnedObjectPath, options: HashMap<String, OwnedVariant>) -> Self {
         Self {
             object_path: Property::new(path),
             options: Property::new(options),

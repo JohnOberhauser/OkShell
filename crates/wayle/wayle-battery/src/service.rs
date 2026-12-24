@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use derive_more::Debug;
 use tokio_util::sync::CancellationToken;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     builder::BatteryServiceBuilder, core::device::Device, error::Error, proxy::upower::UPowerProxy,
@@ -31,8 +31,8 @@ impl BatteryService {
     ///
     /// # Errors
     ///
-    /// Returns `Error::InvalidObjectPath` if the device path is invalid, or
-    /// `Error::Dbus` if D-Bus connection fails.
+    /// Returns `Error::Dbus` if the device path is invalid or the D-Bus
+    /// connection fails.
     pub async fn new() -> Result<Self, Error> {
         Self::builder().build().await
     }

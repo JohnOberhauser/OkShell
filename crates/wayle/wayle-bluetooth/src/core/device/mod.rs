@@ -13,7 +13,7 @@ use types::{AdvertisingData, DeviceProperties, DeviceSet, ManufacturerData, Serv
 pub use types::{DeviceParams, DisconnectedEvent, LiveDeviceParams};
 use wayle_core::{Property, unwrap_dbus};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     error::Error,

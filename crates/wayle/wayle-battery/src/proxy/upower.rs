@@ -6,5 +6,5 @@ use zbus::proxy;
     default_path = "/org/freedesktop/UPower"
 )]
 pub(crate) trait UPower {
-    async fn enumerate_devices(&self) -> zbus::Result<Vec<zbus::zvariant::OwnedObjectPath>>;
+    async fn enumerate_devices(&self) -> zbus::Result<Vec<zbus::OwnedObjectPath>>;
 }

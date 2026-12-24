@@ -3,7 +3,7 @@ use std::{
     fmt::{Display, Formatter, Result},
 };
 
-use zbus::zvariant::Value;
+use zbus::Variant;
 
 /// Bluetooth address type from BlueZ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,7 +139,7 @@ impl Display for DiscoveryTransport {
 }
 
 /// Discovery filter parameters for Bluetooth device discovery.
-pub type DiscoveryFilter<'a> = HashMap<String, Value<'a>>;
+pub type DiscoveryFilter<'a> = HashMap<String, Variant<'a>>;
 
 /// Options for creating discovery filters with type safety.
 #[derive(Debug, Clone, Default)]
@@ -173,36 +173,39 @@ impl<'a> DiscoveryFilterOptions<'a> {
         let mut filter = HashMap::new();
 
         if let Some(uuids) = self.uuids {
-            let uuid_values: Vec<Value> = uuids.into_iter().map(Value::from).collect();
-            filter.insert("UUIDs".to_string(), Value::from(uuid_values));
+            let uuid_values: Vec<Variant> = uuids.into_iter().map(Variant::from).collect();
+            filter.insert("UUIDs".to_string(), Variant::from(uuid_values));
         }
 
         if let Some(rssi) = self.rssi {
-            filter.insert("RSSI".to_string(), Value::from(rssi));
+            filter.insert("RSSI".to_string(), Variant::from(rssi));
         }
 
         if let Some(pathloss) = self.pathloss {
-            filter.insert("Pathloss".to_string(), Value::from(pathloss));
+            filter.insert("Pathloss".to_string(), Variant::from(pathloss));
         }
 
         if let Some(transport) = self.transport {
-            filter.insert("Transport".to_string(), Value::from(transport.to_string()));
+            filter.insert(
+                "Transport".to_string(),
+                Variant::from(transport.to_string()),
+            );
         }
 
         if let Some(duplicate_data) = self.duplicate_data {
-            filter.insert("DuplicateData".to_string(), Value::from(duplicate_data));
+            filter.insert("DuplicateData".to_string(), Variant::from(duplicate_data));
         }
 
         if let Some(discoverable) = self.discoverable {
-            filter.insert("Discoverable".to_string(), Value::from(discoverable));
+            filter.insert("Discoverable".to_string(), Variant::from(discoverable));
         }
 
         if let Some(pattern) = self.pattern {
-            filter.insert("Pattern".to_string(), Value::from(pattern));
+            filter.insert("Pattern".to_string(), Variant::from(pattern));
         }
 
         if let Some(auto_connect) = self.auto_connect {
-            filter.insert("AutoConnect".to_string(), Value::from(auto_connect));
+            filter.insert("AutoConnect".to_string(), Variant::from(auto_connect));
         }
 
         filter

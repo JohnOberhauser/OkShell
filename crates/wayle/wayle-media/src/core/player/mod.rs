@@ -10,10 +10,10 @@ pub(crate) use types::{LivePlayerParams, PlayerParams};
 use wayle_core::{NULL_PATH, Property, unwrap_dbus, unwrap_dbus_or, watch_all};
 use wayle_traits::{ModelMonitoring, Reactive};
 use zbus::{
+    ObjectPath,
     fdo::PropertiesProxy,
     names::{InterfaceName, MemberName, OwnedBusName},
     proxy::CacheProperties,
-    zvariant::ObjectPath,
 };
 
 use crate::{
@@ -94,16 +94,13 @@ impl Reactive for Player {
 
         let base_proxy = MediaPlayer2Proxy::builder(params.connection)
             .destination(bus_name.clone())
-            .map_err(Error::Dbus)?
             .build()
             .await
             .map_err(Error::Dbus)?;
 
         let position_proxy = PropertiesProxy::builder(params.connection)
             .destination(bus_name.clone())
-            .map_err(Error::Dbus)?
             .path("/org/mpris/MediaPlayer2")
-            .map_err(Error::Dbus)?
             .cache_properties(CacheProperties::No)
             .build()
             .await
@@ -111,7 +108,6 @@ impl Reactive for Player {
 
         let player_proxy = MediaPlayer2PlayerProxy::builder(params.connection)
             .destination(bus_name)
-            .map_err(Error::Dbus)?
             .build()
             .await
             .map_err(Error::Dbus)?;
@@ -149,16 +145,13 @@ impl Reactive for Player {
 
         let base_proxy = MediaPlayer2Proxy::builder(params.connection)
             .destination(bus_name.clone())
-            .map_err(Error::Dbus)?
             .build()
             .await
             .map_err(Error::Dbus)?;
 
         let position_proxy = PropertiesProxy::builder(params.connection)
             .destination(bus_name.clone())
-            .map_err(Error::Dbus)?
             .path("/org/mpris/MediaPlayer2")
-            .map_err(Error::Dbus)?
             .cache_properties(CacheProperties::No)
             .build()
             .await
@@ -166,7 +159,6 @@ impl Reactive for Player {
 
         let player_proxy = MediaPlayer2PlayerProxy::builder(params.connection)
             .destination(bus_name)
-            .map_err(Error::Dbus)?
             .build()
             .await
             .map_err(Error::Dbus)?;

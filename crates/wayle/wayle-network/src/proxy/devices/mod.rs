@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-    proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, proxy};
 
 pub mod adsl;
 pub mod bluetooth;
@@ -40,7 +37,7 @@ pub mod wireguard;
 pub mod wireless;
 pub mod wpan;
 
-type NMAppliedConnection = HashMap<String, HashMap<String, OwnedValue>>;
+type NMAppliedConnection = HashMap<String, HashMap<String, OwnedVariant>>;
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -55,7 +52,7 @@ pub(crate) trait Device {
     /// * `flags` - Flags (none defined)
     fn reapply(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
         version_id: u64,
         flags: u32,
     ) -> zbus::Result<()>;
@@ -186,7 +183,7 @@ pub(crate) trait Device {
 
     /// Array of LLDP neighbors.
     #[zbus(property)]
-    fn lldp_neighbors(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn lldp_neighbors(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 
     /// True if the device exists, or False for placeholder devices.
     #[zbus(property)]

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -19,13 +19,13 @@ pub(crate) trait PPP {
     ///
     /// # Arguments
     /// * `config` - Dictionary with keys: address, prefix, gateway
-    fn set_ip4_config(&self, config: HashMap<String, OwnedValue>) -> zbus::Result<()>;
+    fn set_ip4_config(&self, config: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
 
     /// Set IPv6 configuration for the PPP interface.
     ///
     /// # Arguments
     /// * `config` - Dictionary with keys: address, prefix, gateway
-    fn set_ip6_config(&self, config: HashMap<String, OwnedValue>) -> zbus::Result<()>;
+    fn set_ip6_config(&self, config: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
 
     /// Set PPP connection state.
     ///

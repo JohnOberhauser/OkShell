@@ -1,5 +1,5 @@
 use tokio_util::sync::CancellationToken;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 /// Parameters for creating a Device instance.
 #[doc(hidden)]

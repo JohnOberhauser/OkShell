@@ -2,7 +2,7 @@
 name = "wayle-systray"
 version = "0.1.5"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 description = "System tray service for Wayland"
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
@@ -12,12 +12,9 @@ keywords = ["dbus", "statusnotifier", "systray", "wayland"]
 categories = ["api-bindings", "gui"]
 
 [dependencies]
-async-stream.workspace = true
-async-trait.workspace = true
 chrono.workspace = true
 derive_more.workspace = true
 futures.workspace = true
-gdk-pixbuf = { workspace = true, optional = true }
 glib = { workspace = true, optional = true }
 # Optional GTK adapter dependencies
 gtk4 = { workspace = true, optional = true }
@@ -28,17 +25,16 @@ tokio-util.workspace = true
 tracing.workspace = true
 wayle-core.workspace = true
 wayle-traits.workspace = true
-zbus = { version = "5.11.0", default-features = false, features = ["tokio"] }
+zbus.workspace = true
 
 [dev-dependencies]
 glib.workspace = true
 gtk4.workspace = true
-tempfile = "3"
 tokio = { workspace = true, features = ["full", "test-util"] }
 
 [features]
 default = []
-adapter-gtk = ["dep:gdk-pixbuf", "dep:glib", "dep:gtk4"]
+adapter-gtk = ["dep:glib", "dep:gtk4"]
 
 [lints.clippy]
 cognitive_complexity = "warn"

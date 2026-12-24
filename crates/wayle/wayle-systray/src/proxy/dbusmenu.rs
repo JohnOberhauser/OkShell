@@ -1,4 +1,4 @@
-use zbus::{Result, proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, Result, proxy};
 
 use crate::types::menu::{RawMenuItemKeysList, RawMenuItemsPropsList, RawMenuLayout};
 
@@ -9,11 +9,11 @@ pub(crate) trait DBusMenu {
     fn about_to_show_group(&self, ids: Vec<i32>) -> Result<(Vec<i32>, Vec<i32>)>;
 
     #[zbus(no_reply)]
-    fn event(&self, id: i32, event_id: &str, data: OwnedValue, timestamp: u32) -> Result<()>;
+    fn event(&self, id: i32, event_id: &str, data: OwnedVariant, timestamp: u32) -> Result<()>;
 
-    fn event_group(&self, events: Vec<(i32, String, OwnedValue, u32)>) -> Result<Vec<i32>>;
+    fn event_group(&self, events: Vec<(i32, String, OwnedVariant, u32)>) -> Result<Vec<i32>>;
 
-    fn get_property(&self, id: i32, property: &str) -> Result<OwnedValue>;
+    fn get_property(&self, id: i32, property: &str) -> Result<OwnedVariant>;
 
     fn get_layout(
         &self,

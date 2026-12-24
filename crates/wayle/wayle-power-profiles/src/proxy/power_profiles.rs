@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::{Result, proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, Result, proxy};
 
 #[proxy(
     interface = "org.freedesktop.UPower.PowerProfiles",
@@ -25,13 +25,13 @@ pub(crate) trait PowerProfiles {
     fn performance_degraded(&self) -> Result<String>;
 
     #[zbus(property)]
-    fn profiles(&self) -> Result<Vec<HashMap<String, OwnedValue>>>;
+    fn profiles(&self) -> Result<Vec<HashMap<String, OwnedVariant>>>;
 
     #[zbus(property)]
     fn actions(&self) -> Result<Vec<String>>;
 
     #[zbus(property)]
-    fn active_profile_holds(&self) -> Result<Vec<HashMap<String, OwnedValue>>>;
+    fn active_profile_holds(&self) -> Result<Vec<HashMap<String, OwnedVariant>>>;
 
     #[zbus(property)]
     fn version(&self) -> Result<String>;

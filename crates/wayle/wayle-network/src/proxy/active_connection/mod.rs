@@ -1,6 +1,6 @@
 //! NetworkManager Active Connection interfaces.
 
-use zbus::{proxy, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy};
 
 pub mod vpn;
 

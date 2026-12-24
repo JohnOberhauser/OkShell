@@ -1,5 +1,5 @@
 use tracing::instrument;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     error::Error,

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use tokio_util::sync::CancellationToken;
-use zbus::{Connection, zvariant::OwnedValue};
+use zbus::{Connection, OwnedVariant};
 
 #[doc(hidden)]
 pub struct PowerProfilesParams<'a> {
@@ -17,7 +17,7 @@ pub struct LivePowerProfilesParams<'a> {
 pub(crate) struct PowerProfilesProps {
     pub active_profile: String,
     pub performance_degraded: String,
-    pub profiles: Vec<HashMap<String, OwnedValue>>,
+    pub profiles: Vec<HashMap<String, OwnedVariant>>,
     pub actions: Vec<String>,
-    pub active_profile_holds: Vec<HashMap<String, OwnedValue>>,
+    pub active_profile_holds: Vec<HashMap<String, OwnedVariant>>,
 }

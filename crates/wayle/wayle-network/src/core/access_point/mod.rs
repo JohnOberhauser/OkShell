@@ -4,7 +4,7 @@ use derive_more::Debug;
 use tokio_util::sync::CancellationToken;
 use wayle_core::{Property, unwrap_dbus, unwrap_dbus_or};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use self::types::{AccessPointParams, Bssid, LiveAccessPointParams};
 use crate::{

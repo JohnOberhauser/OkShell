@@ -68,7 +68,7 @@ impl SystemTrayService {
     #[instrument(skip(self), fields(service = %service, x = %coords.x, y = %coords.y), err)]
     pub async fn activate(&self, service: &str, coords: Coordinates) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(&self.connection)
-            .destination(service)?
+            .destination(service)
             .build()
             .await?;
 
@@ -83,7 +83,7 @@ impl SystemTrayService {
     #[instrument(skip(self), fields(service = %service, x = %coords.x, y = %coords.y), err)]
     pub async fn context_menu(&self, service: &str, coords: Coordinates) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(&self.connection)
-            .destination(service)?
+            .destination(service)
             .build()
             .await?;
 
@@ -102,7 +102,7 @@ impl SystemTrayService {
         coords: Coordinates,
     ) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(&self.connection)
-            .destination(service)?
+            .destination(service)
             .build()
             .await?;
 
@@ -121,7 +121,7 @@ impl SystemTrayService {
     )]
     pub async fn scroll(&self, service: &str, scroll: ScrollDelta) -> Result<(), Error> {
         let proxy = StatusNotifierItemProxy::builder(&self.connection)
-            .destination(service)?
+            .destination(service)
             .build()
             .await?;
 

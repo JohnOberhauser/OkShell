@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use zbus::zvariant::{OwnedValue, Type, as_value::optional};
+use zbus::{OwnedVariant, Type, as_variant::optional};
 
 #[derive(Debug, Clone)]
 pub(crate) struct NotificationProps {
@@ -13,7 +13,7 @@ pub(crate) struct NotificationProps {
     pub summary: String,
     pub body: String,
     pub actions: Vec<String>,
-    pub hints: HashMap<String, OwnedValue>,
+    pub hints: HashMap<String, OwnedVariant>,
     pub expire_timeout: i32,
     pub timestamp: DateTime<Utc>,
 }
@@ -37,13 +37,13 @@ pub(crate) struct BorrowedImageData<'a> {
 pub(crate) const IMAGE_DATA_KEYS: [&str; 3] = ["image-data", "image_data", "icon_data"];
 
 /// Hints for notifications as specified by the Desktop Notifications Specification.
-pub type NotificationHints = HashMap<String, OwnedValue>;
+pub type NotificationHints = HashMap<String, OwnedVariant>;
 
 type RawImageData<'a> = (i32, i32, i32, bool, i32, i32, &'a [u8]);
 
 #[derive(Debug, Default, Deserialize, Type)]
 #[serde(default)]
-#[zvariant(signature = "a{sv}")]
+#[zbus(signature = "a{sv}")]
 pub(crate) struct IncomingHints<'a> {
     #[serde(borrow, with = "optional", rename = "image-data")]
     image_data: Option<RawImageData<'a>>,
@@ -118,7 +118,7 @@ impl Action {
 
 #[cfg(test)]
 mod tests {
-    use zbus::zvariant::{LE, Value, serialized::Context, to_bytes};
+    use zbus::{Variant, wire::LE, wire::serialized::Context, wire::to_bytes};
 
     use super::*;
 
@@ -216,12 +216,12 @@ mod tests {
     fn incoming_hints_extracts_image_data_without_storing_raw_hint() {
         let pixels = [0u8, 1, 2, 3];
         let mut raw = HashMap::new();
-        raw.insert("category", Value::new("im.received"));
+        raw.insert("category", Variant::new("im.received"));
         raw.insert(
             "image-data",
-            Value::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &pixels[..])),
+            Variant::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &pixels[..])),
         );
-        let encoded = to_bytes(Context::new_dbus(LE, 0), &raw).expect("hints should encode");
+        let encoded = to_bytes(Context::new(LE, 0), &raw).expect("hints should encode");
 
         let (hints, _): (IncomingHints<'_>, _) = encoded.deserialize().expect("hints should parse");
 
@@ -240,13 +240,13 @@ mod tests {
         let mut raw = HashMap::new();
         raw.insert(
             "icon_data",
-            Value::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &low_priority[..])),
+            Variant::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &low_priority[..])),
         );
         raw.insert(
             "image-data",
-            Value::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &high_priority[..])),
+            Variant::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &high_priority[..])),
         );
-        let encoded = to_bytes(Context::new_dbus(LE, 0), &raw).expect("hints should encode");
+        let encoded = to_bytes(Context::new(LE, 0), &raw).expect("hints should encode");
 
         let (hints, _): (IncomingHints<'_>, _) = encoded.deserialize().expect("hints should parse");
 

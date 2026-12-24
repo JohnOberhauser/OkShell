@@ -147,7 +147,6 @@ fn parse_peer_field(peer: &mut PeerConfig, key: &str, value: &str) {
     }
 }
 
-
 #[cfg(test)]
 fn parse_ipv4_to_u32(ip: &str) -> Option<u32> {
     let parts: Vec<&str> = ip.split('.').collect();
@@ -245,10 +244,7 @@ PresharedKey = psk123
         assert_eq!(wg.peers.len(), 2);
         assert_eq!(wg.peers[0].public_key, "peer1key");
         assert_eq!(wg.peers[1].public_key, "peer2key");
-        assert_eq!(
-            wg.peers[1].preshared_key,
-            Some(String::from("psk123"))
-        );
+        assert_eq!(wg.peers[1].preshared_key, Some(String::from("psk123")));
     }
 
     #[test]

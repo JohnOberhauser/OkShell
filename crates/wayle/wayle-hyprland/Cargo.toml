@@ -3,15 +3,13 @@ name = "wayle-hyprland"
 description = "Reactive Hyprland compositor state and event streaming"
 version = "0.3.0"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
 publish = false
 readme = "README.md"
 
 [dependencies]
-async-trait.workspace = true
-derive_more.workspace = true
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true

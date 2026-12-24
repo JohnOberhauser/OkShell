@@ -5,7 +5,7 @@ use tokio_stream::StreamExt;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, instrument};
 use wayle_traits::ModelMonitoring;
-use zbus::proxy::CacheProperties;
+use zbus::{fdo, proxy::CacheProperties};
 
 use super::TrayItem;
 use crate::{
@@ -19,10 +19,8 @@ use crate::{
 
 const MENU_DEBOUNCE: Duration = Duration::from_millis(100);
 
-const UNKNOWN_PROPERTY_ERROR: &str = "org.freedesktop.DBus.Error.UnknownProperty";
-
 fn is_unknown_property_error(error: &zbus::Error) -> bool {
-    matches!(error, zbus::Error::MethodError(name, _, _) if name.as_str() == UNKNOWN_PROPERTY_ERROR)
+    matches!(error, zbus::Error::FDO(err) if matches!(**err, fdo::Error::UnknownProperty(_)))
 }
 
 impl ModelMonitoring for TrayItem {
@@ -42,16 +40,16 @@ impl ModelMonitoring for TrayItem {
         let path = id.path.to_string();
 
         let item_proxy = StatusNotifierItemProxy::builder(&self.zbus_connection)
-            .destination(service.clone())?
-            .path(path.clone())?
+            .destination(service.clone())
+            .path(path.clone())
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
 
         let menu_path = self.menu_path.get().as_str().to_string();
         let menu_proxy = DBusMenuProxy::builder(&self.zbus_connection)
-            .destination(service)?
-            .path(menu_path)?
+            .destination(service)
+            .path(menu_path)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

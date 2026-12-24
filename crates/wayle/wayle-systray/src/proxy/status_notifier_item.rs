@@ -1,4 +1,4 @@
-use zbus::{Result, proxy, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, Result, proxy};
 
 use crate::types::item::{RawPixmaps, RawTooltip};
 

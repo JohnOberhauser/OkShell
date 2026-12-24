@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tracing::instrument;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::{error::Error, proxy::settings::connection::SettingsConnectionProxy};
 
@@ -19,7 +16,7 @@ impl ConnectionSettingsControls {
     pub(super) async fn update(
         connection: &Connection,
         path: &OwnedObjectPath,
-        properties: HashMap<String, HashMap<String, OwnedValue>>,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<(), Error> {
         let proxy = SettingsConnectionProxy::new(connection, path)
             .await
@@ -44,7 +41,7 @@ impl ConnectionSettingsControls {
     pub(super) async fn update_unsaved(
         connection: &Connection,
         path: &OwnedObjectPath,
-        properties: HashMap<String, HashMap<String, OwnedValue>>,
+        properties: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> Result<(), Error> {
         let proxy = SettingsConnectionProxy::new(connection, path)
             .await
@@ -82,7 +79,7 @@ impl ConnectionSettingsControls {
     pub(super) async fn get_settings(
         connection: &Connection,
         path: &OwnedObjectPath,
-    ) -> Result<HashMap<String, HashMap<String, OwnedValue>>, Error> {
+    ) -> Result<HashMap<String, HashMap<String, OwnedVariant>>, Error> {
         let proxy = SettingsConnectionProxy::new(connection, path)
             .await
             .map_err(Error::DbusError)?;
@@ -105,7 +102,7 @@ impl ConnectionSettingsControls {
         connection: &Connection,
         path: &OwnedObjectPath,
         setting_name: &str,
-    ) -> Result<HashMap<String, HashMap<String, OwnedValue>>, Error> {
+    ) -> Result<HashMap<String, HashMap<String, OwnedVariant>>, Error> {
         let proxy = SettingsConnectionProxy::new(connection, path)
             .await
             .map_err(Error::DbusError)?;
@@ -161,10 +158,10 @@ impl ConnectionSettingsControls {
     pub(super) async fn update2(
         connection: &Connection,
         path: &OwnedObjectPath,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: u32,
-        args: HashMap<String, OwnedValue>,
-    ) -> Result<HashMap<String, OwnedValue>, Error> {
+        args: HashMap<String, OwnedVariant>,
+    ) -> Result<HashMap<String, OwnedVariant>, Error> {
         let proxy = SettingsConnectionProxy::new(connection, path)
             .await
             .map_err(Error::DbusError)?;

@@ -44,7 +44,7 @@
 //!
 //! ```rust,no_run
 //! # use wayle_battery::BatteryService;
-//! use zbus::zvariant::OwnedObjectPath;
+//! use zbus::OwnedObjectPath;
 //!
 //! # async fn example() -> Result<(), wayle_battery::Error> {
 //! let path = OwnedObjectPath::try_from("/org/freedesktop/UPower/devices/battery_BAT0")?;

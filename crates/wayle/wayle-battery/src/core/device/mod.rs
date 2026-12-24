@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use types::{DeviceParams, DeviceProps, LiveDeviceParams};
 use wayle_core::{Property, unwrap_dbus, unwrap_dbus_or};
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     Error,

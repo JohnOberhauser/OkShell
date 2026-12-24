@@ -10,8 +10,7 @@ use zbus::{Result, proxy};
 #[proxy(
     interface = "com.wayle.Notifications1",
     default_service = "com.wayle.Notifications1",
-    default_path = "/com/wayle/Notifications",
-    gen_blocking = false
+    default_path = "/com/wayle/Notifications"
 )]
 pub trait WayleNotifications {
     /// Dismisses all notifications.

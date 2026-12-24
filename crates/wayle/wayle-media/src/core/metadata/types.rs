@@ -1,7 +1,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use tokio_util::sync::CancellationToken;
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use crate::{core::metadata::art::ArtResolver, proxy::MediaPlayer2PlayerProxy};
 
@@ -29,7 +29,7 @@ pub(crate) struct TrackProperties {
 }
 
 impl TrackProperties {
-    pub fn from_mpris(metadata: HashMap<String, OwnedValue>) -> Self {
+    pub fn from_mpris(metadata: HashMap<String, OwnedVariant>) -> Self {
         Self {
             title: metadata
                 .get("xesam:title")
@@ -53,7 +53,7 @@ impl TrackProperties {
         }
     }
 
-    fn as_string(value: &OwnedValue) -> Option<String> {
+    fn as_string(value: &OwnedVariant) -> Option<String> {
         if let Ok(s) = String::try_from(value.clone()) {
             return Some(s);
         }
@@ -66,8 +66,8 @@ impl TrackProperties {
         None
     }
 
-    fn as_string_array(value: &OwnedValue) -> Option<String> {
-        if let Ok(array) = <&zbus::zvariant::Array>::try_from(value) {
+    fn as_string_array(value: &OwnedVariant) -> Option<String> {
+        if let Ok(array) = <&zbus::Array>::try_from(value) {
             let strings: Vec<String> = array
                 .iter()
                 .filter_map(|item| {
@@ -85,7 +85,7 @@ impl TrackProperties {
         Self::as_string(value)
     }
 
-    fn duration(value: &OwnedValue) -> Option<Duration> {
+    fn duration(value: &OwnedVariant) -> Option<Duration> {
         if let Ok(length) = i64::try_from(value.clone())
             && length > 0
         {
@@ -106,7 +106,7 @@ impl TrackProperties {
 mod tests {
     use std::{collections::HashMap, time::Duration};
 
-    use zbus::zvariant::{Array, Signature, Value};
+    use zbus::{Array, Signature, Variant};
 
     use super::TrackProperties;
 
@@ -130,7 +130,7 @@ mod tests {
         let mut metadata = HashMap::new();
         metadata.insert(
             String::from("xesam:title"),
-            Value::new("Test Song").try_to_owned().unwrap(),
+            Variant::new("Test Song").try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -141,11 +141,11 @@ mod tests {
     #[test]
     fn track_properties_from_mpris_extracts_artist_as_string_array() {
         let mut metadata = HashMap::new();
-        let artists = vec![Value::new("Artist One"), Value::new("Artist Two")];
+        let artists = vec![Variant::new("Artist One"), Variant::new("Artist Two")];
         let array = Array::from(artists);
         metadata.insert(
             String::from("xesam:artist"),
-            Value::Array(array).try_to_owned().unwrap(),
+            Variant::Array(array).try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -158,7 +158,7 @@ mod tests {
         let mut metadata = HashMap::new();
         metadata.insert(
             String::from("xesam:album"),
-            Value::new("Test Album").try_to_owned().unwrap(),
+            Variant::new("Test Album").try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -169,11 +169,11 @@ mod tests {
     #[test]
     fn track_properties_from_mpris_extracts_album_artist() {
         let mut metadata = HashMap::new();
-        let artists = vec![Value::new("Album Artist")];
+        let artists = vec![Variant::new("Album Artist")];
         let array = Array::from(artists);
         metadata.insert(
             String::from("xesam:albumArtist"),
-            Value::Array(array).try_to_owned().unwrap(),
+            Variant::Array(array).try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -186,7 +186,7 @@ mod tests {
         let mut metadata = HashMap::new();
         metadata.insert(
             String::from("mpris:artUrl"),
-            Value::new("file:///path/to/art.png")
+            Variant::new("file:///path/to/art.png")
                 .try_to_owned()
                 .unwrap(),
         );
@@ -201,7 +201,7 @@ mod tests {
         let mut metadata = HashMap::new();
         metadata.insert(
             String::from("mpris:length"),
-            Value::I64(5000000).try_to_owned().unwrap(),
+            Variant::I64(5000000).try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -214,7 +214,7 @@ mod tests {
         let mut metadata = HashMap::new();
         metadata.insert(
             String::from("mpris:trackid"),
-            Value::new("/org/mpris/track/123").try_to_owned().unwrap(),
+            Variant::new("/org/mpris/track/123").try_to_owned().unwrap(),
         );
 
         let props = TrackProperties::from_mpris(metadata);
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn as_string_converts_str_value() {
-        let value = Value::new("test string").try_to_owned().unwrap();
+        let value = Variant::new("test string").try_to_owned().unwrap();
 
         let result = TrackProperties::as_string(&value);
 
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn as_string_with_invalid_type_returns_none() {
-        let value = Value::I32(42).try_to_owned().unwrap();
+        let value = Variant::I32(42).try_to_owned().unwrap();
 
         let result = TrackProperties::as_string(&value);
 
@@ -243,12 +243,12 @@ mod tests {
     #[test]
     fn as_string_array_joins_multiple_strings_with_comma() {
         let strings = vec![
-            Value::new("First"),
-            Value::new("Second"),
-            Value::new("Third"),
+            Variant::new("First"),
+            Variant::new("Second"),
+            Variant::new("Third"),
         ];
         let array = Array::from(strings);
-        let value = Value::Array(array).try_to_owned().unwrap();
+        let value = Variant::Array(array).try_to_owned().unwrap();
 
         let result = TrackProperties::as_string_array(&value);
 
@@ -257,9 +257,9 @@ mod tests {
 
     #[test]
     fn as_string_array_handles_single_element() {
-        let strings = vec![Value::new("Single")];
+        let strings = vec![Variant::new("Single")];
         let array = Array::from(strings);
-        let value = Value::Array(array).try_to_owned().unwrap();
+        let value = Variant::Array(array).try_to_owned().unwrap();
 
         let result = TrackProperties::as_string_array(&value);
 
@@ -270,7 +270,7 @@ mod tests {
     fn as_string_array_with_empty_array_falls_back_to_as_string() {
         let sig = Signature::try_from("as").unwrap();
         let array = Array::new(&sig);
-        let value = Value::Array(array).try_to_owned().unwrap();
+        let value = Variant::Array(array).try_to_owned().unwrap();
 
         let result = TrackProperties::as_string_array(&value);
 
@@ -280,12 +280,12 @@ mod tests {
     #[test]
     fn as_string_array_filters_out_invalid_types() {
         let mixed = vec![
-            Value::new("Valid"),
-            Value::I32(123),
-            Value::new("Also Valid"),
+            Variant::new("Valid"),
+            Variant::I32(123),
+            Variant::new("Also Valid"),
         ];
         let array = Array::from(mixed);
-        let value = Value::Array(array).try_to_owned().unwrap();
+        let value = Variant::Array(array).try_to_owned().unwrap();
 
         let result = TrackProperties::as_string_array(&value);
 
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn duration_converts_positive_i64_to_duration() {
-        let value = Value::I64(1000000).try_to_owned().unwrap();
+        let value = Variant::I64(1000000).try_to_owned().unwrap();
 
         let result = TrackProperties::duration(&value);
 
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn duration_converts_positive_u64_to_duration() {
-        let value = Value::U64(2000000).try_to_owned().unwrap();
+        let value = Variant::U64(2000000).try_to_owned().unwrap();
 
         let result = TrackProperties::duration(&value);
 
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn duration_with_zero_returns_none() {
-        let value = Value::I64(0).try_to_owned().unwrap();
+        let value = Variant::I64(0).try_to_owned().unwrap();
 
         let result = TrackProperties::duration(&value);
 
@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn duration_with_negative_returns_none() {
-        let value = Value::I64(-1000).try_to_owned().unwrap();
+        let value = Variant::I64(-1000).try_to_owned().unwrap();
 
         let result = TrackProperties::duration(&value);
 
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn duration_with_invalid_type_returns_none() {
-        let value = Value::new("not a number").try_to_owned().unwrap();
+        let value = Variant::new("not a number").try_to_owned().unwrap();
 
         let result = TrackProperties::duration(&value);
 

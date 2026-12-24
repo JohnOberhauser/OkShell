@@ -5,7 +5,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use wayle_core::remove_and_cancel;
 use wayle_traits::{ModelMonitoring, Reactive};
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use super::Settings;
 use crate::{

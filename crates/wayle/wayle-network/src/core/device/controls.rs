@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tracing::instrument;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use super::types::AppliedConnection;
 use crate::{
@@ -100,7 +97,7 @@ impl DeviceControls {
     pub(super) async fn reapply(
         connection: &Connection,
         path: &OwnedObjectPath,
-        connection_settings: HashMap<String, HashMap<String, OwnedValue>>,
+        connection_settings: HashMap<String, HashMap<String, OwnedVariant>>,
         version_id: u64,
         flags: u32,
     ) -> Result<(), Error> {

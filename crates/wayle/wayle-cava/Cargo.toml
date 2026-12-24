@@ -3,7 +3,7 @@ name = "wayle-cava"
 description = "Real-time audio frequency visualization"
 version = "0.1.2"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
 publish = false
@@ -15,7 +15,7 @@ vendored = ["dep:cc"]
 
 [dependencies]
 derive_more.workspace = true
-libc = "0.2"
+libc.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
@@ -27,9 +27,11 @@ wayle-traits.workspace = true
 futures.workspace = true
 
 [build-dependencies]
-bindgen = "0.72"
-cc = { version = "1.2", features = ["parallel"], optional = true }
-pkg-config = "0.3"
+# No `runtime`: it would also switch on clang-sys's `runtime` for the bindgen
+# 0.69 that pam-sys uses, which then fails because it expects a linked libclang.
+bindgen = { version = "0.73.2", default-features = false, features = ["logging", "prettyplease"] }
+cc = { version = "1.15.0", features = ["parallel"], optional = true }
+pkg-config = "0.3.34"
 
 [lints.clippy]
 cognitive_complexity = "warn"

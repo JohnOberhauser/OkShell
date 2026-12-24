@@ -9,7 +9,6 @@ license.workspace = true
 
 [dependencies]
 gtk4-layer-shell.workspace = true
-gtk4-session-lock.workspace = true
 futures.workspace = true
 okshell-config.workspace = true
 okshell-i18n.workspace = true

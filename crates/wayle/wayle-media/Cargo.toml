@@ -3,29 +3,25 @@ name = "wayle-media"
 description = "MPRIS media player control and playback tracking"
 version = "0.1.3"
 edition = "2024"
-rust-version = "1.92"
+rust-version.workspace = true
 repository = "https://github.com/wayle-rs/wayle-services"
 license = "MIT"
 publish = false
 readme = "README.md"
 
 [dependencies]
-async-stream.workspace = true
-async-trait.workspace = true
 derive_more.workspace = true
 fnv.workspace = true
 futures.workspace = true
-serde.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-stream = { workspace = true, features = ["sync"] }
 tokio-util.workspace = true
 reqwest.workspace = true
 tracing.workspace = true
 wayle-core.workspace = true
 wildcard.workspace = true
 wayle-traits.workspace = true
-zbus = { version = "5.11.0", default-features = false, features = ["tokio"] }
+zbus.workspace = true
 
 [lints.clippy]
 cognitive_complexity = "warn"

@@ -2,10 +2,7 @@ use std::collections::HashMap;
 
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use crate::types::{ServiceNotification, device::DisconnectReason};
 
@@ -36,7 +33,7 @@ pub struct DeviceSet {
 }
 
 impl DeviceSet {
-    pub(crate) fn from_dbus(path: OwnedObjectPath, props: HashMap<String, OwnedValue>) -> Self {
+    pub(crate) fn from_dbus(path: OwnedObjectPath, props: HashMap<String, OwnedVariant>) -> Self {
         let rank = props.get("Rank").and_then(|value| u8::try_from(value).ok());
 
         Self { path, rank }

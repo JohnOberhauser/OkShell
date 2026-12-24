@@ -1,4 +1,4 @@
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 /// Network service errors
 #[derive(thiserror::Error, Debug)]

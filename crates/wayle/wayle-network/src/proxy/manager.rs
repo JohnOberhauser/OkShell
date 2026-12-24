@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-    proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -79,7 +76,7 @@ pub(crate) trait NetworkManager {
     /// * The path of the active connection object representing this active connection
     fn add_and_activate_connection(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
         device: &OwnedObjectPath,
         specific_object: &OwnedObjectPath,
     ) -> zbus::Result<(OwnedObjectPath, OwnedObjectPath)>;
@@ -102,14 +99,14 @@ pub(crate) trait NetworkManager {
     /// * Additional results dictionary
     fn add_and_activate_connection2(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
         device: &OwnedObjectPath,
         specific_object: &OwnedObjectPath,
-        options: HashMap<String, OwnedValue>,
+        options: HashMap<String, OwnedVariant>,
     ) -> zbus::Result<(
         OwnedObjectPath,
         OwnedObjectPath,
-        HashMap<String, OwnedValue>,
+        HashMap<String, OwnedVariant>,
     )>;
 
     /// Deactivate an active connection.
@@ -326,12 +323,14 @@ pub(crate) trait NetworkManager {
 
     /// Dictionary of global DNS settings.
     #[zbus(property)]
-    fn global_dns_configuration(&self) -> zbus::Result<HashMap<String, OwnedValue>>;
+    fn global_dns_configuration(&self) -> zbus::Result<HashMap<String, OwnedVariant>>;
 
     /// Set Dictionary of global DNS settings.
     #[zbus(property)]
-    fn set_global_dns_configuration(&self, config: HashMap<String, OwnedValue>)
-    -> zbus::Result<()>;
+    fn set_global_dns_configuration(
+        &self,
+        config: HashMap<String, OwnedVariant>,
+    ) -> zbus::Result<()>;
 
     /// Emitted when system authorization details change.
     #[zbus(signal)]

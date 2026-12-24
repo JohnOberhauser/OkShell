@@ -1,4 +1,4 @@
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use crate::types::{
     item::{Category, IconPixmap, Status, Tooltip},

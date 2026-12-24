@@ -11,10 +11,7 @@ use derive_more::Debug;
 use tokio::sync::broadcast;
 use tracing::{debug, instrument};
 use wayle_core::Property;
-use zbus::{
-    Connection, fdo,
-    zvariant::{OwnedValue, Str},
-};
+use zbus::{Connection, OwnedVariant, Str, fdo};
 
 use crate::{
     core::{
@@ -190,7 +187,7 @@ where
     if let Some(cached_path) = cached_path {
         normalized.insert(
             String::from("image-path"),
-            OwnedValue::from(Str::from(cached_path)),
+            OwnedVariant::from(Str::from(cached_path)),
         );
     }
 
@@ -201,7 +198,7 @@ where
 mod tests {
     use std::collections::HashMap;
 
-    use zbus::zvariant::{LE, Value, serialized::Context, to_bytes};
+    use zbus::{Variant, wire::LE, wire::serialized::Context, wire::to_bytes};
 
     use super::*;
 
@@ -209,12 +206,12 @@ mod tests {
     fn normalize_hints_replaces_image_data_with_cached_path() {
         let pixels = [0u8, 1, 2, 3];
         let mut raw = HashMap::new();
-        raw.insert("category", Value::new("im.received"));
+        raw.insert("category", Variant::new("im.received"));
         raw.insert(
             "image-data",
-            Value::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &pixels[..])),
+            Variant::new((1i32, 1i32, 4i32, true, 8i32, 4i32, &pixels[..])),
         );
-        let encoded = to_bytes(Context::new_dbus(LE, 0), &raw).expect("hints should encode");
+        let encoded = to_bytes(Context::new(LE, 0), &raw).expect("hints should encode");
         let (hints, _) = encoded
             .deserialize::<IncomingHints<'_>>()
             .expect("hints should decode");
@@ -235,9 +232,9 @@ mod tests {
     #[test]
     fn normalize_hints_discards_malformed_image_data() {
         let mut raw = HashMap::new();
-        raw.insert("urgency", Value::new(1u8));
-        raw.insert("image-data", Value::new("not-an-image"));
-        let encoded = to_bytes(Context::new_dbus(LE, 0), &raw).expect("hints should encode");
+        raw.insert("urgency", Variant::new(1u8));
+        raw.insert("image-data", Variant::new("not-an-image"));
+        let encoded = to_bytes(Context::new(LE, 0), &raw).expect("hints should encode");
 
         assert!(
             encoded.deserialize::<IncomingHints<'_>>().is_err(),

@@ -8,15 +8,9 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
-gtk4-layer-shell.workspace = true
 gtk4-session-lock.workspace = true
 futures.workspace = true
-okshell-config.workspace = true
-reactive_graph.workspace = true
 relm4.workspace = true
-time.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
 tracing.workspace = true
-wayle-notification.workspace = true
 zbus.workspace = true

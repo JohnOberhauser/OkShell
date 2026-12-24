@@ -1,5 +1,5 @@
 use tracing::instrument;
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{error::Error, proxy::device::DeviceProxy};
 
@@ -12,7 +12,7 @@ impl DeviceController {
         device_path: &OwnedObjectPath,
     ) -> Result<(), Error> {
         let proxy = DeviceProxy::builder(connection)
-            .path(device_path)?
+            .path(device_path)
             .build()
             .await?;
 
@@ -29,7 +29,7 @@ impl DeviceController {
         resolution: u32,
     ) -> Result<Vec<(u32, f64, u32)>, Error> {
         let proxy = DeviceProxy::builder(connection)
-            .path(device_path)?
+            .path(device_path)
             .build()
             .await?;
 
@@ -45,7 +45,7 @@ impl DeviceController {
         stat_type: &str,
     ) -> Result<Vec<(f64, f64)>, Error> {
         let proxy = DeviceProxy::builder(connection)
-            .path(device_path)?
+            .path(device_path)
             .build()
             .await?;
 
@@ -59,7 +59,7 @@ impl DeviceController {
         enabled: bool,
     ) -> Result<(), Error> {
         let proxy = DeviceProxy::builder(connection)
-            .path(device_path)?
+            .path(device_path)
             .build()
             .await?;
 

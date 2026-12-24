@@ -1,4 +1,4 @@
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 #[doc(hidden)]
 pub struct Ip4ConfigParams<'a> {

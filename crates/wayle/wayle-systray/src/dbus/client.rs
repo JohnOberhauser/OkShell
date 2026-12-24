@@ -6,8 +6,7 @@ use zbus::{Result, proxy};
 #[proxy(
     interface = "com.wayle.SystemTray1",
     default_service = "com.wayle.SystemTray1",
-    default_path = "/com/wayle/SystemTray",
-    gen_blocking = false
+    default_path = "/com/wayle/SystemTray"
 )]
 pub trait SystemTrayWayle {
     /// Lists all current system tray items.

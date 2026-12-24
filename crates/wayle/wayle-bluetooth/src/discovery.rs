@@ -6,10 +6,7 @@ use tracing::warn;
 use wayle_core::ROOT_PATH;
 use wayle_traits::Reactive;
 use zbus::{
-    Connection,
-    fdo::ObjectManagerProxy,
-    names::OwnedInterfaceName,
-    zvariant::{OwnedObjectPath, OwnedValue},
+    Connection, OwnedObjectPath, OwnedVariant, fdo::ObjectManagerProxy, names::OwnedInterfaceName,
 };
 
 use super::{
@@ -100,7 +97,7 @@ impl BluetoothDiscovery {
         connection: &Connection,
         cancellation_token: CancellationToken,
         object_path: OwnedObjectPath,
-        interfaces: HashMap<OwnedInterfaceName, HashMap<String, OwnedValue>>,
+        interfaces: HashMap<OwnedInterfaceName, HashMap<String, OwnedVariant>>,
     ) -> () {
         if !interfaces.contains_key(ADAPTER_INTERFACE) {
             return;
@@ -125,7 +122,7 @@ impl BluetoothDiscovery {
         connection: &Connection,
         cancellation_token: CancellationToken,
         object_path: OwnedObjectPath,
-        interfaces: HashMap<OwnedInterfaceName, HashMap<String, OwnedValue>>,
+        interfaces: HashMap<OwnedInterfaceName, HashMap<String, OwnedVariant>>,
         notifier_tx: &broadcast::Sender<ServiceNotification>,
     ) -> () {
         if !interfaces.contains_key(DEVICE_INTERFACE) {

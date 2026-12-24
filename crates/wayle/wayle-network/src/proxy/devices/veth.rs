@@ -1,6 +1,6 @@
 //! NetworkManager Virtual Ethernet Device interface.
 
-use zbus::{proxy, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",

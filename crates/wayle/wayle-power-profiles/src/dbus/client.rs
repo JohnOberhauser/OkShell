@@ -9,8 +9,7 @@ use zbus::{Result, proxy};
 #[proxy(
     interface = "com.wayle.PowerProfiles1",
     default_service = "com.wayle.PowerProfiles1",
-    default_path = "/com/wayle/PowerProfiles",
-    gen_blocking = false
+    default_path = "/com/wayle/PowerProfiles"
 )]
 pub trait PowerProfilesWayle {
     /// Sets the active power profile.

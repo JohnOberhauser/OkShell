@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tracing::{debug, instrument};
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue, Value},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, Variant};
 
 use crate::{
     core::{
@@ -16,7 +13,7 @@ use crate::{
     types::flags::{NM80211ApFlags, NM80211ApSecurityFlags},
 };
 
-type ConnectionSettings = HashMap<String, HashMap<String, OwnedValue>>;
+type ConnectionSettings = HashMap<String, HashMap<String, OwnedVariant>>;
 
 // List of manufacturer default SSIDs that should be locked to BSSID
 // to prevent connecting to neighbors' routers with the same default name.
@@ -189,7 +186,7 @@ impl WifiControls {
             .entry(String::from("802-11-wireless-security"))
             .or_default();
 
-        let to_owned = |value: Value| {
+        let to_owned = |value: Variant| {
             value.try_to_owned().map_err(|err| Error::OperationFailed {
                 operation: "convert to owned value",
                 source: err.into(),
@@ -197,14 +194,14 @@ impl WifiControls {
         };
 
         let key_mgmt = Self::key_mgmt_for_security_type(security_type);
-        security.insert(String::from("key-mgmt"), to_owned(Value::from(key_mgmt))?);
+        security.insert(String::from("key-mgmt"), to_owned(Variant::from(key_mgmt))?);
 
         match security_type {
             SecurityType::Wep => {
-                security.insert(String::from("wep-key0"), to_owned(Value::from(password))?);
+                security.insert(String::from("wep-key0"), to_owned(Variant::from(password))?);
             }
             _ => {
-                security.insert(String::from("psk"), to_owned(Value::from(password))?);
+                security.insert(String::from("psk"), to_owned(Variant::from(password))?);
             }
         }
 
@@ -224,7 +221,7 @@ impl WifiControls {
         password: Option<String>,
         security_type: SecurityType,
     ) -> Result<ConnectionSettings, Error> {
-        let to_owned = |value: Value| {
+        let to_owned = |value: Variant| {
             value.try_to_owned().map_err(|e| Error::OperationFailed {
                 operation: "convert to owned value",
                 source: e.into(),
@@ -236,13 +233,13 @@ impl WifiControls {
         let mut connection = HashMap::new();
         connection.insert(
             String::from("type"),
-            to_owned(Value::from("802-11-wireless"))?,
+            to_owned(Variant::from("802-11-wireless"))?,
         );
-        connection.insert(String::from("id"), to_owned(Value::from(ssid_string))?);
+        connection.insert(String::from("id"), to_owned(Variant::from(ssid_string))?);
         settings.insert(String::from("connection"), connection);
 
         let mut wireless = HashMap::new();
-        wireless.insert(String::from("ssid"), to_owned(Value::from(ssid_bytes))?);
+        wireless.insert(String::from("ssid"), to_owned(Variant::from(ssid_bytes))?);
 
         if let Some(bssid_str) = bssid {
             let mac_bytes: Result<Vec<u8>, _> = bssid_str
@@ -251,7 +248,7 @@ impl WifiControls {
                 .collect();
 
             if let Ok(bytes) = mac_bytes {
-                wireless.insert(String::from("bssid"), to_owned(Value::from(bytes))?);
+                wireless.insert(String::from("bssid"), to_owned(Variant::from(bytes))?);
             }
         }
 
@@ -260,14 +257,14 @@ impl WifiControls {
         if let Some(pwd) = password {
             let mut security = HashMap::new();
             let key_mgmt = Self::key_mgmt_for_security_type(security_type);
-            security.insert(String::from("key-mgmt"), to_owned(Value::from(key_mgmt))?);
+            security.insert(String::from("key-mgmt"), to_owned(Variant::from(key_mgmt))?);
 
             match security_type {
                 SecurityType::Wep => {
-                    security.insert(String::from("wep-key0"), to_owned(Value::from(pwd))?);
+                    security.insert(String::from("wep-key0"), to_owned(Variant::from(pwd))?);
                 }
                 _ => {
-                    security.insert(String::from("psk"), to_owned(Value::from(pwd))?);
+                    security.insert(String::from("psk"), to_owned(Variant::from(pwd))?);
                 }
             }
 

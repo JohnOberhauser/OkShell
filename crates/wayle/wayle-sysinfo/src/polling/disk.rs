@@ -3,7 +3,7 @@ use std::time::Duration;
 use sysinfo::Disks;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 use wayle_core::Property;
 
 use crate::types::DiskData;
@@ -14,7 +14,13 @@ pub(crate) fn spawn(
     poll_interval: Duration,
 ) {
     tokio::spawn(async move {
-        let mut sysinfo_disks = Disks::new_with_refreshed_list();
+        let mut sysinfo_disks = match Disks::new_with_refreshed_list() {
+            Ok(sysinfo_disks) => sysinfo_disks,
+            Err(err) => {
+                warn!(error = %err, "disk information unavailable");
+                return;
+            }
+        };
         let mut ticker = interval(poll_interval);
 
         loop {

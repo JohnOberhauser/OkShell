@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use derive_more::Debug;
 use rusqlite::{Connection, params};
 use tracing::{debug, instrument, warn};
-use zbus::zvariant::{OwnedValue, Str};
+use zbus::{OwnedVariant, Str};
 
 use crate::{
     core::{
@@ -28,7 +28,7 @@ pub(crate) struct StoredNotification {
     pub summary: String,
     pub body: Option<String>,
     pub actions: Vec<String>,
-    pub hints: HashMap<String, OwnedValue>,
+    pub hints: HashMap<String, OwnedVariant>,
     pub image_path: Option<String>,
     pub expire_timeout: Option<u32>,
     pub timestamp: i64,
@@ -187,10 +187,10 @@ impl NotificationStore {
                         warn!(error = %err, "cannot deserialize hints");
                         HashMap::new()
                     });
-                let mut hints: HashMap<String, OwnedValue> = hints_json_map
+                let mut hints: HashMap<String, OwnedVariant> = hints_json_map
                     .into_iter()
                     .filter_map(|(key, value)| {
-                        serde_json::from_value::<OwnedValue>(value)
+                        serde_json::from_value::<OwnedVariant>(value)
                             .ok()
                             .map(|owned_value| (key, owned_value))
                     })
@@ -199,7 +199,7 @@ impl NotificationStore {
                 if let Some(ref path) = image_path {
                     hints.insert(
                         String::from("image-path"),
-                        OwnedValue::from(Str::from(path.as_str())),
+                        OwnedVariant::from(Str::from(path.as_str())),
                     );
                 }
 

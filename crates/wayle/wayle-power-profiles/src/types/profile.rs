@@ -3,7 +3,7 @@ use std::{
     fmt::{Display, Formatter, Result as FmtResult},
 };
 
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use crate::error::Error;
 
@@ -89,10 +89,10 @@ pub struct Profile {
     pub profile: PowerProfile,
 }
 
-impl TryFrom<HashMap<String, OwnedValue>> for Profile {
+impl TryFrom<HashMap<String, OwnedVariant>> for Profile {
     type Error = Error;
 
-    fn try_from(dict: HashMap<String, OwnedValue>) -> Result<Self, Self::Error> {
+    fn try_from(dict: HashMap<String, OwnedVariant>) -> Result<Self, Self::Error> {
         let driver = ["Driver", "PlatformDriver", "CpuDriver"]
             .into_iter()
             .find_map(|field| {
@@ -129,10 +129,10 @@ pub struct ProfileHold {
     pub reason: String,
 }
 
-impl TryFrom<HashMap<String, OwnedValue>> for ProfileHold {
+impl TryFrom<HashMap<String, OwnedVariant>> for ProfileHold {
     type Error = Error;
 
-    fn try_from(dict: HashMap<String, OwnedValue>) -> Result<Self, Self::Error> {
+    fn try_from(dict: HashMap<String, OwnedVariant>) -> Result<Self, Self::Error> {
         let application_id = dict
             .get("ApplicationId")
             .and_then(|v| v.downcast_ref::<String>().ok())
@@ -174,7 +174,7 @@ impl TryFrom<HashMap<String, OwnedValue>> for ProfileHold {
 mod tests {
     use std::collections::HashMap;
 
-    use zbus::zvariant::{OwnedValue, Str};
+    use zbus::{OwnedVariant, Str};
 
     use super::{PerformanceDegradationReason, PowerProfile, Profile, ProfileHold};
     use crate::error::Error;
@@ -250,11 +250,11 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "Driver".to_string(),
-            OwnedValue::from(Str::from("platform_profile")),
+            OwnedVariant::from(Str::from("platform_profile")),
         );
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("performance")),
+            OwnedVariant::from(Str::from("performance")),
         );
 
         let result = Profile::try_from(dict);
@@ -270,11 +270,11 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "PlatformDriver".to_string(),
-            OwnedValue::from(Str::from("tlp")),
+            OwnedVariant::from(Str::from("tlp")),
         );
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("balanced")),
+            OwnedVariant::from(Str::from("balanced")),
         );
 
         let result = Profile::try_from(dict);
@@ -288,10 +288,13 @@ mod tests {
     #[test]
     fn try_from_cpu_driver_returns_profile() {
         let mut dict = HashMap::new();
-        dict.insert("CpuDriver".to_string(), OwnedValue::from(Str::from("tlp")));
+        dict.insert(
+            "CpuDriver".to_string(),
+            OwnedVariant::from(Str::from("tlp")),
+        );
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("power-saver")),
+            OwnedVariant::from(Str::from("power-saver")),
         );
 
         let result = Profile::try_from(dict);
@@ -307,7 +310,7 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("balanced")),
+            OwnedVariant::from(Str::from("balanced")),
         );
 
         let result = Profile::try_from(dict);
@@ -326,7 +329,7 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "Driver".to_string(),
-            OwnedValue::from(Str::from("platform_profile")),
+            OwnedVariant::from(Str::from("platform_profile")),
         );
 
         let result = Profile::try_from(dict);
@@ -345,15 +348,15 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "ApplicationId".to_string(),
-            OwnedValue::from(Str::from("my-app")),
+            OwnedVariant::from(Str::from("my-app")),
         );
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("performance")),
+            OwnedVariant::from(Str::from("performance")),
         );
         dict.insert(
             "Reason".to_string(),
-            OwnedValue::from(Str::from("Running intensive workload")),
+            OwnedVariant::from(Str::from("Running intensive workload")),
         );
 
         let result = ProfileHold::try_from(dict);
@@ -370,9 +373,9 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("performance")),
+            OwnedVariant::from(Str::from("performance")),
         );
-        dict.insert("Reason".to_string(), OwnedValue::from(Str::from("test")));
+        dict.insert("Reason".to_string(), OwnedVariant::from(Str::from("test")));
 
         let result = ProfileHold::try_from(dict);
 
@@ -390,9 +393,9 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "ApplicationId".to_string(),
-            OwnedValue::from(Str::from("my-app")),
+            OwnedVariant::from(Str::from("my-app")),
         );
-        dict.insert("Reason".to_string(), OwnedValue::from(Str::from("test")));
+        dict.insert("Reason".to_string(), OwnedVariant::from(Str::from("test")));
 
         let result = ProfileHold::try_from(dict);
 
@@ -410,11 +413,11 @@ mod tests {
         let mut dict = HashMap::new();
         dict.insert(
             "ApplicationId".to_string(),
-            OwnedValue::from(Str::from("my-app")),
+            OwnedVariant::from(Str::from("my-app")),
         );
         dict.insert(
             "Profile".to_string(),
-            OwnedValue::from(Str::from("performance")),
+            OwnedVariant::from(Str::from("performance")),
         );
 
         let result = ProfileHold::try_from(dict);

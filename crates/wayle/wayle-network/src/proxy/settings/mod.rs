@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-    proxy,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, proxy};
 
 pub mod connection;
 
@@ -39,7 +36,7 @@ pub(crate) trait Settings {
     /// Object path of the new connection that was just added
     fn add_connection(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> zbus::Result<OwnedObjectPath>;
 
     /// Add new connection but do not save it to disk immediately.
@@ -51,7 +48,7 @@ pub(crate) trait Settings {
     /// Object path of the new connection that was just added
     fn add_connection_unsaved(
         &self,
-        connection: HashMap<String, HashMap<String, OwnedValue>>,
+        connection: HashMap<String, HashMap<String, OwnedVariant>>,
     ) -> zbus::Result<OwnedObjectPath>;
 
     /// Add a new connection profile.
@@ -66,10 +63,10 @@ pub(crate) trait Settings {
     /// * Result dictionary
     fn add_connection2(
         &self,
-        settings: HashMap<String, HashMap<String, OwnedValue>>,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
         flags: u32,
-        args: HashMap<String, OwnedValue>,
-    ) -> zbus::Result<(OwnedObjectPath, HashMap<String, OwnedValue>)>;
+        args: HashMap<String, OwnedVariant>,
+    ) -> zbus::Result<(OwnedObjectPath, HashMap<String, OwnedVariant>)>;
 
     /// Loads or reloads the indicated connections from disk.
     ///

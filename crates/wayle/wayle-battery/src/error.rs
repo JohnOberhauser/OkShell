@@ -9,14 +9,6 @@ pub enum Error {
         zbus::Error,
     ),
 
-    /// Cannot parse D-Bus object path.
-    #[error("cannot parse D-Bus object path")]
-    InvalidObjectPath(
-        #[from]
-        #[source]
-        zbus::zvariant::Error,
-    ),
-
     /// Monitoring requires a cancellation token.
     #[error("cannot start monitoring without a cancellation token")]
     MissingCancellationToken,

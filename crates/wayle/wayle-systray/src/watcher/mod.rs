@@ -69,7 +69,7 @@ impl StatusNotifierWatcher {
     #[instrument(skip(self, _ctx, header), fields(service = %service))]
     async fn register_status_notifier_item(
         &mut self,
-        #[zbus(signal_context)] _ctx: SignalEmitter<'_>,
+        #[zbus(signal_emitter)] _ctx: SignalEmitter<'_>,
         #[zbus(header)] header: Header<'_>,
         service: String,
     ) -> fdo::Result<()> {
@@ -98,7 +98,7 @@ impl StatusNotifierWatcher {
     #[instrument(skip(self, ctx), fields(service = %service))]
     async fn register_status_notifier_host(
         &mut self,
-        #[zbus(signal_context)] ctx: SignalEmitter<'_>,
+        #[zbus(signal_emitter)] ctx: SignalEmitter<'_>,
         service: String,
     ) -> fdo::Result<()> {
         info!(service = %service, "registering StatusNotifierHost");

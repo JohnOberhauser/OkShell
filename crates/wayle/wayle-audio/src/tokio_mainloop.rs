@@ -332,27 +332,28 @@ impl TokioMain {
                     dead,
                     ..
                 } => {
-                    let mut local_fd = afd.take();
-
-                    let async_fd = match local_fd {
-                        Some(ref fd) => fd,
+                    let current_events = unsafe { events.as_ptr().read() };
+                    let async_fd = match afd.take() {
+                        Some(async_fd) => async_fd,
                         None => {
-                            let Ok(fd) = AsyncFd::new(Fd(*fd)) else {
-                                afd.set(None);
+                            // SAFETY: PulseAudio keeps the fd open until it has freed the
+                            // event, and `io_free` drops the AsyncFd in `afd`. It is stored
+                            // there whenever a callback that could free the event runs.
+                            let Ok(async_fd) = (unsafe { AsyncFd::register(Fd(*fd)) }) else {
                                 continue;
                             };
-                            local_fd.insert(fd)
+                            async_fd
                         }
                     };
                     let mut ready = IoEventFlagSet::NULL;
-                    let mut rg = None;
-                    let mut wg = None;
-                    let current_events = unsafe { events.as_ptr().read() };
+                    let mut readable = false;
+                    let mut writable = false;
                     if current_events.contains(IoEventFlagSet::INPUT) {
                         match async_fd.poll_read_ready(ctx) {
-                            task::Poll::Ready(Ok(g)) => {
+                            task::Poll::Ready(Ok(mut guard)) => {
                                 ready |= IoEventFlagSet::INPUT;
-                                rg = Some(g);
+                                readable = true;
+                                guard.retain_ready();
                             }
                             task::Poll::Ready(Err(_)) => ready |= IoEventFlagSet::ERROR,
                             task::Poll::Pending => {}
@@ -360,65 +361,62 @@ impl TokioMain {
                     }
                     if current_events.contains(IoEventFlagSet::OUTPUT) {
                         match async_fd.poll_write_ready(ctx) {
-                            task::Poll::Ready(Ok(g)) => {
+                            task::Poll::Ready(Ok(mut guard)) => {
                                 ready |= IoEventFlagSet::OUTPUT;
-                                wg = Some(g);
+                                writable = true;
+                                guard.retain_ready();
                             }
                             task::Poll::Ready(Err(_)) => ready |= IoEventFlagSet::ERROR,
                             task::Poll::Pending => {}
                         }
                     }
+                    afd.set(Some(async_fd));
                     if ready.is_empty() {
-                        afd.set(local_fd);
                         continue;
                     }
 
                     rv = task::Poll::Ready(None);
-                    let ready_events_for_check = if rg.is_some() {
-                        IoEventFlagSet::INPUT
-                    } else {
-                        IoEventFlagSet::NULL
-                    } | if wg.is_some() {
-                        IoEventFlagSet::OUTPUT
-                    } else {
-                        IoEventFlagSet::NULL
-                    };
                     cb(api, raw_item as *mut _, *fd, ready, *userdata);
                     if dead.get() {
                         continue;
                     }
-                    let wants = current_events;
-                    if wants.intersects(ready_events_for_check) {
+                    let Some(async_fd) = afd.take() else {
+                        continue;
+                    };
+                    if readable || writable {
                         let mut pfd = libc::pollfd {
                             fd: *fd,
                             events: 0,
                             revents: 0,
                         };
-                        if wants.contains(IoEventFlagSet::INPUT) && rg.is_some() {
+                        if readable {
                             pfd.events |= libc::POLLIN;
                         }
-                        if wants.contains(IoEventFlagSet::OUTPUT) && wg.is_some() {
+                        if writable {
                             pfd.events |= libc::POLLOUT;
                         }
+                        // Taken before `poll` so that readiness arriving after it isn't cleared.
+                        let read_guard = readable.then(|| async_fd.poll_read_ready(ctx));
+                        let write_guard = writable.then(|| async_fd.poll_write_ready(ctx));
                         unsafe {
                             libc::poll(&mut pfd, 1, 0);
                         }
-                        if let Some(mut g) = rg {
+                        if let Some(task::Poll::Ready(Ok(mut guard))) = read_guard {
                             if (pfd.revents & libc::POLLIN) != 0 {
-                                g.retain_ready();
+                                guard.retain_ready();
                             } else {
-                                g.clear_ready();
+                                guard.clear_ready();
                             }
                         }
-                        if let Some(mut g) = wg {
+                        if let Some(task::Poll::Ready(Ok(mut guard))) = write_guard {
                             if (pfd.revents & libc::POLLOUT) != 0 {
-                                g.retain_ready();
+                                guard.retain_ready();
                             } else {
-                                g.clear_ready();
+                                guard.clear_ready();
                             }
                         }
                     }
-                    afd.set(local_fd);
+                    afd.set(Some(async_fd));
                 }
             }
         }

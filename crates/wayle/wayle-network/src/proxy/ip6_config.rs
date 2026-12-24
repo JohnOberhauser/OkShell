@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, proxy};
 
 #[proxy(
     default_service = "org.freedesktop.NetworkManager",
@@ -16,7 +16,7 @@ pub(crate) trait IP6Config {
 
     /// Array of IP address data objects.
     #[zbus(property)]
-    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 
     /// The gateway in use.
     #[zbus(property)]
@@ -29,11 +29,11 @@ pub(crate) trait IP6Config {
 
     /// Array of IP route data objects.
     #[zbus(property)]
-    fn route_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn route_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 
     /// Array of nameserver data objects.
     #[zbus(property)]
-    fn nameserver_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn nameserver_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 
     /// A list of domains this address belongs to.
     #[zbus(property)]

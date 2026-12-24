@@ -36,7 +36,7 @@ pub async fn init_services(
     info!("Initializing services...");
     let line_power_fut = async {
         if let Some(path) = find_line_power_path().await? {
-            let path = zvariant::ObjectPath::try_from(path.as_str().to_owned())?;
+            let path = zbus::ObjectPath::try_from(path.as_str().to_owned())?;
             Ok::<_, anyhow::Error>(Some(
                 BatteryService::builder().device_path(path).build().await?,
             ))

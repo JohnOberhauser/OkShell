@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter, Result};
 
 use tokio::sync::oneshot::Sender;
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 /// Agent capability for pairing operations.
 ///

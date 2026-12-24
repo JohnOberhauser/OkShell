@@ -12,8 +12,7 @@ use zbus::{Result, proxy};
 #[proxy(
     interface = "com.wayle.Audio1",
     default_service = "com.wayle.Audio1",
-    default_path = "/com/wayle/Audio",
-    gen_blocking = false
+    default_path = "/com/wayle/Audio"
 )]
 pub trait Audio {
     /// Sets the volume for the default output device.
