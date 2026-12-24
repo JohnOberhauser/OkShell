@@ -132,6 +132,10 @@ It also warns you when your battery drops to 20%, 10% and 5%.
 
 On laptops that support it, the battery menu has a switch that stops charging early, usually at 80%, to make the battery last longer.  Needs UPower to support your laptop.
 
+### App Volume
+
+The audio output menu has a volume slider and mute button for each app that's playing.  Settings -> Sound also lets you pick each app's output device.
+
 ### OSD
 
 On screen display for volume and brightness.

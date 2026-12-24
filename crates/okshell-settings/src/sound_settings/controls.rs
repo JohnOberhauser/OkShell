@@ -136,6 +136,16 @@ impl VolumeControl {
         }
     }
 
+    /// Looks and acts like the menu's other sliders.
+    pub fn fit_to_menu(&self) {
+        self.mute.set_css_classes(&["ok-button-surface"]);
+        let slider = &self.slider.widget;
+        slider.remove_css_class("with-handle");
+        slider.set_can_focus(false);
+        slider.set_focus_on_click(false);
+        slider.set_margin_end(20);
+    }
+
     pub fn set(&self, level: f64, muted: bool) {
         self.mute
             .set_icon_name(volume_icon(self.direction, level, muted));

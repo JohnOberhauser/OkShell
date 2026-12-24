@@ -140,6 +140,21 @@ pub fn spawn_output_devices_watcher<C>(
     });
 }
 
+pub fn spawn_playback_streams_watcher<C>(
+    sender: &ComponentSender<C>,
+    cancellation_token: CancellationToken,
+    map_state: impl Fn() -> C::CommandOutput + Send + Sync + 'static,
+) where
+    C: Component,
+    C::CommandOutput: Send + 'static,
+{
+    let streams = audio_service().playback_streams.clone();
+
+    watch_cancellable!(sender, cancellation_token, [streams.watch()], |out| {
+        let _ = out.send(map_state());
+    });
+}
+
 pub fn spawn_output_device_volume_mute_watcher<C>(
     output_device: &Arc<OutputDevice>,
     cancellation_token: CancellationToken,

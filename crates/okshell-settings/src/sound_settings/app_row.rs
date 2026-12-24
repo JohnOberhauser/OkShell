@@ -10,7 +10,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::sync::Arc;
 use wayle_audio::core::stream::AudioStream;
 
-pub(super) struct AppRowModel {
+pub struct AppRowModel {
     stream: Arc<AudioStream>,
     direction: AudioDirection,
     devices: Vec<AudioDevice>,
@@ -20,8 +20,15 @@ pub(super) struct AppRowModel {
     volume: VolumeControl,
 }
 
+pub struct AppRowInit {
+    pub stream: Arc<AudioStream>,
+    pub direction: AudioDirection,
+    /// Fits the row to the sound menu, without the choice of device.
+    pub in_menu: bool,
+}
+
 #[derive(Debug)]
-pub(super) enum AppRowInput {
+pub enum AppRowInput {
     DeviceSelected(usize),
     MuteClicked,
     VolumeChanged(f64),
@@ -30,28 +37,31 @@ pub(super) enum AppRowInput {
 }
 
 #[derive(Debug)]
-pub(super) enum AppRowCommandOutput {
+pub enum AppRowCommandOutput {
     Changed,
 }
 
-#[relm4::component(pub(super))]
+#[relm4::component(pub)]
 impl Component for AppRowModel {
     type CommandOutput = AppRowCommandOutput;
     type Input = AppRowInput;
     type Output = ();
-    type Init = (Arc<AudioStream>, AudioDirection);
+    type Init = AppRowInit;
 
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "settings-row",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: if in_menu { 4 } else { 8 },
         }
     }
 
     fn init(
-        (stream, direction): Self::Init,
+        AppRowInit {
+            stream,
+            direction,
+            in_menu,
+        }: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -100,7 +110,14 @@ impl Component for AppRowModel {
 
         let top = gtk::Box::new(gtk::Orientation::Horizontal, 16);
         top.append(&names);
-        top.append(&device.widget);
+        if in_menu {
+            volume.fit_to_menu();
+            names.set_margin_start(10);
+            names.set_margin_end(10);
+        } else {
+            root.add_css_class("settings-row");
+            top.append(&device.widget);
+        }
         root.append(&top);
         root.append(&volume.widget);
 

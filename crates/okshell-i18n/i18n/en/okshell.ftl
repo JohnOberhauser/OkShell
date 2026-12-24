@@ -680,6 +680,8 @@ bluetooth-forgetting = Forgetting…
 bluetooth-open-settings = Bluetooth settings
 sound-open-settings = Sound settings
 audio-output-devices = Output Devices
+# Heading above the volume of each app that's playing.
+audio-output-apps = Apps
 audio-input-devices = Input Devices
 bluetooth-error-pairing = Couldn't pair with this device
 bluetooth-error-pairing-canceled = Pairing was canceled

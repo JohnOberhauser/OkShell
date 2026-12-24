@@ -1,3 +1,4 @@
+pub mod audio_apps;
 pub mod audio_devices;
 mod battery;
 pub mod bluetooth_devices;

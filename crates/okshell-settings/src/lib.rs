@@ -23,6 +23,8 @@ mod user_settings;
 mod wallpaper_settings;
 mod widget_row;
 
+pub use sound_settings::app_row::{AppRowInit, AppRowModel};
+
 thread_local! {
     static SETTINGS_ROOT: RefCell<Option<relm4::Controller<SettingsWindowModel>>> = const { RefCell::new(None) };
 }

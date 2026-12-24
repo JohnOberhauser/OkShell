@@ -4,11 +4,12 @@
 
 use crate::rows::{clear, control_row, note_row};
 use crate::settings_clamp::SettingsClamp;
-use crate::sound_settings::app_row::AppRowModel;
+use crate::sound_settings::app_row::{AppRowInit, AppRowModel};
 use crate::sound_settings::controls::Choice;
 use crate::sound_settings::device_group::DeviceGroupModel;
 use okshell_common::watch;
 use okshell_i18n::t;
+use okshell_services::audio_apps::audio_apps;
 use okshell_services::audio_devices::{AudioCard, AudioDirection, audio_cards, set_card_mode};
 use okshell_services::audio_service;
 use relm4::gtk::prelude::*;
@@ -241,20 +242,16 @@ impl Component for SoundSettingsModel {
     ) {
         match message {
             SoundSettingsCommandOutput::PlayingChanged => {
-                let streams = audio_service().playback_streams.get();
                 update_apps(
                     &widgets.playing_list,
                     &mut self.playing,
-                    streams,
                     AudioDirection::Output,
                 );
             }
             SoundSettingsCommandOutput::RecordingChanged => {
-                let streams = audio_service().recording_streams.get();
                 update_apps(
                     &widgets.recording_list,
                     &mut self.recording,
-                    streams,
                     AudioDirection::Input,
                 );
             }
@@ -316,17 +313,18 @@ fn read_cards(sender: &ComponentSender<SoundSettingsModel>) {
 fn update_apps(
     list: &gtk::Box,
     rows: &mut Vec<(Arc<AudioStream>, Controller<AppRowModel>)>,
-    mut streams: Vec<Arc<AudioStream>>,
     direction: AudioDirection,
 ) {
-    streams.retain(|stream| is_app(stream));
-    streams.sort_by_key(|stream| stream.key.index);
-
+    let streams = audio_apps(direction);
     rows.retain(|(stream, _)| streams.iter().any(|s| Arc::ptr_eq(s, stream)));
     for stream in streams {
         if !rows.iter().any(|(s, _)| Arc::ptr_eq(s, &stream)) {
             let row = AppRowModel::builder()
-                .launch((stream.clone(), direction))
+                .launch(AppRowInit {
+                    stream: stream.clone(),
+                    direction,
+                    in_menu: false,
+                })
                 .detach();
             rows.push((stream, row));
         }
@@ -339,33 +337,4 @@ fn update_apps(
     if rows.is_empty() {
         list.append(&note_row(&t!("sound-settings-nothing-playing")));
     }
-}
-
-/// Leaves out what isn't an app to the user: OkShell's own sounds, visualizers
-/// and others that record what an output plays rather than a microphone, and
-/// speech-dispatcher's placeholder for when no voice is installed.
-fn is_app(stream: &AudioStream) -> bool {
-    const NO_VOICE: &str = "speech-dispatcher-dummy";
-    let names = [stream.application_name.get(), Some(stream.name.get())];
-    if names.iter().flatten().any(|name| name == NO_VOICE) {
-        return false;
-    }
-
-    let records_output = || {
-        // How PipeWire apps ask for it, like cava in the bar.
-        let properties = stream.properties.get();
-        if properties
-            .get("stream.capture.sink")
-            .is_some_and(|v| v == "true")
-        {
-            return true;
-        }
-        let index = stream.device_index.get();
-        let inputs = audio_service().input_devices.get();
-        inputs
-            .iter()
-            .any(|device| device.key.index == index && device.is_monitor.get())
-    };
-    let recording = stream.key.stream_type == wayle_audio::types::stream::StreamType::Record;
-    stream.pid.get() != Some(std::process::id()) && !(recording && records_output())
 }
