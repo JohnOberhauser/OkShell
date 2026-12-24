@@ -6,7 +6,7 @@ let
 in
 {
   options.programs.okshell = {
-    enable = lib.mkEnableOption "OkShell — a customizable shell for Hyprland";
+    enable = lib.mkEnableOption "OkShell — a customizable shell for Hyprland and niri";
 
     package = lib.mkOption {
       type = lib.types.package;

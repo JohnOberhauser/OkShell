@@ -103,7 +103,7 @@ rustPlatform.buildRustPackage rec {
   '';
 
   meta = {
-    description = "A customizable shell for Hyprland";
+    description = "A customizable shell for Hyprland and niri";
     homepage = "https://github.com/JohnOberhauser/OkShell";
     license = lib.licenses.gpl3Only;
     platforms = lib.platforms.linux;
