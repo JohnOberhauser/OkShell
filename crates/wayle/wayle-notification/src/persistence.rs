@@ -2,7 +2,6 @@ use std::{
     collections::HashMap,
     env, fs,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
 use chrono::{DateTime, Utc};
@@ -13,7 +12,7 @@ use zbus::{OwnedVariant, Str};
 
 use crate::{
     core::{
-        notification::Notification,
+        notification::{Notification, expiry_delay},
         types::{Action, IMAGE_DATA_KEYS},
     },
     error::Error,
@@ -73,6 +72,10 @@ impl NotificationStore {
         let connection = Connection::open(db_path)
             .map_err(|err| Error::DatabaseError(format!("cannot open database: {err}")))?;
 
+        Self::from_connection(connection)
+    }
+
+    fn from_connection(connection: Connection) -> Result<Self, Error> {
         connection
             .execute(
                 "CREATE TABLE IF NOT EXISTS notifications (
@@ -98,6 +101,9 @@ impl NotificationStore {
                  PRAGMA synchronous = NORMAL;",
             )
             .map_err(|err| Error::DatabaseError(format!("cannot set pragmas: {err}")))?;
+
+        clear_leftovers(&connection)
+            .map_err(|err| Error::DatabaseError(format!("cannot clear leftovers: {err}")))?;
 
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
@@ -230,14 +236,14 @@ impl NotificationStore {
         let notifications: Vec<StoredNotification> = notifications
             .into_iter()
             .filter(|notif| {
-                let Some(timeout) = notif.expire_timeout else {
+                let Some(delay) = expiry_delay(notif.expire_timeout) else {
                     return true;
                 };
                 let Some(timestamp) = DateTime::<Utc>::from_timestamp_millis(notif.timestamp)
                 else {
                     return false;
                 };
-                timestamp + Duration::from_millis(timeout as u64) > now
+                timestamp + delay > now
             })
             .collect();
 
@@ -246,5 +252,71 @@ impl NotificationStore {
             "loaded stored notifications (expired filtered)"
         );
         Ok(notifications)
+    }
+}
+
+/// Notifications with a timeout of 0 used to stay in the database after they
+/// were closed. Clears those once, tracked by the database's `user_version`.
+fn clear_leftovers(connection: &Connection) -> rusqlite::Result<()> {
+    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if version > 0 {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "BEGIN;
+         DELETE FROM notifications WHERE expire_timeout = 0;
+         PRAGMA user_version = 1;
+         COMMIT;",
+    )
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn insert(connection: &Connection, id: u32, expire_timeout: Option<u32>) {
+        connection
+            .execute(
+                "INSERT INTO notifications (id, summary, actions, hints, expire_timeout, timestamp)
+                 VALUES (?1, '', '[]', '{}', ?2, 0)",
+                params![id, expire_timeout],
+            )
+            .unwrap();
+    }
+
+    fn stored_ids(store: &NotificationStore) -> Vec<u32> {
+        let mut ids: Vec<u32> = store
+            .load_all(true)
+            .unwrap()
+            .iter()
+            .map(|stored| stored.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    #[test]
+    fn leftover_never_expiring_notifications_are_cleared_once() {
+        let uri = "file:leftovers?mode=memory&cache=shared";
+        // Keeps the shared in-memory database alive between the stores.
+        let database = Connection::open(uri).unwrap();
+        database
+            .execute_batch(
+                "CREATE TABLE notifications (
+                    id INTEGER PRIMARY KEY, app_name TEXT, replaces_id INTEGER, app_icon TEXT,
+                    summary TEXT NOT NULL, body TEXT, actions TEXT NOT NULL, hints TEXT NOT NULL,
+                    expire_timeout INTEGER, timestamp INTEGER NOT NULL, image_path TEXT)",
+            )
+            .unwrap();
+        insert(&database, 1, Some(0));
+        insert(&database, 2, None);
+
+        let store = NotificationStore::from_connection(Connection::open(uri).unwrap()).unwrap();
+        assert_eq!(stored_ids(&store), [2]);
+
+        insert(&database, 3, Some(0));
+        let store = NotificationStore::from_connection(Connection::open(uri).unwrap()).unwrap();
+        assert_eq!(stored_ids(&store), [2, 3]);
     }
 }

@@ -38,6 +38,7 @@ pub fn timers_state() -> ArcRwSignal<TimersState> {
 /// Picks up what was running when the shell last closed. Call once at
 /// startup, on the GTK main thread like everything else in this module.
 pub fn start() {
+    alerts::clear_leftover_alerts();
     STATE.with_untracked(|s| {
         alerts::sync_ringing(s);
         // It was ringing when the shell closed.

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use tokio_util::sync::CancellationToken;
-use zbus::OwnedVariant;
+use zbus::{ObjectPath, OwnedVariant};
 
 use crate::{core::metadata::art::ArtResolver, proxy::MediaPlayer2PlayerProxy};
 
@@ -49,8 +49,17 @@ impl TrackProperties {
                 .unwrap_or_default(),
             art_url: metadata.get("mpris:artUrl").and_then(Self::as_string),
             length: metadata.get("mpris:length").and_then(Self::duration),
-            track_id: metadata.get("mpris:trackid").and_then(Self::as_string),
+            track_id: metadata.get("mpris:trackid").and_then(Self::as_track_id),
         }
+    }
+
+    /// `mpris:trackid` is an object path in the MPRIS spec, but some players send
+    /// a plain string.
+    fn as_track_id(value: &OwnedVariant) -> Option<String> {
+        if let Ok(path) = value.downcast_ref::<ObjectPath>() {
+            return Some(path.to_string());
+        }
+        Self::as_string(value)
     }
 
     fn as_string(value: &OwnedVariant) -> Option<String> {
@@ -106,9 +115,22 @@ impl TrackProperties {
 mod tests {
     use std::{collections::HashMap, time::Duration};
 
-    use zbus::{Array, Signature, Variant};
+    use zbus::{Array, ObjectPath, Signature, Variant};
 
     use super::TrackProperties;
+
+    #[test]
+    fn track_properties_from_mpris_extracts_trackid_from_object_path() {
+        let path = ObjectPath::try_from("/org/musicpd/song/22").unwrap();
+        let metadata = HashMap::from([(
+            String::from("mpris:trackid"),
+            Variant::new(path).try_to_owned().unwrap(),
+        )]);
+
+        let props = TrackProperties::from_mpris(metadata);
+
+        assert_eq!(props.track_id.as_deref(), Some("/org/musicpd/song/22"));
+    }
 
     #[test]
     fn track_properties_from_mpris_with_empty_map_returns_defaults() {

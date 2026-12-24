@@ -18,6 +18,8 @@ use crate::pomodoro::PomodoroPhase;
 use crate::service::{dismiss_alarm, reset_timer, snooze_alarm, start_timer, timers_state};
 use crate::state::{Timer, TimerStatus, TimersState};
 
+const APP_NAME: &str = "okshell";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
     Alarm,
@@ -146,7 +148,7 @@ fn show_alert(
         let handle = Notification::new()
             .summary(&summary)
             .body(&body)
-            .appname("okshell")
+            .appname(APP_NAME)
             .urgency(Urgency::Critical)
             .timeout(Timeout::Never)
             .action(action_id, &action_label)
@@ -213,6 +215,23 @@ pub(crate) fn sync_ringing(state: &TimersState) {
     }
 }
 
+/// Dismisses alerts from before the shell restarted. Nothing listens to their
+/// buttons anymore, and a timer that is still ringing gets a new one.
+pub(crate) fn clear_leftover_alerts() {
+    for notification in notification_service().notifications.get() {
+        let app_name = notification.app_name.get();
+        if is_alert(app_name.as_deref(), notification.expire_timeout.get()) {
+            notification.dismiss();
+        }
+    }
+}
+
+/// Whether a notification is from [`show_alert`]. No other OkShell notification
+/// stays up forever.
+fn is_alert(app_name: Option<&str>, expire_timeout: Option<u32>) -> bool {
+    app_name == Some(APP_NAME) && expire_timeout == Some(0)
+}
+
 fn notification_shown(source: Source, since_ms: i64, id: u32) {
     let still_needed = ALERTS.with_borrow_mut(|alerts| {
         let alert = alerts
@@ -255,7 +274,7 @@ fn notify(summary: String, body: String) {
         if let Err(e) = Notification::new()
             .summary(&summary)
             .body(&body)
-            .appname("okshell")
+            .appname(APP_NAME)
             .show()
         {
             error!("Failed to show a notification: {e}");
@@ -278,5 +297,13 @@ mod tests {
         assert_eq!(format_alarm_time(time(0, 5), false), "12:05 am");
         assert_eq!(format_alarm_time(time(12, 0), false), "12:00 pm");
         assert_eq!(format_alarm_time(time(23, 59), false), "11:59 pm");
+    }
+
+    #[test]
+    fn only_never_expiring_okshell_notifications_are_alerts() {
+        assert!(is_alert(Some(APP_NAME), Some(0)));
+        assert!(!is_alert(Some(APP_NAME), None));
+        assert!(!is_alert(Some("KClock"), Some(0)));
+        assert!(!is_alert(None, Some(0)));
     }
 }

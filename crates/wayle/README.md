@@ -15,6 +15,17 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
   tunnels are updated in place instead of rebuilt, and follow saved profiles and
   connection state; the unfinished `.conf` import is removed;
   `WireGuard::activate` takes a tunnel.
+- `wayle-network`: `wired` follows the ethernet device in use
+  ([#47](https://github.com/wayle-rs/wayle-services/pull/47)).
+- `wayle-media`: players are registered in the background, `playerctld` is
+  ignored, and track IDs sent as object paths are read
+  ([#45](https://github.com/wayle-rs/wayle-services/pull/45)).
+- `wayle-notification`: a timeout of 0 never expires
+  ([#53](https://github.com/wayle-rs/wayle-services/pull/53)), and an app can
+  reuse the ID of a notification it closed
+  ([#54](https://github.com/wayle-rs/wayle-services/pull/54)).
+  Also, a timeout only applies to the notification it was set for, not to a later
+  one with the same ID, and stored leftovers with a timeout of 0 are cleared once.
 - Manifests: package metadata and lints are written into each crate instead of
   inherited from wayle's workspace. Dependency versions come from OkShell's
   workspace.

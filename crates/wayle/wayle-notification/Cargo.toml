@@ -27,6 +27,7 @@ zbus.workspace = true
 
 [dev-dependencies]
 futures.workspace = true
+zbus = { workspace = true, features = ["p2p"] }
 
 [lints.clippy]
 cognitive_complexity = "warn"

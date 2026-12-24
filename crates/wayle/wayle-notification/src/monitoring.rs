@@ -8,7 +8,7 @@ use wayle_traits::ServiceMonitoring;
 use zbus::Connection;
 
 use crate::{
-    core::notification::Notification,
+    core::notification::{Notification, expiry_delay},
     error::Error,
     events::NotificationEvent,
     persistence::NotificationStore,
@@ -79,6 +79,23 @@ async fn handle_notifications(service: &NotificationService) -> Result<(), Error
                                 &popup_timers,
                             ).await;
                         }
+                        NotificationEvent::Expire(notif) => {
+                            let current = notification_list.get();
+                            let Some(notif) = notif.upgrade().filter(|notif| {
+                                current.iter().any(|other| Arc::ptr_eq(other, notif))
+                            }) else {
+                                continue;
+                            };
+                            handle_notification_removed(
+                                notif.id,
+                                ClosedReason::Expired,
+                                &notification_list,
+                                &popup_list,
+                                &store,
+                                &connection,
+                                &popup_timers,
+                            ).await;
+                        }
                     }
                 }
             }
@@ -108,7 +125,8 @@ fn handle_popup_added(
     let default_duration = Duration::from_millis(popup_duration.get() as u64);
 
     match incoming_popup.expire_timeout.get() {
-        Some(0) => {}
+        // The popup it replaces may have had a timer.
+        Some(0) => popup_timers.cancel(incoming_popup.id),
         Some(ttl) => {
             let expire = Duration::from_millis(ttl as u64);
             popup_timers.start(incoming_popup.id, default_duration.min(expire));
@@ -168,11 +186,11 @@ fn handle_notification_added(
         return;
     }
 
-    let Some(ttl) = notif_arc.expire_timeout.get() else {
+    let Some(delay) = expiry_delay(notif_arc.expire_timeout.get()) else {
         return;
     };
 
-    let expiration_time = notif_arc.timestamp.get() + Duration::from_millis(ttl as u64);
+    let expiration_time = notif_arc.timestamp.get() + delay;
     let now = Utc::now();
 
     if expiration_time <= now {
@@ -183,12 +201,12 @@ fn handle_notification_added(
     }
 
     let time_until_expiration = (expiration_time - now).to_std().unwrap_or(Duration::ZERO);
-    let id = notif_arc.id;
+    let notif = Arc::downgrade(&notif_arc);
     let tx = notif_tx.clone();
 
     tokio::spawn(async move {
         tokio::time::sleep(time_until_expiration).await;
-        let _ = tx.send(NotificationEvent::Remove(id, ClosedReason::Expired));
+        let _ = tx.send(NotificationEvent::Expire(notif));
     });
 }
 
@@ -235,5 +253,130 @@ async fn handle_notification_removed(
         .await
     {
         warn!(id = id, error = %err, "cannot emit NotificationClosed signal");
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::collections::HashMap;
+
+    use tokio_util::sync::CancellationToken;
+    use zbus::{
+        Guid,
+        connection::{Builder, socket::Channel},
+    };
+
+    use super::*;
+    use crate::core::types::NotificationProps;
+
+    const TIMEOUT: Duration = Duration::from_millis(200);
+    const AFTER_TIMEOUT: Duration = Duration::from_millis(500);
+
+    struct Fixture {
+        service: NotificationService,
+        _peer: Connection,
+    }
+
+    impl Fixture {
+        async fn new() -> Self {
+            let (server, client) = Channel::pair();
+            let guid = Guid::generate();
+            let server = Builder::authenticated_socket(server, guid.clone())
+                .p2p()
+                .build();
+            let client = Builder::authenticated_socket(client, guid).p2p().build();
+            let (connection, peer) = tokio::try_join!(server, client).unwrap();
+
+            let popups = Property::new(vec![]);
+            let service = NotificationService {
+                cancellation_token: CancellationToken::new(),
+                notif_tx: broadcast::channel(16).0,
+                store: None,
+                connection,
+                notifications: Property::new(vec![]),
+                popup_timers: Arc::new(PopupTimerManager::new(popups.clone())),
+                popups,
+                popup_duration: Property::new(TIMEOUT.as_millis() as u32),
+                dnd: Property::new(false),
+                remove_expired: Property::new(true),
+                blocklist: Property::new(vec![]),
+            };
+            service.start_monitoring().await.unwrap();
+
+            Self {
+                service,
+                _peer: peer,
+            }
+        }
+
+        fn add(&self, id: u32, expire_timeout: i32) {
+            let props = NotificationProps {
+                id,
+                app_name: String::from("app"),
+                replaces_id: 0,
+                app_icon: String::new(),
+                summary: String::new(),
+                body: String::new(),
+                actions: vec![],
+                hints: HashMap::new(),
+                expire_timeout,
+                timestamp: Utc::now(),
+            };
+            let notification = Notification::new(
+                props,
+                self.service.connection.clone(),
+                self.service.notif_tx.clone(),
+            );
+            self.send(NotificationEvent::Add(Box::new(notification)));
+        }
+
+        fn send(&self, event: NotificationEvent) {
+            assert!(self.service.notif_tx.send(event).is_ok());
+        }
+
+        fn ids(&self) -> Vec<u32> {
+            let notifications = self.service.notifications.get();
+            notifications.iter().map(|notif| notif.id).collect()
+        }
+
+        fn popup_ids(&self) -> Vec<u32> {
+            let popups = self.service.popups.get();
+            popups.iter().map(|popup| popup.id).collect()
+        }
+    }
+
+    #[tokio::test]
+    async fn notification_expires_after_its_timeout() {
+        let fixture = Fixture::new().await;
+        fixture.add(1, TIMEOUT.as_millis() as i32);
+        fixture.add(2, 0);
+        tokio::time::sleep(TIMEOUT / 2).await;
+        assert_eq!(fixture.ids(), [2, 1]);
+
+        tokio::time::sleep(AFTER_TIMEOUT).await;
+        assert_eq!(fixture.ids(), [2]);
+    }
+
+    #[tokio::test]
+    async fn closed_notification_does_not_expire_the_next_one_with_its_id() {
+        let fixture = Fixture::new().await;
+        fixture.add(1, TIMEOUT.as_millis() as i32);
+        fixture.send(NotificationEvent::Remove(1, ClosedReason::Closed));
+        fixture.add(1, 0);
+
+        tokio::time::sleep(AFTER_TIMEOUT).await;
+        assert_eq!(fixture.ids(), [1]);
+    }
+
+    #[tokio::test]
+    async fn replaced_notification_does_not_expire_its_replacement() {
+        let fixture = Fixture::new().await;
+        fixture.add(1, TIMEOUT.as_millis() as i32);
+        fixture.add(1, 0);
+
+        tokio::time::sleep(AFTER_TIMEOUT).await;
+        assert_eq!(fixture.ids(), [1]);
+        assert_eq!(fixture.popup_ids(), [1]);
     }
 }
