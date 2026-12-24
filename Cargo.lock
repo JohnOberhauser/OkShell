@@ -5598,6 +5598,21 @@ dependencies = [
 
 [[package]]
 name = "toml"
+version = "0.9.12+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf92845e79fc2e2def6a5d828f0801e29a2f8acc037becc5ab08595c7d5e9863"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_parser",
+ "toml_writer",
+ "winnow 0.7.15",
+]
+
+[[package]]
+name = "toml"
 version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
@@ -5605,10 +5620,19 @@ dependencies = [
  "indexmap",
  "serde_core",
  "serde_spanned",
- "toml_datetime",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
  "toml_writer",
- "winnow",
+ "winnow 1.0.5",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "0.7.5+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92e1cfed4a3038bc5a127e35a2d360f145e1f4b971b551a2ba5fd7aedf7e1347"
+dependencies = [
+ "serde_core",
 ]
 
 [[package]]
@@ -5627,9 +5651,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
 dependencies = [
  "indexmap",
- "toml_datetime",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
- "winnow",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -5638,7 +5662,7 @@ version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
- "winnow",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -6112,8 +6136,6 @@ dependencies = [
 [[package]]
 name = "wayle-audio"
 version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f38b5fc9eb3057f111c33d31f2d3957f06cc81e705f41035675f1780ff99215d"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -6125,16 +6147,14 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-battery"
 version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "647042eaef47de8ded711fd01fceebd63f9c5ca8b1dbf96996175fe603e2a71b"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -6145,16 +6165,14 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-bluetooth"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35a305da7cb48665722675fd4d2fb66e286f6e56be55de3f496c50f8e765658a"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -6164,16 +6182,14 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-brightness"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af92a59189bb1b93a5665b1ba68a8bfeee73f07ea5ee3acbc276cc3b4a3de3dd"
 dependencies = [
  "derive_more",
  "futures",
@@ -6183,69 +6199,40 @@ dependencies = [
  "tokio-util",
  "tracing",
  "udev",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-cava"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "047afe21a11ebaad6e3de43af2a5bc7e46d2ce2cb05bdf17e576f5d204bc21c5"
 dependencies = [
  "bindgen 0.72.1",
  "cc",
  "derive_more",
+ "futures",
  "libc 0.2.192",
  "pkg-config",
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
 ]
 
 [[package]]
 name = "wayle-core"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "867109345d4043305fbee2df1847e8cd9ca33bac34550b541323fc17ae81e513"
 dependencies = [
  "futures",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",
  "tokio-stream",
- "tracing",
- "zbus 5.19.0",
-]
-
-[[package]]
-name = "wayle-core"
-version = "0.1.2"
-source = "git+https://github.com/JohnOberhauser/wayle-services.git?branch=disks#69e7361d31d147033abe24a28d7e537929db36ee"
-dependencies = [
- "futures",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
- "tracing",
- "zbus 5.19.0",
-]
-
-[[package]]
-name = "wayle-core"
-version = "0.1.2"
-source = "git+https://github.com/JohnOberhauser/wayle-services.git?branch=wireguard-network#fca6e64fa9a132715015b6f89c3fdb916e4212a3"
-dependencies = [
- "futures",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
+ "toml 0.9.12+spec-1.1.0",
  "tracing",
  "zbus 5.19.0",
 ]
@@ -6253,8 +6240,6 @@ dependencies = [
 [[package]]
 name = "wayle-hyprland"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c936ae492def8b71592ad662feefe4ed5fb578b8e2013b9e69fecb83acdd9e8"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -6266,15 +6251,13 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
 ]
 
 [[package]]
 name = "wayle-media"
 version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ea48c187d0b2605934e577389c310074a47214d09248b814a0340e6d7c9ac13"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -6288,8 +6271,8 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "wildcard",
  "zbus 5.19.0",
 ]
@@ -6297,7 +6280,6 @@ dependencies = [
 [[package]]
 name = "wayle-network"
 version = "0.1.2"
-source = "git+https://github.com/JohnOberhauser/wayle-services.git?branch=wireguard-network#fca6e64fa9a132715015b6f89c3fdb916e4212a3"
 dependencies = [
  "async-trait",
  "bitflags 2.13.2",
@@ -6309,16 +6291,14 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (git+https://github.com/JohnOberhauser/wayle-services.git?branch=wireguard-network)",
- "wayle-traits 0.1.2 (git+https://github.com/JohnOberhauser/wayle-services.git?branch=wireguard-network)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-notification"
 version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88b445fa4676dd20fde8f72a5b5499c6752c1b177424265a8bb11a0215204a26"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6333,8 +6313,8 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "wildcard",
  "zbus 5.19.0",
 ]
@@ -6342,8 +6322,6 @@ dependencies = [
 [[package]]
 name = "wayle-power-profiles"
 version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "306bae4e5b22b7f7002769eb2224263e50ef37eb3d65587827ea563e06c8a0e9"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -6354,15 +6332,14 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-sysinfo"
 version = "0.1.2"
-source = "git+https://github.com/JohnOberhauser/wayle-services.git?branch=disks#69e7361d31d147033abe24a28d7e537929db36ee"
 dependencies = [
  "derive_more",
  "futures",
@@ -6371,14 +6348,12 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (git+https://github.com/JohnOberhauser/wayle-services.git?branch=disks)",
+ "wayle-core",
 ]
 
 [[package]]
 name = "wayle-systray"
 version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "390ef995853da9f761c5ea540813dc8c3e8688c01106089bb39acb586fd79a18"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -6388,32 +6363,24 @@ dependencies = [
  "gdk-pixbuf",
  "glib 0.22.11",
  "gtk4",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "wayle-traits"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0833629ad4481a1302cb6df07da2b438bdb1c99dc5e5844e3198d53945728a6d"
-
-[[package]]
-name = "wayle-traits"
-version = "0.1.2"
-source = "git+https://github.com/JohnOberhauser/wayle-services.git?branch=wireguard-network#fca6e64fa9a132715015b6f89c3fdb916e4212a3"
 
 [[package]]
 name = "wayle-weather"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5aad4c55e7d8d5000ca1774194c34b1bc7f3b96aa2df506a38a789af646f13b4"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6425,8 +6392,8 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
- "wayle-core 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "wayle-traits 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wayle-core",
+ "wayle-traits",
 ]
 
 [[package]]
@@ -6868,6 +6835,12 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winnow"
+version = "0.7.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
+
+[[package]]
+name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
@@ -6963,7 +6936,7 @@ dependencies = [
  "uds_windows",
  "uuid",
  "windows-sys 0.61.2",
- "winnow",
+ "winnow 1.0.5",
  "zbus_macros 5.19.0",
  "zbus_names",
  "zvariant",
@@ -6989,7 +6962,7 @@ dependencies = [
  "uds_windows",
  "uuid",
  "windows-sys 0.101.0",
- "winnow",
+ "winnow 1.0.5",
  "zbus_macros 6.8.0",
  "zbus_utils",
  "zcheapstr",
@@ -7032,7 +7005,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd"
 dependencies = [
  "serde",
- "winnow",
+ "winnow 1.0.5",
  "zvariant",
 ]
 
@@ -7046,7 +7019,7 @@ dependencies = [
  "quote",
  "serde",
  "syn 3.0.10",
- "winnow",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -7219,7 +7192,7 @@ dependencies = [
  "endi",
  "enumflags2",
  "serde",
- "winnow",
+ "winnow 1.0.5",
  "zcheapstr",
  "zvariant_derive",
  "zvariant_utils",
@@ -7248,5 +7221,5 @@ dependencies = [
  "quote",
  "serde",
  "syn 3.0.10",
- "winnow",
+ "winnow 1.0.5",
 ]

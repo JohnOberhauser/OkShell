@@ -31,6 +31,7 @@ members = [
     "crates/okshell-timers",
     "crates/okshell-utils",
     "crates/okshell-wallpaper",
+    "crates/wayle/*",
     "okshell",
     "okshellctl",
     "okshellshare",
@@ -46,14 +47,22 @@ license = "GPL-3"
 [workspace.dependencies]
 anyhow = "1.0.105"
 any_spawner = { version = "0.3.0", features = ["glib", "async-executor"] }
+async-stream = "0.3.6"
+async-trait = "0.1.89"
+bitflags = "2.9.4"
 cairo-rs = "0.22.11"
+chrono = { version = "0.4.42", features = ["clock", "serde"] }
 clap = { version = "4.6.10", features = ["color", "derive"] }
+derive_more = { version = "2.0.1", default-features = false, features = ["debug"] }
 dirs = "7.0.0"
 figment = { version = "0.10.19", features = ["yaml"] }
 fontconfig = "0.11.0"
 fluent-syntax = "0.12.0"
+fnv = "1.0"
 futures = "0.3.34"
+gdk-pixbuf = "0.22.0"
 gio-unix = "0.22.11"
+glib = "0.22.0"
 grass = "0.13.4"
 gtk4 = { version = "0.11.5", features = ["v4_20"] }
 gtk4-layer-shell = "0.9.0"
@@ -66,6 +75,7 @@ i18n-embed-fl = "0.10.1"
 indexmap = { version = "2.15.0", features = ["serde"] }
 image = { version = "0.25.10", features = ["png", "jpeg", "bmp"] }
 libc = "1.0.0-alpha.3"
+libpulse-binding = { version = "2.30.1", features = ["pa_v13"] }
 lutgen = { version = "0.15.0", default-features = false, features = ["rayon"] }
 memmap2 = "0.9.12"
 niri-ipc = "=26.4.0"
@@ -104,25 +114,30 @@ okshell-utils = { path = "crates/okshell-utils" }
 okshell-wallpaper = { path = "crates/okshell-wallpaper" }
 pam = "0.8.0"
 pangocairo = "0.22.9"
+png = "0.18"
 reactive_graph = { version = "0.2.16", features = ["effects"] }
 reactive_stores = "0.4.4"
 regex = "1.13.2"
 relm4 = { version = "0.11.0" }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query", "charset"] }
 rodio = { version = "0.23.0", default-features = false, features = [
     "vorbis",
     "playback",
 ] }
+rusqlite = { version = "0.38.0", features = ["bundled"] }
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 rustix = { version = "1.1.7", features = ["shm", "fs"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 serde_yaml = "0.9.34"
+sysinfo = { version = "0.33", default-features = false, features = ["system", "component", "disk", "network", "user"] }
 thiserror = "2.0.24"
 time = { version = "0.3.55", features = ["local-offset", "formatting"] }
 tokio = { version = "1.55.0", features = ["full"] }
 tokio-stream = "0.1.19"
 tokio-util = "0.7.20"
+toml = "0.9.7"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 wayland-client = "0.31.15"
@@ -132,18 +147,21 @@ wayland-protocols = { version = "0.32.13", features = [
     "unstable",
 ] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
-wayle-audio = "0.1.4"
-wayle-battery = "0.1.3"
-wayle-bluetooth = "0.1.2"
-wayle-brightness = "0.1.2"
-wayle-cava = "0.1.2"
-wayle-hyprland = "0.3.0"
-wayle-media = "0.1.3"
-wayle-network = { git = "https://github.com/JohnOberhauser/wayle-services.git", branch = "wireguard-network" }
-wayle-notification = "0.1.4"
-wayle-power-profiles = "0.1.4"
-wayle-sysinfo = { git = "https://github.com/JohnOberhauser/wayle-services.git", branch = "disks" }
-wayle-systray = { version = "0.1.5", features = ["adapter-gtk"] }
-wayle-weather = "0.1.2"
+wayle-audio = { path = "crates/wayle/wayle-audio" }
+wayle-battery = { path = "crates/wayle/wayle-battery" }
+wayle-bluetooth = { path = "crates/wayle/wayle-bluetooth" }
+wayle-brightness = { path = "crates/wayle/wayle-brightness" }
+wayle-cava = { path = "crates/wayle/wayle-cava" }
+wayle-core = { path = "crates/wayle/wayle-core" }
+wayle-hyprland = { path = "crates/wayle/wayle-hyprland" }
+wayle-media = { path = "crates/wayle/wayle-media" }
+wayle-network = { path = "crates/wayle/wayle-network" }
+wayle-notification = { path = "crates/wayle/wayle-notification" }
+wayle-power-profiles = { path = "crates/wayle/wayle-power-profiles" }
+wayle-sysinfo = { path = "crates/wayle/wayle-sysinfo" }
+wayle-systray = { path = "crates/wayle/wayle-systray", features = ["adapter-gtk"] }
+wayle-traits = { path = "crates/wayle/wayle-traits" }
+wayle-weather = { path = "crates/wayle/wayle-weather" }
+wildcard = "0.3"
 zbus = "6.8.0"
 zvariant = "5.15.1"

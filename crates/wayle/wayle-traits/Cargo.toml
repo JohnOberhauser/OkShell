@@ -1,0 +1,30 @@
+[package]
+name = "wayle-traits"
+description = "Shared traits for Wayle service monitoring and lifecycle"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.92"
+repository = "https://github.com/wayle-rs/wayle-services"
+license = "MIT"
+publish = false
+readme = "README.md"
+
+[dependencies]
+
+[lints.clippy]
+cognitive_complexity = "warn"
+expect_used = "deny"
+inefficient_to_string = "warn"
+large_types_passed_by_value = "warn"
+manual_ok_or = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+module_name_repetitions = "allow"
+panic = "warn"
+similar_names = "allow"
+too_many_lines = "warn"
+unwrap_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"

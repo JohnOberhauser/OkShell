@@ -1,0 +1,59 @@
+[package]
+name = "wayle-systray"
+version = "0.1.5"
+edition = "2024"
+rust-version = "1.92"
+description = "System tray service for Wayland"
+repository = "https://github.com/wayle-rs/wayle-services"
+license = "MIT"
+publish = false
+readme = "README.md"
+keywords = ["dbus", "statusnotifier", "systray", "wayland"]
+categories = ["api-bindings", "gui"]
+
+[dependencies]
+async-stream.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+derive_more.workspace = true
+futures.workspace = true
+gdk-pixbuf = { workspace = true, optional = true }
+glib = { workspace = true, optional = true }
+# Optional GTK adapter dependencies
+gtk4 = { workspace = true, optional = true }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
+tracing.workspace = true
+wayle-core.workspace = true
+wayle-traits.workspace = true
+zbus = { version = "5.11.0", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+glib.workspace = true
+gtk4.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["full", "test-util"] }
+
+[features]
+default = []
+adapter-gtk = ["dep:gdk-pixbuf", "dep:glib", "dep:gtk4"]
+
+[lints.clippy]
+cognitive_complexity = "warn"
+expect_used = "deny"
+inefficient_to_string = "warn"
+large_types_passed_by_value = "warn"
+manual_ok_or = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+module_name_repetitions = "allow"
+panic = "warn"
+similar_names = "allow"
+too_many_lines = "warn"
+unwrap_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"

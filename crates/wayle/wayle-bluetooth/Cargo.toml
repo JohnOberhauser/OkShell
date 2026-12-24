@@ -1,0 +1,41 @@
+[package]
+name = "wayle-bluetooth"
+description = "Bluetooth device management and discovery"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.92"
+repository = "https://github.com/wayle-rs/wayle-services"
+license = "MIT"
+publish = false
+readme = "README.md"
+
+[dependencies]
+async-trait.workspace = true
+derive_more.workspace = true
+futures.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
+tracing.workspace = true
+wayle-core.workspace = true
+wayle-traits.workspace = true
+zbus = { version = "5.11.0", default-features = false, features = ["tokio"] }
+
+[lints.clippy]
+cognitive_complexity = "warn"
+expect_used = "deny"
+inefficient_to_string = "warn"
+large_types_passed_by_value = "warn"
+manual_ok_or = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+module_name_repetitions = "allow"
+panic = "warn"
+similar_names = "allow"
+too_many_lines = "warn"
+unwrap_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"

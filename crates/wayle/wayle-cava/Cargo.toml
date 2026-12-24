@@ -1,0 +1,50 @@
+[package]
+name = "wayle-cava"
+description = "Real-time audio frequency visualization"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.92"
+repository = "https://github.com/wayle-rs/wayle-services"
+license = "MIT"
+publish = false
+readme = "README.md"
+
+[features]
+default = ["vendored"]
+vendored = ["dep:cc"]
+
+[dependencies]
+derive_more.workspace = true
+libc = "0.2"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+wayle-core.workspace = true
+wayle-traits.workspace = true
+
+[dev-dependencies]
+futures.workspace = true
+
+[build-dependencies]
+bindgen = "0.72"
+cc = { version = "1.2", features = ["parallel"], optional = true }
+pkg-config = "0.3"
+
+[lints.clippy]
+cognitive_complexity = "warn"
+expect_used = "deny"
+inefficient_to_string = "warn"
+large_types_passed_by_value = "warn"
+manual_ok_or = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+module_name_repetitions = "allow"
+panic = "warn"
+similar_names = "allow"
+too_many_lines = "warn"
+unwrap_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
