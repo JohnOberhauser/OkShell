@@ -73,6 +73,21 @@ pub fn spawn_network_usage_watcher<C>(
     });
 }
 
+pub fn spawn_gpu_watcher<C>(
+    sender: &ComponentSender<C>,
+    map_state: impl Fn() -> C::CommandOutput + Send + Sync + 'static,
+) where
+    C: Component,
+    C::CommandOutput: Send + 'static,
+{
+    let service = sys_info_service();
+    let gpus = service.gpus.clone();
+
+    watch!(sender, [gpus.watch(),], |out| {
+        let _ = out.send(map_state());
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

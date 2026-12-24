@@ -777,6 +777,12 @@ sysinfo-total = Total:
 sysinfo-used = Used:
 sysinfo-free = Free:
 sysinfo-memory = Memory
+sysinfo-gpu = GPU
+sysinfo-gpu-clock = Clock:
+sysinfo-gpu-power = Power:
+sysinfo-gpu-vram = VRAM:
+# Shown instead of the usage while the GPU is powered down to save energy.
+sysinfo-gpu-asleep = Asleep
 sysinfo-network = Network
 sysinfo-download = Download:
 sysinfo-upload = Upload:
@@ -817,6 +823,7 @@ privacy-tooltip-screen-names = Being captured: { $names }
 sysinfo-tooltip-cpu = CPU: { $usage }
 sysinfo-tooltip-memory = Memory: { $usage }
 sysinfo-tooltip-disk = Disk: { $usage }
+sysinfo-tooltip-gpu = GPU: { $usage }
 # $download and $upload are speeds, e.g. "12.4 MB/s".
 sysinfo-tooltip-network = Network: ↓ { $download }  ↑ { $upload }
 
@@ -961,6 +968,7 @@ bar-widget-clock = Clock
 bar-widget-cpu-usage = CPU Usage
 bar-widget-disk-usage = Disk Usage
 bar-widget-dock = Dock
+bar-widget-gpu-usage = GPU Usage
 bar-widget-hibernate = Hibernate
 bar-widget-hypr-picker = HyprPicker
 bar-widget-idle-inhibitor = Idle Inhibitor
@@ -1005,6 +1013,7 @@ menu-widget-cpu-usage = CPU Usage
 menu-widget-date = Date
 menu-widget-disk-usage = Disk Usage
 menu-widget-divider = Divider
+menu-widget-gpu-usage = GPU Usage
 menu-widget-media-player = Media Player
 menu-widget-memory-usage = Memory Usage
 menu-widget-network = Network

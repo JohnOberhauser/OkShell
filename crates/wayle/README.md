@@ -44,6 +44,10 @@ Copied from [wayle-services](https://github.com/wayle-rs/wayle-services) at
 - `wayle-bluetooth`: the service starts without BlueZ, and when BlueZ stops or
   restarts, it loads the adapters and devices again and registers its pairing
   agent again.
+- `wayle-sysinfo`: GPU metrics, based on
+  [#12](https://github.com/wayle-rs/wayle-services/pull/12). That is for NVIDIA
+  only; this also reads AMD GPUs, lets idle GPUs power down, reads off the async
+  threads, and lists each GPU instead of averaging them.
 - `wayle-weather`: `WeatherService::retry`; location lookups are retried like
   forecasts; requests time out; a replaced polling task no longer overwrites the
   status of its replacement.

@@ -1,0 +1,40 @@
+.gpu-usage-menu-widget levelbar trough {
+    min-height: 8px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+}
+
+.gpu-usage-menu-widget levelbar block {
+    min-height: 8px;
+    min-width: 0;
+    border: none;
+    border-radius: var(--radius-widget);
+}
+
+.gpu-usage-menu-widget levelbar.gpu-load-bar trough {
+    background-color: var(--primary-container);
+}
+
+.gpu-usage-menu-widget levelbar.gpu-load-bar block.filled {
+    background-color: var(--primary);
+}
+
+.gpu-usage-menu-widget levelbar.gpu-memory-bar trough {
+    background-color: var(--secondary-container);
+}
+
+.gpu-usage-menu-widget levelbar.gpu-memory-bar block.filled {
+    background-color: var(--secondary);
+}
+
+.gpu-usage-menu-widget levelbar block.empty {
+    background-color: transparent;
+}
+
+.gpu-usage-menu-widget {
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 8px;
+}

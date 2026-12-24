@@ -80,6 +80,7 @@ niri-ipc = "=26.4.0"
 nix = { version = "0.32.0", features = ["signal", "user"] }
 notify = "9.0.1"
 notify-rust = "4.19.1"
+nvml-wrapper = "0.13.0"
 okshell-auth = { path = "crates/okshell-auth" }
 okshell-bluetooth = { path = "crates/okshell-bluetooth" }
 okshell-cache = { path = "crates/okshell-cache" }

@@ -1,6 +1,6 @@
 //! System information monitoring service.
 //!
-//! Provides reactive access to CPU, memory, disk, and network metrics
+//! Provides reactive access to CPU, memory, disk, network, and GPU metrics
 //! via polling-based background tasks.
 //!
 //! # Quick Start

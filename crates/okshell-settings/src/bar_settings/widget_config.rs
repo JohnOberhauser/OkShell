@@ -45,6 +45,7 @@ pub(crate) fn has_config(widget: &BarWidget) -> bool {
             | BarWidget::BarToggle(_)
             | BarWidget::CpuUsage(_)
             | BarWidget::DiskUsage(_)
+            | BarWidget::GpuUsage(_)
             | BarWidget::MemoryUsage(_)
             | BarWidget::Bluetooth(_)
             | BarWidget::Network(_)
@@ -85,6 +86,9 @@ pub(crate) fn build_config_page<M: 'static>(
         })),
         BarWidget::DiskUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
             on_change(BarWidget::DiskUsage(c))
+        })),
+        BarWidget::GpuUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
+            on_change(BarWidget::GpuUsage(c))
         })),
         BarWidget::MemoryUsage(clicks) => Some(clicks_page(clicks, sender, move |c| {
             on_change(BarWidget::MemoryUsage(c))

@@ -46,6 +46,7 @@ use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
 use crate::menus::menu_widgets::sysinfo::battery::{BatteryInit, BatteryModel};
 use crate::menus::menu_widgets::sysinfo::cpu_usage::{CpuUsageInit, CpuUsageModel};
 use crate::menus::menu_widgets::sysinfo::disk_usage::{DiskUsageInit, DiskUsageModel};
+use crate::menus::menu_widgets::sysinfo::gpu_usage::{GpuUsageInit, GpuUsageModel};
 use crate::menus::menu_widgets::sysinfo::memory_usage::{MemoryUsageInit, MemoryUsageModel};
 use crate::menus::menu_widgets::sysinfo::network_usage::{NetworkUsageInit, NetworkUsageModel};
 use crate::menus::menu_widgets::theme_picker::theme_picker_menu_widget::{
@@ -139,6 +140,7 @@ pub fn build_widget(
                 .launch(DividerMenuWidgetInit { orientation })
                 .detach(),
         ),
+        MenuWidget::GpuUsage => Box::new(GpuUsageModel::builder().launch(GpuUsageInit {}).detach()),
         MenuWidget::MediaPlayer => Box::new(
             MediaPlayersModel::builder()
                 .launch(MediaPlayersInit {})

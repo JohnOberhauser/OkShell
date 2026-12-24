@@ -22,6 +22,14 @@
     color: var(--tertiary-container);
 }
 
+.gpu-usage-bar-widget .usage-ring {
+    color: var(--primary);
+}
+
+.gpu-usage-bar-widget .usage-ring-track {
+    color: var(--primary-container);
+}
+
 .network-usage-bar-widget .usage-ring-left {
     color: var(--primary);
 }

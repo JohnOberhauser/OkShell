@@ -11,6 +11,7 @@ use crate::bars::bar_widgets::clock::{ClockInit, ClockModel, ClockOutput};
 use crate::bars::bar_widgets::cpu::{CpuUsageInit, CpuUsageModel, CpuUsageOutput};
 use crate::bars::bar_widgets::disks::{DisksUsageInit, DisksUsageModel, DisksUsageOutput};
 use crate::bars::bar_widgets::dock::{DockInit, DockModel, DockOutput};
+use crate::bars::bar_widgets::gpu::{GpuUsageInit, GpuUsageModel, GpuUsageOutput};
 use crate::bars::bar_widgets::hypr_picker::{HyprPickerInit, HyprPickerModel};
 use crate::bars::bar_widgets::idle_inhibitor::{IdleInhibitorInit, IdleInhibitorModel};
 use crate::bars::bar_widgets::layout_switcher::{LayoutSwitcherInit, LayoutSwitcherModel};
@@ -750,6 +751,15 @@ impl BarModel {
                     })
                     .forward(sender.output_sender(), |msg| match msg {
                         DisksUsageOutput::Clicked => BarOutput::SystemInfoClicked,
+                    }),
+            ),
+            BarWidget::GpuUsage(clicks) => Box::new(
+                GpuUsageModel::builder()
+                    .launch(GpuUsageInit {
+                        clicks: clicks.clone(),
+                    })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        GpuUsageOutput::Clicked => BarOutput::SystemInfoClicked,
                     }),
             ),
             BarWidget::Hibernate => Box::new(

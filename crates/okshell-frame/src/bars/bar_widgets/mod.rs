@@ -11,6 +11,7 @@ pub(crate) mod cpu;
 pub(crate) mod disks;
 pub(crate) mod dock;
 pub(crate) mod dock_item;
+pub(crate) mod gpu;
 pub(crate) mod hypr_picker;
 pub(crate) mod idle_inhibitor;
 pub(crate) mod layout_switcher;

@@ -7,10 +7,10 @@ use wayle_core::Property;
 use crate::{
     builder::SysinfoServiceBuilder,
     polling,
-    types::{CpuData, DiskData, MemoryData, NetworkData},
+    types::{CpuData, DiskData, GpuData, MemoryData, NetworkData},
 };
 
-/// System information service for monitoring CPU, memory, disk, and network.
+/// System information service for monitoring CPU, memory, disk, network, and GPUs.
 ///
 /// Provides reactive properties that update at configurable intervals.
 /// All metrics are polled in the background and exposed via `Property<T>`
@@ -24,6 +24,7 @@ pub struct SysinfoService {
     pub(crate) memory_token: RwLock<CancellationToken>,
     pub(crate) disk_token: RwLock<CancellationToken>,
     pub(crate) network_token: RwLock<CancellationToken>,
+    pub(crate) gpu_token: RwLock<CancellationToken>,
     pub(crate) cpu_interval: RwLock<Duration>,
     pub(crate) cpu_temp_sensor: RwLock<String>,
 
@@ -38,6 +39,9 @@ pub struct SysinfoService {
 
     /// Network metrics for all interfaces.
     pub network: Property<Vec<NetworkData>>,
+
+    /// Metrics for each AMD and NVIDIA GPU.
+    pub gpus: Property<Vec<GpuData>>,
 }
 
 impl SysinfoService {
@@ -115,6 +119,19 @@ impl SysinfoService {
         if let Ok(mut guard) = self.network_token.write() {
             guard.cancel();
             polling::network::spawn(new_token.clone(), self.network.clone(), interval);
+            *guard = new_token;
+        }
+    }
+
+    /// Updates the GPU polling interval.
+    ///
+    /// Restarts the GPU polling task with the new interval.
+    pub fn set_gpu_interval(&self, interval: Duration) {
+        debug!(?interval, "Updating GPU polling interval");
+        let new_token = self.cancellation_token.child_token();
+        if let Ok(mut guard) = self.gpu_token.write() {
+            guard.cancel();
+            polling::gpu::spawn(new_token.clone(), self.gpus.clone(), interval);
             *guard = new_token;
         }
     }

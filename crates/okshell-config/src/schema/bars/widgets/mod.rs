@@ -43,6 +43,7 @@ widget_enum! {
         CpuUsage(ClickActions<UsageClickAction>) => "bar-widget-cpu-usage",
         DiskUsage(ClickActions<UsageClickAction>) => "bar-widget-disk-usage",
         Dock | "HyprlandDock" => "bar-widget-dock",
+        GpuUsage(ClickActions<UsageClickAction>) => "bar-widget-gpu-usage",
         Hibernate => "bar-widget-hibernate",
         HyprPicker => "bar-widget-hypr-picker",
         IdleInhibitor => "bar-widget-idle-inhibitor",

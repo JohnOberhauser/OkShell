@@ -61,6 +61,7 @@ impl Default for Bars {
                 center_widgets: vec![
                     BarWidget::CpuUsage(ClickActions::default()),
                     BarWidget::MemoryUsage(ClickActions::default()),
+                    BarWidget::GpuUsage(ClickActions::default()),
                     BarWidget::DiskUsage(ClickActions::default()),
                     BarWidget::NetworkUsage(NetworkUsageBarConfig::default()),
                 ],

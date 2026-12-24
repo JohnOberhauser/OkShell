@@ -4,7 +4,7 @@
 
 # wayle-sysinfo
 
-CPU, memory, disk, and network metrics via polling-based background tasks.
+CPU, memory, disk, network, and GPU (AMD and NVIDIA) metrics via polling-based background tasks.
 
 [![Crates.io](https://img.shields.io/crates/v/wayle-sysinfo)](https://crates.io/crates/wayle-sysinfo)
 [![docs.rs](https://img.shields.io/docsrs/wayle-sysinfo)](https://docs.rs/wayle-sysinfo)

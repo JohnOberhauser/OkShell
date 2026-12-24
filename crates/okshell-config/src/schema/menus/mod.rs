@@ -169,6 +169,7 @@ impl Default for Menus {
                 widgets: vec![
                     MenuWidget::CpuUsage,
                     MenuWidget::MemoryUsage,
+                    MenuWidget::GpuUsage,
                     MenuWidget::DiskUsage,
                     MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
                 ],

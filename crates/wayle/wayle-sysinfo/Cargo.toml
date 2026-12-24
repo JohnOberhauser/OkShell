@@ -1,6 +1,6 @@
 [package]
 name = "wayle-sysinfo"
-description = "CPU, memory, disk, and network metrics"
+description = "CPU, memory, disk, network, and GPU metrics"
 version = "0.1.2"
 edition = "2024"
 rust-version.workspace = true
@@ -11,6 +11,7 @@ readme = "README.md"
 
 [dependencies]
 derive_more.workspace = true
+nvml-wrapper.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

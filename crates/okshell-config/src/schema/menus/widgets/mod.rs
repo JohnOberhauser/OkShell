@@ -43,6 +43,7 @@ widget_enum! {
         Date => "menu-widget-date",
         DiskUsage => "menu-widget-disk-usage",
         Divider => "menu-widget-divider",
+        GpuUsage => "menu-widget-gpu-usage",
         MediaPlayer => "menu-widget-media-player",
         MemoryUsage => "menu-widget-memory-usage",
         Network(NetworkMenuWidgetConfig) => "menu-widget-network",

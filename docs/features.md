@@ -24,6 +24,7 @@ Clock
 Cpu Usage  
 Disk Usage  
 Dock  
+Gpu Usage  
 Hibernate  
 HyprPicker  
 Idle Inhibitor  
@@ -92,6 +93,7 @@ Cpu Usage
 Date  
 Disk Usage  
 Divider  
+Gpu Usage  
 Media Player  
 Memory Usage  
 Network  
