@@ -157,6 +157,14 @@ impl WeatherService {
         self.restart_polling();
     }
 
+    /// Fetches the weather now, without waiting for the next poll.
+    ///
+    /// Replaces any fetch in progress and restarts the polling interval.
+    pub fn retry(&self) {
+        debug!("Retrying weather fetch");
+        self.restart_polling();
+    }
+
     fn restart_polling(&self) {
         self.status.set(WeatherStatus::Loading);
 

@@ -6,7 +6,6 @@ use okshell_services::weather_service;
 use okshell_utils::weather::spawn_weather_watcher;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
-use std::time::Duration;
 use wayle_weather::{WeatherErrorKind, WeatherStatus};
 
 enum LoadingState {
@@ -154,9 +153,7 @@ impl Component for WeatherDailyGraphModel {
     ) {
         match message {
             WeatherDailyGraphInput::RetryClicked => {
-                // there is no retry, so set the poll interval to the same normal value to
-                // kick off restarting the polling service.
-                weather_service().set_poll_interval(Duration::from_mins(15));
+                weather_service().retry();
             }
         }
 

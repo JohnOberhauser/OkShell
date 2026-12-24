@@ -6,6 +6,7 @@ pub mod network_profiles;
 mod networking;
 mod privacy;
 mod user;
+mod weather_retry;
 
 use compositor::CompositorService;
 pub use networking::NetworkingService;
@@ -71,11 +72,13 @@ pub async fn init_services(
         async { Ok::<_, anyhow::Error>(SystemTrayService::builder().build().await?) },
     )?;
     let sysinfo = SysinfoService::builder().build();
-    let weather = WeatherServiceBuilder::new()
-        .poll_interval(Duration::from_mins(15))
-        .location(location_query)
-        .units(temperature_unit)
-        .build();
+    let weather = Arc::new(
+        WeatherServiceBuilder::new()
+            .poll_interval(Duration::from_mins(15))
+            .location(location_query)
+            .units(temperature_unit)
+            .build(),
+    );
 
     PRIVACY_SERVICE
         .set(PrivacyService::start(audio.clone(), compositor.clone()))
@@ -95,6 +98,7 @@ pub async fn init_services(
     // Optional: without it the network toggle is just unavailable.
     match NetworkingService::new().await {
         Ok(networking) => {
+            weather_retry::start(&networking, weather.clone());
             NETWORKING_SERVICE.set(Some(networking)).ok();
         }
         Err(err) => {
@@ -107,7 +111,7 @@ pub async fn init_services(
     SYS_INFO_SERVICE.set(Arc::new(sysinfo)).ok();
     SYS_TRAY_SERVICE.set(systray).ok();
     USER_SERVICE.set(UserService::new().await).ok();
-    WEATHER_SERVICE.set(Arc::new(weather)).ok();
+    WEATHER_SERVICE.set(weather).ok();
 
     info!("Done");
 
