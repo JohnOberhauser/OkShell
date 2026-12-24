@@ -125,7 +125,7 @@ Weather Hourly Graph
 
 ### Notifications
 
-OkShell manages notifications for you.
+OkShell manages notifications for you.  Notifications show the app's icon and any picture that came with them, tinted to match static color schemes.  You can turn the tint off in the notification settings.
 It also warns you when your battery drops to 20%, 10% and 5%.
 
 ### OSD

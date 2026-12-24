@@ -16,6 +16,8 @@ pub mod marquee;
 pub mod media;
 pub mod network;
 pub mod network_usage;
+mod notification_icons;
+pub mod notification_widget;
 pub mod notifications;
 pub mod power_profile;
 pub mod reboot;

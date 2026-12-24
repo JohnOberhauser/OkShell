@@ -202,6 +202,17 @@ pub struct RemapResult {
     pub height: u32,
 }
 
+impl From<RgbaImage> for RemapResult {
+    fn from(img: RgbaImage) -> Self {
+        let (width, height) = img.dimensions();
+        Self {
+            buf: img.into_raw(),
+            width,
+            height,
+        }
+    }
+}
+
 /// Replaces an image's own colors with shades of `tint`.
 #[derive(Debug, Clone, Copy)]
 pub struct Monochrome {
@@ -232,9 +243,23 @@ pub fn apply_theme_filter(
 
     let hald_clut = load_clut(clut_bytes);
 
-    let mut img = decode_pixbuf_rgba(path)?;
-    let (width, height) = img.dimensions();
+    let img = decode_pixbuf_rgba(path)?;
+    let img = recolor(img, &hald_clut, strength, contrast_adjustment, monochrome);
 
+    if cancel.load(Ordering::Relaxed) {
+        return None;
+    }
+
+    Some(img.into())
+}
+
+fn recolor(
+    mut img: RgbaImage,
+    hald_clut: &ImageBuffer<Rgb<u8>, Vec<u8>>,
+    strength: f64,
+    contrast_adjustment: f64,
+    monochrome: Option<Monochrome>,
+) -> RgbaImage {
     if let Some(Monochrome { strength, tint }) = monochrome {
         apply_monochrome(img.as_mut(), tint, strength);
     }
@@ -245,39 +270,31 @@ pub fn apply_theme_filter(
         None
     };
 
-    correct_image(&mut img, &hald_clut);
+    correct_image(&mut img, hald_clut);
 
     adjust_contrast(img.as_mut(), contrast_adjustment);
-
-    if cancel.load(Ordering::Relaxed) {
-        return None;
-    }
 
     if let Some(original) = original {
         blend_buffers(img.as_mut(), original.as_raw(), strength);
     }
 
-    Some(RemapResult {
-        buf: img.into_raw(),
-        width,
-        height,
-    })
+    img
 }
 
-/// Recolor an image that's already loaded to a theme's palette, at full strength.
+/// Recolor an image that's already loaded to a theme's palette.
 ///
 /// Returns `None` if the theme has no CLUT (see [`has_clut`]).
-pub fn apply_theme_filter_to_pixbuf(pixbuf: &Pixbuf, theme: &Themes) -> Option<RemapResult> {
+pub fn apply_theme_filter_to_pixbuf(
+    pixbuf: &Pixbuf,
+    theme: &Themes,
+    strength: f64,
+    contrast_adjustment: f64,
+    monochrome: Option<Monochrome>,
+) -> Option<RemapResult> {
     let hald_clut = load_clut(theme_clut(theme)?);
-    let mut img = pixbuf_to_rgba(pixbuf)?;
-    let (width, height) = img.dimensions();
-    correct_image(&mut img, &hald_clut);
+    let img = pixbuf_to_rgba(pixbuf)?;
 
-    Some(RemapResult {
-        buf: img.into_raw(),
-        width,
-        height,
-    })
+    Some(recolor(img, &hald_clut, strength, contrast_adjustment, monochrome).into())
 }
 
 /// Decode an image file to RGBA using gdk-pixbuf.
@@ -378,6 +395,9 @@ pub fn rgba_to_texture(buf: &[u8], width: u32, height: u32) -> Option<gtk::gdk::
 /// `factor` > 1.0 increases contrast, < 1.0 decreases it.
 /// 1.0 is no change.
 fn adjust_contrast(buf: &mut [u8], factor: f64) {
+    if factor == 1.0 {
+        return;
+    }
     for chunk in buf.chunks_exact_mut(4) {
         chunk[0] =
             ((((chunk[0] as f64 / 255.0) - 0.5) * factor + 0.5) * 255.0).clamp(0.0, 255.0) as u8;
@@ -418,9 +438,11 @@ mod tests {
         let pixbuf = Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, false, 8, 3, 2).unwrap();
         pixbuf.fill(0xff00ffff);
 
-        assert!(apply_theme_filter_to_pixbuf(&pixbuf, &Themes::Default).is_none());
+        assert!(apply_theme_filter_to_pixbuf(&pixbuf, &Themes::Default, 1.0, 1.0, None).is_none());
 
-        let result = apply_theme_filter_to_pixbuf(&pixbuf, &Themes::CatppuccinMocha).unwrap();
+        let result =
+            apply_theme_filter_to_pixbuf(&pixbuf, &Themes::CatppuccinMocha, 1.0, 1.0, None)
+                .unwrap();
         assert_eq!((result.width, result.height), (3, 2));
         assert_eq!(result.buf.len(), 3 * 2 * 4);
         assert_ne!(result.buf[..3], [255, 0, 255]);

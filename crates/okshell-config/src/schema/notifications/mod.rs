@@ -17,6 +17,9 @@ pub struct Notifications {
     /// Glob patterns matched against the sending app's name. Matching
     /// notifications are blocked.
     pub blocked_apps: Vec<String>,
+    /// Tints the icons and pictures on notifications to match a static color
+    /// scheme, with the strengths set for app icons.
+    pub apply_theme_filter: bool,
 }
 
 impl Default for Notifications {
@@ -26,6 +29,7 @@ impl Default for Notifications {
             popup_window_margins: 0,
             max_popups: 5,
             blocked_apps: Vec::new(),
+            apply_theme_filter: true,
         }
     }
 }

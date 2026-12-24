@@ -1,4 +1,5 @@
-use crate::scoped_effects::EffectScope;
+use crate::notification_icons::NotificationIcons;
+use okshell_common::scoped_effects::EffectScope;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::general::GeneralStoreFields;
 use okshell_i18n::t;
@@ -22,13 +23,14 @@ static TIME_FORMAT_12: once_cell::sync::Lazy<Vec<time::format_description::Forma
             .unwrap()
     });
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct NotificationModel {
     notification: Arc<Notification>,
     time: String,
     format_24_h: bool,
     /// Other notifications this one stands in for (grouped popups).
     more: usize,
+    icons: NotificationIcons,
     _effects: EffectScope,
 }
 
@@ -74,6 +76,8 @@ impl Component for NotificationModel {
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
 
+                append: model.icons.app_icon(),
+
                 gtk::Label {
                     add_css_class: "label-small-bold-variant",
                     #[watch]
@@ -107,26 +111,39 @@ impl Component for NotificationModel {
                 },
             },
 
-            gtk::Label {
-                add_css_class: "label-medium-bold",
-                #[watch]
-                set_label: model.notification.summary.get().as_str(),
-                set_xalign: 0.0,
-                set_wrap: true,
-                set_wrap_mode: pango::WrapMode::WordChar,
-                set_width_chars: 20,
-                set_max_width_chars: 40,
-            },
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 10,
 
-            gtk::Label {
-                add_css_class: "label-small",
-                #[watch]
-                set_label: model.notification.body.get().unwrap_or("".to_string()).as_str(),
-                set_xalign: 0.0,
-                set_wrap: true,
-                set_wrap_mode: pango::WrapMode::WordChar,
-                set_width_chars: 20,
-                set_max_width_chars: 40,
+                append: model.icons.picture(),
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 8,
+                    set_hexpand: true,
+
+                    gtk::Label {
+                        add_css_class: "label-medium-bold",
+                        #[watch]
+                        set_label: model.notification.summary.get().as_str(),
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_wrap_mode: pango::WrapMode::WordChar,
+                        set_width_chars: 20,
+                        set_max_width_chars: 40,
+                    },
+
+                    gtk::Label {
+                        add_css_class: "label-small",
+                        #[watch]
+                        set_label: model.notification.body.get().unwrap_or("".to_string()).as_str(),
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_wrap_mode: pango::WrapMode::WordChar,
+                        set_width_chars: 20,
+                        set_max_width_chars: 40,
+                    },
+                },
             },
 
             // Slides open rather than popping in, so the popup grows smoothly.
@@ -176,6 +193,7 @@ impl Component for NotificationModel {
 
         let model = NotificationModel {
             time: format_time(&params.notification, format_24_h),
+            icons: NotificationIcons::new(&params.notification),
             notification: params.notification,
             format_24_h,
             more: 0,
@@ -207,6 +225,7 @@ impl Component for NotificationModel {
             }
             NotificationInput::SetNotification(notification) => {
                 if !Arc::ptr_eq(&self.notification, &notification) {
+                    self.icons.set_notification(&notification);
                     self.notification = notification;
                     self.time = format_time(&self.notification, self.format_24_h);
                     self.build_actions(&widgets.actions_container, &sender);

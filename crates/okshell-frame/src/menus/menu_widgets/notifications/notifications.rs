@@ -1,8 +1,8 @@
 use okshell_common::animated_list::{AnimatedList, AnimatedListInit};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
-use okshell_common::notification::{NotificationInit, NotificationModel, NotificationOutput};
 use okshell_i18n::t;
 use okshell_services::notification_service;
+use okshell_utils::notification_widget::{NotificationInit, NotificationModel, NotificationOutput};
 use okshell_utils::notifications::{spawn_dnd_watcher, spawn_notifications_watcher};
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};

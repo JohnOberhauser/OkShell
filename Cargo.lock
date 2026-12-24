@@ -3303,11 +3303,9 @@ dependencies = [
  "okshell-matugen",
  "reactive_graph",
  "relm4",
- "time",
  "tokio",
  "tokio-util",
  "tracing",
- "wayle-notification",
 ]
 
 [[package]]
@@ -3731,6 +3729,7 @@ dependencies = [
  "reactive_graph",
  "regex",
  "relm4",
+ "time",
  "tokio",
  "tokio-util",
  "tracing",

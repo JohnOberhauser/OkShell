@@ -6,3 +6,7 @@
   border-color: var(--outline);
   padding: 8px;
 }
+
+.notification-picture {
+  border-radius: calc(var(--radius-widget) / 2);
+}

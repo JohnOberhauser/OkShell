@@ -184,7 +184,8 @@ async fn load(path: PathBuf, size: i32, filter: Option<Themes>) -> Option<gdk::T
         let pixbuf = square_pixbuf(&path, size).ok()?;
 
         // Dynamic color schemes can't be used as a filter; the picture stays as it is.
-        if let Some(tinted) = filter.and_then(|theme| apply_theme_filter_to_pixbuf(&pixbuf, &theme))
+        if let Some(tinted) =
+            filter.and_then(|theme| apply_theme_filter_to_pixbuf(&pixbuf, &theme, 1.0, 1.0, None))
         {
             return rgba_to_texture(&tinted.buf, tinted.width, tinted.height);
         }
