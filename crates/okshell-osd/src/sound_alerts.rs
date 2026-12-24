@@ -1,8 +1,10 @@
 use crate::battery_warnings::BatteryWarnings;
+use crate::performance_warnings::PerformanceWarnings;
 use gtk4::glib;
 use gtk4::prelude::{GtkWindowExt, WidgetExt};
 use gtk4_layer_shell::{Layer, LayerShell};
-use okshell_services::{battery_service, line_power_service};
+use okshell_common::watch;
+use okshell_services::{battery_service, line_power_service, power_profile_service};
 use okshell_sounds::{play_battery_low, play_power_plug_sound, play_power_unplug_sound};
 use okshell_utils::battery::{spawn_battery_online_watcher, spawn_battery_watcher};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -13,11 +15,13 @@ pub struct SoundAlertsModel {
     battery_sound_tick_source: Option<glib::SourceId>,
     line_power_first_skipped: bool,
     battery_warnings: BatteryWarnings,
+    performance_warnings: PerformanceWarnings,
 }
 
 #[derive(Debug)]
 pub enum SoundAlertsInput {
     Tick,
+    PerformanceDelayOver,
 }
 
 #[derive(Debug)]
@@ -27,6 +31,7 @@ pub enum SoundAlertsOutput {}
 pub enum SoundAlertsCommandOutput {
     BatteryChanged,
     BatteryTypeChanged,
+    PerformanceChanged,
 }
 
 #[relm4::component(pub)]
@@ -58,10 +63,23 @@ impl Component for SoundAlertsModel {
 
         spawn_battery_online_watcher(&sender, || SoundAlertsCommandOutput::BatteryTypeChanged);
 
+        let power = &power_profile_service().power_profiles;
+        watch!(
+            sender,
+            [
+                power.active_profile.watch(),
+                power.performance_degraded.watch()
+            ],
+            |out| {
+                let _ = out.send(SoundAlertsCommandOutput::PerformanceChanged);
+            }
+        );
+
         let model = SoundAlertsModel {
             battery_sound_tick_source: None,
             line_power_first_skipped: false,
             battery_warnings: BatteryWarnings::default(),
+            performance_warnings: PerformanceWarnings::default(),
         };
 
         let widgets = view_output!();
@@ -74,6 +92,7 @@ impl Component for SoundAlertsModel {
             SoundAlertsInput::Tick => {
                 play_battery_low();
             }
+            SoundAlertsInput::PerformanceDelayOver => self.performance_warnings.delay_over(),
         }
     }
 
@@ -110,6 +129,15 @@ impl Component for SoundAlertsModel {
                 } else if !discharging_low && let Some(id) = self.battery_sound_tick_source.take() {
                     id.remove();
                 }
+            }
+            SoundAlertsCommandOutput::PerformanceChanged => {
+                let power = &power_profile_service().power_profiles;
+                let input = sender.input_sender().clone();
+                self.performance_warnings.update(
+                    power.active_profile.get(),
+                    power.performance_degraded.get(),
+                    move || input.emit(SoundAlertsInput::PerformanceDelayOver),
+                );
             }
             SoundAlertsCommandOutput::BatteryTypeChanged => {
                 if let Some(service) = line_power_service() {

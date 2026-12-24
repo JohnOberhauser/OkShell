@@ -1,12 +1,10 @@
 //! Notifications for a battery that's running low.
 
-use gtk4::glib;
+use crate::warning::{self, Shown};
 use notify_rust::{Notification, Urgency};
 use okshell_i18n::t;
-use okshell_services::notification_service;
 use okshell_utils::battery::get_battery_icon;
 use std::cell::RefCell;
-use tracing::error;
 use wayle_battery::types::DeviceState;
 
 /// Percentages to warn at, highest first. The last one is critical.
@@ -32,7 +30,7 @@ impl BatteryWarnings {
     pub(crate) fn update(&mut self, is_present: bool, state: DeviceState, percentage: f64) {
         match self.next(is_present, state, percentage) {
             Some(Change::Warn(level)) => show(level, percentage),
-            Some(Change::Clear) => clear(),
+            Some(Change::Clear) => warning::clear(&SHOWN),
             None => {}
         }
     }
@@ -63,80 +61,31 @@ impl BatteryWarnings {
     }
 }
 
-#[derive(Default)]
-struct Shown {
-    /// Counts warnings, to recognize one that was replaced before it appeared.
-    current: u64,
-    notification_id: Option<u32>,
-}
-
 thread_local! {
     static SHOWN: RefCell<Shown> = RefCell::default();
 }
 
 /// Replaces the previous warning, if there is one.
 fn show(level: u8, percentage: f64) {
-    clear();
-    let warning = SHOWN.with_borrow(|shown| shown.current);
     let critical = level == CRITICAL_LEVEL;
-
-    // Showing blocks on D-Bus, and the notification server is this process.
-    std::thread::spawn(move || {
+    warning::show(&SHOWN, move || {
         let summary = if critical {
             t!("battery-critical")
         } else {
             t!("battery-low")
         };
         let percent = percentage.round() as i64;
-        let handle = Notification::new()
+        Notification::new()
             .summary(&summary)
             .body(&t!("battery-remaining", percent = percent))
-            .appname("okshell")
             .icon(get_battery_icon(percentage))
             .urgency(if critical {
                 Urgency::Critical
             } else {
                 Urgency::Normal
             })
-            .show();
-        match handle {
-            Ok(handle) => {
-                let id = handle.id();
-                glib::MainContext::default().invoke(move || shown(warning, id));
-            }
-            Err(e) => error!("Failed to show a battery warning: {e}"),
-        }
+            .finalize()
     });
-}
-
-fn shown(warning: u64, id: u32) {
-    let still_needed = SHOWN.with_borrow_mut(|shown| {
-        let still_needed = shown.current == warning;
-        if still_needed {
-            shown.notification_id = Some(id);
-        }
-        still_needed
-    });
-    if !still_needed {
-        close(id);
-    }
-}
-
-fn clear() {
-    let id = SHOWN.with_borrow_mut(|shown| {
-        shown.current += 1;
-        shown.notification_id.take()
-    });
-    if let Some(id) = id {
-        close(id);
-    }
-}
-
-fn close(id: u32) {
-    let notifications = notification_service().notifications.get();
-    if let Some(notification) = notifications.iter().find(|n| n.id == id) {
-        notification.dismiss();
-    }
 }
 
 #[cfg(test)]

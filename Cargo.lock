@@ -3532,6 +3532,7 @@ dependencies = [
 name = "okshell-osd"
 version = "0.23.0"
 dependencies = [
+ "futures",
  "gtk4",
  "gtk4-layer-shell",
  "notify-rust",
@@ -3546,6 +3547,7 @@ dependencies = [
  "wayle-audio",
  "wayle-battery",
  "wayle-brightness",
+ "wayle-power-profiles",
 ]
 
 [[package]]

@@ -1235,6 +1235,10 @@ battery-low = Battery low
 battery-critical = Battery critically low
 # $percent is the charge left.
 battery-remaining = { $percent }% remaining
+# Notification for when the computer slows itself down. The other two say why.
+performance-reduced = Performance reduced
+performance-reduced-heat = The computer is close to overheating.
+performance-reduced-lap = The computer seems to be on your lap.
 polkit-authentication-failed = Authentication failed. Try again.
 wallpaper-grid-empty = No wallpapers available
 # Button for a notification's default action.

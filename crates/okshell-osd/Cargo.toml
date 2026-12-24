@@ -8,6 +8,7 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
+futures.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 notify-rust.workspace = true
@@ -22,3 +23,4 @@ tracing.workspace = true
 wayle-audio.workspace = true
 wayle-battery.workspace = true
 wayle-brightness.workspace = true
+wayle-power-profiles.workspace = true
