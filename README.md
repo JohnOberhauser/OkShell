@@ -35,7 +35,7 @@
     </a>
 </p>
 
-OkShell is a customizable desktop shell for Wayland. It is built in Rust using [Relm4](https://relm4.org/) and [Wayle-services](https://github.com/wayle-rs/wayle-services).
+OkShell is a customizable desktop shell for Wayland. It is built in Rust using [Relm4](https://relm4.org/) and [wayle-services](https://github.com/wayle-rs/wayle-services).
 
 ![screenshot](/docs/public/assets/screenshot1.png)
 ![screenshot](/docs/public/assets/screenshot2.png)
@@ -57,4 +57,12 @@ OkShell is a customizable desktop shell for Wayland. It is built in Rust using [
 - Notifications
 - Built-in settings UI
 
-And many more!
+And more!
+
+### Project history and AI notice
+
+I started using a tiling Wayland compositor in 2022 and wrote [my own bar](https://github.com/JohnOberhauser/dotfiles/tree/main/legacy/eww) for it using [ElKowars wacky widgets](https://github.com/elkowar/eww). Eventually I switched to [AGS](https://aylur.github.io/ags/) and ended up doing multiple rewrites as AGS evolved ([v1](https://github.com/JohnOberhauser/dotfiles/tree/main/legacy/agsv1), [later version](https://github.com/JohnOberhauser/dotfiles/tree/main/legacy/ags)). At some point it outgrew my dotfiles, so I pulled it out into its own project, [OkPanel](https://github.com/JohnOberhauser/OkPanel).
+
+I wanted to rewrite OkPanel in Rust, but didn't know where to start. Then in late 2025 I discovered [Wayle](https://github.com/wayle-rs/wayle), which showed me how to structure a project like this. Its [wayle-services](https://github.com/wayle-rs/wayle-services) library also handles the interaction with system services. In early 2026 I started the rewrite using Relm4 and wayle-services, and called it OkShell. I've since forked wayle-services directly into [this repo](crates/wayle) so I can make changes faster when I need them.
+
+Early on I used AI lightly to help with some things, but the majority of the code was written by hand. In late 2026 I started using a coding agent to get features out faster. I review and test everything before it goes in. OkShell is still very much my own project, and I plan to keep working on it and supporting it.
