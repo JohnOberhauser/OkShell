@@ -107,7 +107,7 @@ impl Component for SystemTrayItemModel {
 
                 let popover =
                     gtk::PopoverMenu::from_model_full(&model.menu, gtk::PopoverMenuFlags::NESTED);
-
+                popover.set_has_arrow(false);
                 popover.insert_action_group("app", Some(&model.actions));
                 popover.set_parent(&widgets.button);
                 popover.popup();
