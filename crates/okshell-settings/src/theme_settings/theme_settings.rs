@@ -14,6 +14,7 @@ use okshell_config::schema::theme::{
     ThemeAttributesStoreFields, ThemeStoreFields, Themes, WindowOpacity,
 };
 use okshell_i18n::t;
+use okshell_matugen::matugen;
 use okshell_matugen::static_theme_mapping::theme_definition;
 use okshell_style::user_css::style_utils::list_available_styles;
 use reactive_graph::graph::untrack;
@@ -330,7 +331,9 @@ impl Component for ThemeSettingsModel {
                     gtk::Label {
                         set_css_classes: &["label-small", "settings-section-note"],
                         #[watch]
-                        set_label: &if model.current_theme == Themes::Wallpaper {
+                        set_label: &if !matugen::is_installed() {
+                            t!("theme-wallpaper-colors-needs-matugen")
+                        } else if model.current_theme == Themes::Wallpaper {
                             t!("theme-wallpaper-colors-description")
                         } else {
                             t!("theme-wallpaper-colors-inactive-description")
@@ -345,7 +348,7 @@ impl Component for ThemeSettingsModel {
                         add_css_class: "settings-group",
                         set_orientation: gtk::Orientation::Vertical,
                         #[watch]
-                        set_sensitive: model.current_theme == Themes::Wallpaper,
+                        set_sensitive: model.current_theme == Themes::Wallpaper && matugen::is_installed(),
 
                         gtk::Box {
                             add_css_class: "settings-row",

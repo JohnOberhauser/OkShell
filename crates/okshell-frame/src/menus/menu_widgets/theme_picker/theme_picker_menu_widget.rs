@@ -8,6 +8,7 @@ use okshell_config::schema::theme::{
     ThemeStoreFields, Themes,
 };
 use okshell_i18n::t;
+use okshell_matugen::matugen;
 use okshell_matugen::static_theme_mapping::static_theme;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::FactoryVecDeque;
@@ -251,11 +252,21 @@ impl Component for ThemePickerMenuWidgetModel {
                 }
             },
 
+            gtk::Label {
+                add_css_class: "label-small",
+                #[watch]
+                set_visible: model.current_theme == Themes::Wallpaper && !matugen::is_installed(),
+                set_label: &t!("theme-wallpaper-colors-needs-matugen"),
+                set_xalign: 0.0,
+                set_wrap: true,
+                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+            },
+
             // Matugen options: only relevant when the theme is generated from the wallpaper
             gtk::Revealer {
                 set_transition_type: gtk::RevealerTransitionType::SlideDown,
                 #[watch]
-                set_reveal_child: model.current_theme == Themes::Wallpaper,
+                set_reveal_child: model.current_theme == Themes::Wallpaper && matugen::is_installed(),
 
                 // Wraps like a flexbox: 4 across when there's room,
                 // then 2x2, then a single column on narrow menus.

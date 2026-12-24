@@ -1,5 +1,6 @@
 mod audio_mix;
 mod capture;
+mod color_picker;
 mod common;
 pub mod record;
 mod selectors;
@@ -7,6 +8,8 @@ mod utils;
 
 pub use audio_mix::AUDIO_MIX_SINK_NAME;
 pub use capture::{CaptureBackend, ScreenshotResult};
+pub use color_picker::pick_color;
+pub use common::ScreenshotError;
 pub use selectors::area_selector::select_region;
 
 use crate::common::*;

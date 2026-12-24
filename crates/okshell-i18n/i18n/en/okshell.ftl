@@ -214,6 +214,8 @@ theme-custom-css-section = Custom CSS
 theme-style-sheet = Style sheet
 theme-style-sheet-description = Put custom style sheets in ~/.config/okshell/styles/.
 theme-wallpaper-colors-description = How colors are picked from your wallpaper.
+# "matugen" is the name of a program.
+theme-wallpaper-colors-needs-matugen = Install matugen to use colors from your wallpaper. Until then, the Wallpaper color scheme uses the default colors.
 theme-wallpaper-colors-inactive-description = Only used by the Wallpaper color scheme. Select it above to change these.
 
 ## Wallpaper page
@@ -997,7 +999,7 @@ bar-widget-disk-usage = Disk Usage
 bar-widget-dock = Dock
 bar-widget-gpu-usage = GPU Usage
 bar-widget-hibernate = Hibernate
-bar-widget-hypr-picker = HyprPicker
+bar-widget-hypr-picker = Color Picker
 bar-widget-idle-inhibitor = Idle Inhibitor
 bar-widget-layout-switcher = Layout Switcher
 bar-widget-lock = Lock

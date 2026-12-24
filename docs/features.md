@@ -26,7 +26,7 @@ Disk Usage
 Dock  
 Gpu Usage  
 Hibernate  
-HyprPicker  
+Color Picker  
 Idle Inhibitor  
 Layout Switcher  
 Lock  
@@ -103,7 +103,7 @@ PowerProfiles
 Quick Action: Airplane Mode  
 Quick Action: Do Not Disturb  
 Quick Action: Hibernate  
-Quick Action: HyprPicker  
+Quick Action: Color Picker  
 Quick Action: Idle Inhibitor  
 Quick Action: Lock  
 Quick Action: Logout  

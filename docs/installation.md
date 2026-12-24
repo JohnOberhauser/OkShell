@@ -20,11 +20,9 @@ accountsservice \
 bluez \
 gtk4 \
 gtk4-layer-shell \
-hyprpicker \
 libnotify \
 libpipewire \
 libpulse \
-matugen \
 networkmanager \
 pam \
 pipewire-alsa \
@@ -36,6 +34,8 @@ wl-clipboard
 ```
 
 You also need a compositor, either `hyprland` or `niri`.
+
+`matugen` is optional. Install it for the `Wallpaper` color scheme, or to apply OkShell's themes to other programs. See [Matugen](/matugen).
 
 #### Install Make Dependencies
 

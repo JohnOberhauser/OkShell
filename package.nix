@@ -19,7 +19,6 @@
   systemd,
   # Runtime tools invoked by okshell at runtime
   hyprland,
-  hyprpicker,
   matugen,
   networkmanager,
   power-profiles-daemon,
@@ -78,7 +77,6 @@ rustPlatform.buildRustPackage rec {
   # aren't available globally by default.
   runtimeDeps = [
     hyprland
-    hyprpicker
     matugen
     networkmanager
     power-profiles-daemon

@@ -3727,6 +3727,7 @@ dependencies = [
  "okshell-idle",
  "okshell-image",
  "okshell-matugen",
+ "okshell-screenshot",
  "okshell-services",
  "okshell-settings",
  "okshell-sounds",

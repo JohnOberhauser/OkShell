@@ -47,7 +47,7 @@ OkShell is a customizable desktop shell for Wayland. It is built in Rust using [
 ### Features
 
 - Customizable bars and menus
-- Theming system backed by Matugen with built-in dynamic and static themes
+- Built-in static themes, plus wallpaper-based themes and theming of other programs with Matugen (optional)
 - Wallpaper management
 - Screenshot / screen recording tool
 - Lock screen

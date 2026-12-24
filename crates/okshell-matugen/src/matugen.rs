@@ -6,7 +6,14 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
+
+/// Whether the `matugen` program is on the `PATH`. It is only needed for colors
+/// from the wallpaper and for theming other programs.
+pub fn is_installed() -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("matugen").is_file()))
+}
 
 enum MatugenJob {
     Image {
@@ -112,7 +119,7 @@ fn submit_job(job: MatugenJob, on_done: impl FnOnce(anyhow::Result<String>) + Se
     std::thread::spawn(move || {
         info!("Matugen: {} job started", job.kind());
         let MatugenResult { css, waiter } = job.run();
-        info!("Matugen: json received, dispatching css");
+        info!("Matugen: dispatching css");
 
         glib::idle_add_once(move || {
             on_done(css);
@@ -137,7 +144,7 @@ fn submit_job(job: MatugenJob, on_done: impl FnOnce(anyhow::Result<String>) + Se
             match next {
                 Some((job, cb)) => {
                     let MatugenResult { css, waiter } = job.run();
-                    info!("Matugen: json received, dispatching css");
+                    info!("Matugen: dispatching css");
                     glib::idle_add_once(move || {
                         cb(css);
                     });
@@ -210,15 +217,27 @@ fn apply_matugen(
     }
 }
 
+/// A static theme's colors are already known, so OkShell's CSS is built directly.
+/// Matugen, if installed, only applies the theme to the user's other programs.
 fn apply_matugen_from_theme(theme: &MatugenTheme) -> MatugenResult {
+    MatugenResult {
+        css: Ok(to_css(theme)),
+        waiter: theme_other_programs(theme),
+    }
+}
+
+fn theme_other_programs(theme: &MatugenTheme) -> Option<ChildWaiter> {
+    if !is_installed() {
+        debug!("matugen is not installed; other programs won't be themed");
+        return None;
+    }
+
     let child = Command::new("matugen")
         .args([
             "color",
             "hex",
             "000000",
             "--quiet",
-            "--json",
-            "hex",
             "--import-json-string",
             serde_json::to_string(&theme).unwrap().as_str(),
         ])
@@ -227,11 +246,15 @@ fn apply_matugen_from_theme(theme: &MatugenTheme) -> MatugenResult {
         .spawn();
 
     match child {
-        Ok(child) => read_json_from_child(child),
-        Err(e) => MatugenResult {
-            css: Err(e.into()),
-            waiter: None,
-        },
+        Ok(mut child) => Some(ChildWaiter {
+            reader: BufReader::new(child.stdout.take()?),
+            stderr: child.stderr.take(),
+            child,
+        }),
+        Err(e) => {
+            warn!("Failed to run matugen: {e}");
+            None
+        }
     }
 }
 

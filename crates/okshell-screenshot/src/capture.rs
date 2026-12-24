@@ -6,7 +6,8 @@ use super::{Result, ScreenshotError, SelectedWindow};
 use crate::selectors::area_selector::RegionSelection;
 use crate::utils::query_outputs;
 use wayland_client::{
-    Connection, Dispatch, QueueHandle,
+    Connection, Dispatch, Proxy, QueueHandle,
+    backend::ObjectId,
     globals::{GlobalListContents, registry_queue_init},
     protocol::{wl_buffer, wl_output, wl_registry, wl_shm, wl_shm_pool},
 };
@@ -50,6 +51,8 @@ struct FrameFormat {
 /// Aggregated state for the wayland event loop.
 struct CaptureState {
     outputs: HashMap<String, wl_output::WlOutput>,
+    /// How each output is rotated or flipped.
+    transforms: HashMap<ObjectId, wl_output::Transform>,
     _shm: Option<wl_shm::WlShm>,
     _screencopy_mgr: Option<zwlr_screencopy_manager_v1::ZwlrScreencopyManagerV1>,
     frame_state: Arc<Mutex<FrameState>>,
@@ -145,8 +148,22 @@ impl CaptureBackend {
         Ok(image::imageops::crop_imm(&full, x, y, w, h).to_image())
     }
 
-    /// Core capture logic for a single output using wlr-screencopy.
+    /// Capture a single output the way it looks to the user. Screencopy frames
+    /// aren't turned to match a rotated or flipped output, so that is done here.
+    pub(crate) fn capture_output_upright(&self, name: &str) -> Result<image::RgbaImage> {
+        let (image, transform) = self.capture_output_with_transform(name)?;
+        Ok(undo_transform(image, transform))
+    }
+
     fn capture_output_raw(&self, output_name: &str) -> Result<image::RgbaImage> {
+        Ok(self.capture_output_with_transform(output_name)?.0)
+    }
+
+    /// Core capture logic for a single output using wlr-screencopy.
+    fn capture_output_with_transform(
+        &self,
+        output_name: &str,
+    ) -> Result<(image::RgbaImage, wl_output::Transform)> {
         // Fresh connection per capture to avoid stale state when
         // capturing multiple outputs sequentially.
         let conn = Connection::connect_to_env()
@@ -169,6 +186,7 @@ impl CaptureBackend {
         // Collect outputs.
         let mut state = CaptureState {
             outputs: HashMap::new(),
+            transforms: HashMap::new(),
             _shm: Some(shm.clone()),
             _screencopy_mgr: Some(screencopy_mgr.clone()),
             frame_state: Arc::new(Mutex::new(FrameState {
@@ -201,6 +219,12 @@ impl CaptureBackend {
             .get(output_name)
             .cloned()
             .ok_or_else(|| ScreenshotError::OutputNotFound(output_name.to_string()))?;
+
+        let transform = state
+            .transforms
+            .get(&wl_output.id())
+            .copied()
+            .unwrap_or(wl_output::Transform::Normal);
 
         // Request a screencopy frame.
         let frame =
@@ -268,7 +292,25 @@ impl CaptureBackend {
         frame.destroy();
         screencopy_mgr.destroy();
 
-        Ok(image)
+        Ok((image, transform))
+    }
+}
+
+/// Turn an output's framebuffer upright. Transforms are counter-clockwise, after
+/// any flip, so this rotates clockwise and then flips.
+fn undo_transform(image: image::RgbaImage, transform: wl_output::Transform) -> image::RgbaImage {
+    use image::imageops::{flip_horizontal, rotate90, rotate180, rotate270};
+    use wl_output::Transform;
+
+    match transform {
+        Transform::_90 => rotate90(&image),
+        Transform::_180 => rotate180(&image),
+        Transform::_270 => rotate270(&image),
+        Transform::Flipped => flip_horizontal(&image),
+        Transform::Flipped90 => flip_horizontal(&rotate90(&image)),
+        Transform::Flipped180 => flip_horizontal(&rotate180(&image)),
+        Transform::Flipped270 => flip_horizontal(&rotate270(&image)),
+        _ => image,
     }
 }
 
@@ -319,6 +361,15 @@ fn convert_to_rgba(
                     let b = data[offset + 2];
                     image::Rgba([r, g, b, 255])
                 }
+                // 10-bit formats, used by some compositors on 10-bit outputs.
+                wl_shm::Format::Xrgb2101010 | wl_shm::Format::Argb2101010 => {
+                    let [low, mid, high] = unpack_10_bit(&data[offset..offset + 4]);
+                    image::Rgba([high, mid, low, 255])
+                }
+                wl_shm::Format::Xbgr2101010 | wl_shm::Format::Abgr2101010 => {
+                    let [low, mid, high] = unpack_10_bit(&data[offset..offset + 4]);
+                    image::Rgba([low, mid, high, 255])
+                }
                 other => {
                     return Err(ScreenshotError::CaptureFailed(format!(
                         "unsupported shm format: {:?}",
@@ -331,6 +382,12 @@ fn convert_to_rgba(
     }
 
     Ok(img)
+}
+
+/// The three 10-bit channels of a little-endian pixel as 8-bit, lowest bits first.
+fn unpack_10_bit(pixel: &[u8]) -> [u8; 3] {
+    let value = u32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]);
+    [0, 10, 20].map(|shift| (((value >> shift) & 0x3FF) * 255 / 1023) as u8)
 }
 
 /// Create an anonymous shared memory file for the wl_shm_pool.
@@ -414,8 +471,16 @@ impl Dispatch<wl_output::WlOutput, u32> for CaptureState {
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
-        if let wl_output::Event::Name { name } = event {
-            state.outputs.insert(name, proxy.clone());
+        match event {
+            wl_output::Event::Name { name } => {
+                state.outputs.insert(name, proxy.clone());
+            }
+            wl_output::Event::Geometry { transform, .. } => {
+                if let Ok(transform) = transform.into_result() {
+                    state.transforms.insert(proxy.id(), transform);
+                }
+            }
+            _ => {}
         }
     }
 }

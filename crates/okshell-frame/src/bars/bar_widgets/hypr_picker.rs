@@ -1,4 +1,4 @@
-use okshell_utils::hypr_picker::spawn_color_picker;
+use okshell_utils::color_picker::spawn_color_picker;
 use relm4::gtk::Orientation;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent, gtk};

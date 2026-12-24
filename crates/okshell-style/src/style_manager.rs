@@ -12,7 +12,9 @@ use okshell_config::schema::theme::{
     ThemeStoreFields, Themes,
 };
 use okshell_matugen::json_struct::{Font, MatugenTheme, MatugenThemeCustomOnly, OkShell, Sizing};
-use okshell_matugen::matugen::{apply_matugen_from_image_queued, apply_matugen_from_theme_queued};
+use okshell_matugen::matugen::{
+    apply_matugen_from_image_queued, apply_matugen_from_theme_queued, is_installed,
+};
 use okshell_matugen::static_theme_mapping::{static_theme, warn_unknown_colors};
 use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked};
@@ -214,6 +216,12 @@ impl Component for StyleManagerModel {
                 });
             }
             SetMatugenCssWithWallpaper(matugen) => {
+                if !is_installed() {
+                    warn!("The wallpaper theme needs matugen; using the default colors");
+                    self.theme_css_provider.load_from_string("");
+                    let _ = sender.output(QueueFrameRedraw);
+                    return;
+                }
                 let theme_overrides = MatugenThemeCustomOnly {
                     okshell: build_okshell_matugen(),
                 };
