@@ -8,6 +8,7 @@
 mod hyprland;
 mod niri;
 mod socket;
+mod sway;
 mod types;
 mod umbriel;
 
@@ -17,12 +18,15 @@ use hyprland::HyprlandBackend;
 use niri::NiriBackend;
 use std::path::PathBuf;
 use std::sync::Arc;
+use sway::SwayBackend;
+use tokio::net::UnixStream;
 pub use types::*;
 use umbriel::UmbrielBackend;
 
 enum Backend {
     Hyprland(HyprlandBackend),
     Niri(NiriBackend),
+    Sway(SwayBackend),
     Umbriel(UmbrielBackend),
 }
 
@@ -33,13 +37,17 @@ pub struct CompositorService {
 impl CompositorService {
     pub(crate) async fn new() -> anyhow::Result<Arc<Self>> {
         let env = |key: &str| std::env::var(key).ok().filter(|value| !value.is_empty());
-        let backend = match detect(env) {
+        let sway_has_display = sway_has_display(env).await;
+        let backend = match detect(env, sway_has_display) {
             Some(Compositor::Hyprland) => Backend::Hyprland(HyprlandBackend::new().await?),
             Some(Compositor::Niri(socket)) => Backend::Niri(NiriBackend::new(&socket).await?),
+            Some(Compositor::Sway(socket)) => Backend::Sway(SwayBackend::new(&socket).await?),
             Some(Compositor::Umbriel(socket)) => {
                 Backend::Umbriel(UmbrielBackend::new(&socket).await?)
             }
-            None => bail!("OkShell needs Hyprland, niri or Umbriel, and none of them is running"),
+            None => {
+                bail!("OkShell needs Hyprland, niri, Sway or Umbriel, and none of them is running")
+            }
         };
         Ok(Arc::new(Self { backend }))
     }
@@ -48,7 +56,17 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(_) => HyprlandBackend::CAPABILITIES,
             Backend::Niri(_) => NiriBackend::CAPABILITIES,
+            Backend::Sway(_) => SwayBackend::CAPABILITIES,
             Backend::Umbriel(_) => UmbrielBackend::CAPABILITIES,
+        }
+    }
+
+    /// Updates what the compositor doesn't send events for, which can be the
+    /// geometry of windows. The other methods return the last known state.
+    pub async fn refresh(&self) -> anyhow::Result<()> {
+        match &self.backend {
+            Backend::Sway(b) => b.refresh().await,
+            Backend::Hyprland(_) | Backend::Niri(_) | Backend::Umbriel(_) => Ok(()),
         }
     }
 
@@ -56,6 +74,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.windows(),
             Backend::Niri(b) => b.windows(),
+            Backend::Sway(b) => b.windows(),
             Backend::Umbriel(b) => b.windows(),
         }
     }
@@ -64,6 +83,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.workspaces(),
             Backend::Niri(b) => b.workspaces(),
+            Backend::Sway(b) => b.workspaces(),
             Backend::Umbriel(b) => b.workspaces(),
         }
     }
@@ -72,6 +92,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.outputs(),
             Backend::Niri(b) => b.outputs(),
+            Backend::Sway(b) => b.outputs(),
             Backend::Umbriel(b) => b.outputs(),
         }
     }
@@ -97,6 +118,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focused_workspace().await,
             Backend::Niri(b) => b.focused_workspace().await,
+            Backend::Sway(b) => b.focused_workspace().await,
             Backend::Umbriel(b) => b.focused_workspace().await,
         }
     }
@@ -110,6 +132,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focused_window().await,
             Backend::Niri(b) => b.focused_window().await,
+            Backend::Sway(b) => b.focused_window().await,
             Backend::Umbriel(b) => b.focused_window().await,
         }
     }
@@ -118,6 +141,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.events(),
             Backend::Niri(b) => b.events(),
+            Backend::Sway(b) => b.events(),
             Backend::Umbriel(b) => b.events(),
         }
     }
@@ -129,6 +153,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_screencasts(),
             Backend::Niri(b) => b.watch_screencasts(),
+            Backend::Sway(b) => b.watch_screencasts(),
             Backend::Umbriel(b) => b.watch_screencasts(),
         }
     }
@@ -138,6 +163,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_windows(),
             Backend::Niri(b) => b.watch_windows(),
+            Backend::Sway(b) => b.watch_windows(),
             Backend::Umbriel(b) => b.watch_windows(),
         }
     }
@@ -148,6 +174,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_layout(workspace),
             Backend::Niri(b) => b.watch_layout(workspace),
+            Backend::Sway(b) => b.watch_layout(workspace),
             Backend::Umbriel(b) => b.watch_layout(workspace),
         }
     }
@@ -157,6 +184,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_window(window).await,
             Backend::Niri(b) => b.focus_window(window).await,
+            Backend::Sway(b) => b.focus_window(window).await,
             Backend::Umbriel(b) => b.focus_window(window).await,
         }
     }
@@ -165,6 +193,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.close_window(window).await,
             Backend::Niri(b) => b.close_window(window).await,
+            Backend::Sway(b) => b.close_window(window).await,
             Backend::Umbriel(b) => b.close_window(window).await,
         }
     }
@@ -173,6 +202,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.move_focused_window_to(workspace).await,
             Backend::Niri(b) => b.move_focused_window_to(workspace).await,
+            Backend::Sway(b) => b.move_focused_window_to(workspace).await,
             Backend::Umbriel(b) => b.move_focused_window_to(workspace).await,
         }
     }
@@ -181,6 +211,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_workspace(workspace).await,
             Backend::Niri(b) => b.focus_workspace(workspace).await,
+            Backend::Sway(b) => b.focus_workspace(workspace).await,
             Backend::Umbriel(b) => b.focus_workspace(workspace).await,
         }
     }
@@ -190,6 +221,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_previous_workspace().await,
             Backend::Niri(b) => b.focus_previous_workspace().await,
+            Backend::Sway(b) => b.focus_previous_workspace().await,
             Backend::Umbriel(b) => b.focus_previous_workspace().await,
         }
     }
@@ -199,6 +231,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_next_workspace().await,
             Backend::Niri(b) => b.focus_next_workspace().await,
+            Backend::Sway(b) => b.focus_next_workspace().await,
             Backend::Umbriel(b) => b.focus_next_workspace().await,
         }
     }
@@ -207,6 +240,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.set_layout(workspace, layout).await,
             Backend::Niri(b) => b.set_layout(workspace, layout).await,
+            Backend::Sway(b) => b.set_layout(workspace, layout).await,
             Backend::Umbriel(b) => b.set_layout(workspace, layout).await,
         }
     }
@@ -218,17 +252,44 @@ enum Compositor {
     /// With the path of its socket.
     Niri(PathBuf),
     /// With the path of its socket.
+    Sway(PathBuf),
+    /// With the path of its socket.
     Umbriel(PathBuf),
+}
+
+/// Whether Sway is what `WAYLAND_DISPLAY` connects to. Neither the name of its
+/// IPC socket nor its variable says, so this compares who owns both sockets.
+async fn sway_has_display(env: impl Fn(&str) -> Option<String>) -> bool {
+    async fn owner(socket: PathBuf) -> Option<i32> {
+        let stream = UnixStream::connect(socket).await.ok()?;
+        stream.peer_cred().ok()?.pid()
+    }
+
+    let (Some(sway), Some(display)) = (env("SWAYSOCK"), env("WAYLAND_DISPLAY")) else {
+        return false;
+    };
+    // The display can also be a full path, which `join` keeps as it is.
+    let display = PathBuf::from(env("XDG_RUNTIME_DIR").unwrap_or_default()).join(display);
+    let sway = owner(sway.into()).await;
+    sway.is_some() && sway == owner(display).await
 }
 
 /// Finds the compositor the shell's own windows will be shown by. When one runs
 /// in a window of another, the variables of both are set.
-fn detect(env: impl Fn(&str) -> Option<String>) -> Option<Compositor> {
+///
+/// A variable can also be left over from an earlier session, so Sway's comes
+/// last unless it's known to have the display.
+fn detect(env: impl Fn(&str) -> Option<String>, sway_has_display: bool) -> Option<Compositor> {
     let hyprland = env("HYPRLAND_INSTANCE_SIGNATURE").is_some();
     let niri = env("NIRI_SOCKET").map(PathBuf::from);
+    let sway = env("SWAYSOCK").map(PathBuf::from);
     let umbriel = env("UMBRIEL_SOCKET").map(PathBuf::from);
 
-    // Both name their socket after their display, such as
+    if sway_has_display && let Some(socket) = &sway {
+        return Some(Compositor::Sway(socket.clone()));
+    }
+
+    // niri and Umbriel name their socket after their display, such as
     // `niri.wayland-1.1234.sock` and `umbriel-wayland-1.sock`.
     if let Some(display) = env("WAYLAND_DISPLAY") {
         let on_display = |socket: &PathBuf, prefix: &str| {
@@ -249,6 +310,7 @@ fn detect(env: impl Fn(&str) -> Option<String>) -> Option<Compositor> {
     }
     niri.map(Compositor::Niri)
         .or_else(|| umbriel.map(Compositor::Umbriel))
+        .or_else(|| sway.map(Compositor::Sway))
 }
 
 #[cfg(test)]
@@ -256,11 +318,44 @@ mod tests {
     use super::*;
 
     fn detect_with(vars: &[(&str, &str)]) -> Option<Compositor> {
-        detect(|key| {
-            vars.iter()
-                .find(|(k, _)| *k == key)
-                .map(|(_, v)| v.to_string())
-        })
+        detect(|key| var(vars, key), false)
+    }
+
+    fn var(vars: &[(&str, &str)], key: &str) -> Option<String> {
+        let found = vars.iter().find(|(k, _)| *k == key);
+        found.map(|(_, v)| v.to_string())
+    }
+
+    #[test]
+    fn detects_sway_by_its_display() {
+        let hyprland = ("HYPRLAND_INSTANCE_SIGNATURE", "abc");
+        let sway = ("SWAYSOCK", "/run/user/1000/sway-ipc.1000.42.sock");
+        let on_sway = Some(Compositor::Sway(sway.1.into()));
+        assert_eq!(detect_with(&[sway]), on_sway);
+        assert_eq!(detect_with(&[hyprland, sway]), Some(Compositor::Hyprland));
+        let vars = [hyprland, sway];
+        assert_eq!(detect(|key| var(&vars, key), true), on_sway);
+    }
+
+    #[tokio::test]
+    async fn sway_has_the_display_if_it_owns_both_sockets() {
+        let dir = std::env::temp_dir().join(format!("okshell-sway-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sway = dir.join("sway.sock");
+        let _sway = tokio::net::UnixListener::bind(&sway).unwrap();
+        let _display = tokio::net::UnixListener::bind(dir.join("wayland-1")).unwrap();
+
+        let has_display = async |display: &str| {
+            let vars = [
+                ("SWAYSOCK", sway.to_str().unwrap()),
+                ("XDG_RUNTIME_DIR", dir.to_str().unwrap()),
+                ("WAYLAND_DISPLAY", display),
+            ];
+            sway_has_display(|key| var(&vars, key)).await
+        };
+        assert!(has_display("wayland-1").await);
+        assert!(!has_display("wayland-2").await);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

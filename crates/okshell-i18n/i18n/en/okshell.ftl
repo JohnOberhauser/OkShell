@@ -639,6 +639,11 @@ layout-master = Master
 layout-scrolling = Scrolling
 layout-monocle = Monocle
 layout-stacking = Stacking
+# Windows side by side.
+layout-splith = Split Horizontal
+# Windows above each other.
+layout-splitv = Split Vertical
+layout-tabbed = Tabbed
 
 ## Bar: Removable disks
 

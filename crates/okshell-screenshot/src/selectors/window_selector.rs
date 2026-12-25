@@ -8,6 +8,7 @@ use gtk4::{cairo, gdk, glib};
 use gtk4_layer_shell::LayerShell;
 use okshell_services::compositor::WindowId;
 use okshell_services::compositor_service;
+use tracing::warn;
 
 #[derive(Debug, Clone)]
 struct WindowRect {
@@ -93,6 +94,20 @@ where
         return;
     }
 
+    let outputs = outputs.to_vec();
+    glib::spawn_future_local(async move {
+        // The windows have to be where the compositor says they are.
+        if let Err(e) = compositor_service().refresh().await {
+            warn!(error = %e, "Failed to refresh the windows");
+        }
+        show_overlays(&outputs, on_done);
+    });
+}
+
+fn show_overlays<F>(outputs: &[OutputInfo], on_done: F)
+where
+    F: FnOnce(Result<SelectedWindow>) + 'static,
+{
     // Gather all visible windows and convert to output-local rects.
     let window_rects = build_window_rects();
 

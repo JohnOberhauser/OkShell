@@ -28,6 +28,7 @@ pub enum QuickSettingsIcon {
     Hyprland,
     Niri,
     Umbriel,
+    Sway,
 }
 
 impl_patch_field!(QuickSettingsIcon);
@@ -40,6 +41,7 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Hyprland => "Hyprland",
             QuickSettingsIcon::Niri => "Niri",
             QuickSettingsIcon::Nix => "Nix",
+            QuickSettingsIcon::Sway => "Sway",
             QuickSettingsIcon::Umbriel => "Umbriel",
         }
     }
@@ -55,6 +57,7 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Hyprland,
             QuickSettingsIcon::Niri,
             QuickSettingsIcon::Nix,
+            QuickSettingsIcon::Sway,
             QuickSettingsIcon::Umbriel,
         ]
     }
@@ -66,7 +69,8 @@ impl QuickSettingsIcon {
             QuickSettingsIcon::Hyprland => 2,
             QuickSettingsIcon::Niri => 3,
             QuickSettingsIcon::Nix => 4,
-            QuickSettingsIcon::Umbriel => 5,
+            QuickSettingsIcon::Sway => 5,
+            QuickSettingsIcon::Umbriel => 6,
         }
     }
 
@@ -76,7 +80,8 @@ impl QuickSettingsIcon {
             1 => QuickSettingsIcon::Fedora,
             2 => QuickSettingsIcon::Hyprland,
             3 => QuickSettingsIcon::Niri,
-            5 => QuickSettingsIcon::Umbriel,
+            5 => QuickSettingsIcon::Sway,
+            6 => QuickSettingsIcon::Umbriel,
             _ => QuickSettingsIcon::Nix,
         }
     }

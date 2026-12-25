@@ -1,6 +1,6 @@
 # Installation
 
-OkShell runs on Hyprland, niri or Umbriel. See [Compositors](/compositors) for the differences.
+OkShell runs on Hyprland, niri, Sway or Umbriel. See [Compositors](/compositors) for the differences.
 
 ## Arch
 
@@ -35,7 +35,7 @@ wf-recorder \
 wl-clipboard
 ```
 
-You also need a compositor, either `hyprland`, `niri` or `umbriel`.
+You also need a compositor, either `hyprland`, `niri`, `sway` (1.9 or newer) or `umbriel`.
 
 `matugen` is optional. Install it for the `Wallpaper` color scheme, or to apply OkShell's themes to other programs. See [Matugen](/matugen).
 

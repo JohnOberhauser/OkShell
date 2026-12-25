@@ -273,6 +273,9 @@ fn layout_name(layout: &str) -> String {
         "scrolling" => t!("layout-scrolling"),
         "monocle" => t!("layout-monocle"),
         "stacking" => t!("layout-stacking"),
+        "splith" => t!("layout-splith"),
+        "splitv" => t!("layout-splitv"),
+        "tabbed" => t!("layout-tabbed"),
         _ => layout.to_string(),
     }
 }
@@ -284,6 +287,9 @@ fn layout_icon(layout: &str) -> &'static str {
         "scrolling" => "layout-scrolling-symbolic",
         "monocle" => "layout-monocle-symbolic",
         "stacking" => "layout-stacking-symbolic",
+        "splith" => "layout-splith-symbolic",
+        "splitv" => "layout-splitv-symbolic",
+        "tabbed" => "layout-tabbed-symbolic",
         _ => "layout-symbolic",
     }
 }

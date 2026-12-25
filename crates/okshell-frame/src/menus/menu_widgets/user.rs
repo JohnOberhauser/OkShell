@@ -209,6 +209,7 @@ fn compositor_icon(name: &str) -> &'static str {
     match name {
         "Hyprland" => "hyprland-symbolic",
         "Niri" => "niri-symbolic",
+        "Sway" => "sway-symbolic",
         "Umbriel" => "umbriel-symbolic",
         _ => "video-display-symbolic",
     }
