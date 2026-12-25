@@ -18,6 +18,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::UnixStream;
 use tokio::sync::{Notify, broadcast, watch};
 use tokio_stream::wrappers::{BroadcastStream, WatchStream};
 use tracing::warn;
@@ -38,6 +39,8 @@ pub(super) struct SwayBackend(Arc<Shared>);
 
 struct Shared {
     connect: Connect,
+    /// Whether Sway stops along with the systemd user manager.
+    run_by_systemd: bool,
     /// Held while reading the state, so an older one can't replace a newer one.
     refreshing: tokio::sync::Mutex<()>,
     state: Mutex<State>,
@@ -167,12 +170,19 @@ impl SwayBackend {
 
     /// Connects, and reads Sway's current state.
     pub(super) async fn new(socket: &Path) -> anyhow::Result<Self> {
-        Self::with_connection(connect_to(socket)).await
+        let run_by_systemd = match UnixStream::connect(socket).await?.peer_cred()?.pid() {
+            Some(pid) => tokio::fs::read_to_string(format!("/proc/{pid}/cgroup"))
+                .await
+                .is_ok_and(|cgroup| in_user_manager(&cgroup)),
+            None => false,
+        };
+        Self::with_connection(connect_to(socket), run_by_systemd).await
     }
 
-    async fn with_connection(connect: Connect) -> anyhow::Result<Self> {
+    async fn with_connection(connect: Connect, run_by_systemd: bool) -> anyhow::Result<Self> {
         let shared = Arc::new(Shared {
             connect,
+            run_by_systemd,
             refreshing: tokio::sync::Mutex::default(),
             state: Mutex::default(),
             events: broadcast::Sender::new(100),
@@ -309,6 +319,20 @@ impl SwayBackend {
         };
         self.run(&command).await?;
         self.refresh().await
+    }
+
+    /// Ends the session, unless stopping the systemd user manager does. Returns
+    /// whether it did.
+    pub(super) async fn exit(&self) -> anyhow::Result<bool> {
+        if self.0.run_by_systemd {
+            return Ok(false);
+        }
+        let mut stream = connect(&self.0.connect).await?;
+        write_message(&mut stream, RUN_COMMAND, "exit").await?;
+        // Sway ignores requests from clients that have already disconnected. It
+        // can be gone before it replies, so this failing is fine.
+        let _ = read_message(&mut stream).await;
+        Ok(true)
     }
 
     async fn run(&self, command: &str) -> anyhow::Result<()> {
@@ -620,6 +644,12 @@ fn to_workspace(workspace: &WorkspaceEntry) -> Workspace {
     }
 }
 
+/// Whether a process with this `/proc/<pid>/cgroup` was started by the systemd
+/// user manager, such as by uwsm. Otherwise it's part of the login session.
+fn in_user_manager(cgroup: &str) -> bool {
+    cgroup.contains("/user@")
+}
+
 fn window_id(id: i64) -> WindowId {
     WindowId(id.to_string())
 }
@@ -769,6 +799,10 @@ mod tests {
 
     impl FakeSway {
         async fn start() -> Self {
+            Self::start_with(false).await
+        }
+
+        async fn start_with(run_by_systemd: bool) -> Self {
             let replies = Arc::new(Mutex::new(Replies {
                 tree: tree(
                     json!([window(10, "firefox", true), window(11, "foot", false)]),
@@ -798,7 +832,9 @@ mod tests {
                 Box::pin(ready(Ok(Box::new(ours) as Box<dyn Connection>)))
             });
             Self {
-                backend: SwayBackend::with_connection(connect).await.unwrap(),
+                backend: SwayBackend::with_connection(connect, run_by_systemd)
+                    .await
+                    .unwrap(),
                 replies,
                 events,
                 commands,
@@ -1154,6 +1190,26 @@ mod tests {
             next(&mut events).await,
             CompositorEvent::ActiveWorkspaceChanged
         );
+    }
+
+    #[tokio::test]
+    async fn exits_unless_systemd_stops_it() {
+        let mut sway = FakeSway::start().await;
+        assert!(sway.backend.exit().await.unwrap());
+        assert_eq!(sway.commands.recv().await.unwrap(), "exit");
+
+        let mut sway = FakeSway::start_with(true).await;
+        assert!(!sway.backend.exit().await.unwrap());
+        assert!(sway.commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn knows_whether_systemd_runs_it() {
+        let user = "0::/user.slice/user-1000.slice";
+        assert!(!in_user_manager(&format!("{user}/session-3.scope\n")));
+        assert!(in_user_manager(&format!(
+            "{user}/user@1000.service/session.slice/wayland-wm@sway.service\n"
+        )));
     }
 
     #[tokio::test]

@@ -236,6 +236,15 @@ impl CompositorService {
         }
     }
 
+    /// Ends the session, if stopping the systemd user manager wouldn't end it.
+    /// Returns whether it did.
+    pub async fn exit(&self) -> anyhow::Result<bool> {
+        match &self.backend {
+            Backend::Sway(b) => b.exit().await,
+            Backend::Hyprland(_) | Backend::Niri(_) | Backend::Umbriel(_) => Ok(false),
+        }
+    }
+
     pub async fn set_layout(&self, workspace: &WorkspaceId, layout: &str) -> anyhow::Result<()> {
         match &self.backend {
             Backend::Hyprland(b) => b.set_layout(workspace, layout).await,
