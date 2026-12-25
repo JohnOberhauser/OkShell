@@ -15,3 +15,7 @@ screencopy {
 
 OkShell's picker doesn't work on niri. Screen sharing there uses `xdg-desktop-portal-gnome`, which shows its own picker.
 See [niri's screencasting docs](https://niri-wm.github.io/niri/Screencasting.html) to set it up.
+
+## Umbriel
+
+OkShell's picker doesn't work on Umbriel. Install [`xdg-desktop-portal-umbriel`](https://github.com/noctalia-dev/xdg-desktop-portal-umbriel), which shows its own picker.

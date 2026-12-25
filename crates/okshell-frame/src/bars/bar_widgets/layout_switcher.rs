@@ -53,7 +53,7 @@ impl Component for LayoutSwitcherModel {
         #[root]
         gtk::Box {
             add_css_class: "layout-switcher-bar-widget",
-            set_visible: compositor_service().capabilities().layouts,
+            set_visible: !compositor_service().capabilities().layouts.is_empty(),
             set_hexpand: model.orientation == Orientation::Vertical,
             set_vexpand: model.orientation == Orientation::Horizontal,
             set_halign: gtk::Align::Center,
@@ -90,40 +90,21 @@ impl Component for LayoutSwitcherModel {
         let action_group = gio::SimpleActionGroup::new();
         let menu = gio::Menu::new();
 
-        let layouts = [
-            Self::add_layout(
-                &sender,
-                &menu,
-                &action_group,
-                "dwindle",
-                &t!("layout-dwindle"),
-                "layout-dwindle-symbolic",
-            ),
-            Self::add_layout(
-                &sender,
-                &menu,
-                &action_group,
-                "master",
-                &t!("layout-master"),
-                "layout-master-symbolic",
-            ),
-            Self::add_layout(
-                &sender,
-                &menu,
-                &action_group,
-                "scrolling",
-                &t!("layout-scrolling"),
-                "layout-scrolling-symbolic",
-            ),
-            Self::add_layout(
-                &sender,
-                &menu,
-                &action_group,
-                "monocle",
-                &t!("layout-monocle"),
-                "layout-monocle-symbolic",
-            ),
-        ];
+        let layouts: Vec<_> = compositor_service()
+            .capabilities()
+            .layouts
+            .iter()
+            .map(|&layout| {
+                Self::add_layout(
+                    &sender,
+                    &menu,
+                    &action_group,
+                    layout,
+                    &layout_name(layout),
+                    layout_icon(layout),
+                )
+            })
+            .collect();
 
         let popover = gtk::PopoverMenu::from_model_full(&menu, gtk::PopoverMenuFlags::NESTED);
         popover.set_has_arrow(false);
@@ -183,23 +164,9 @@ impl Component for LayoutSwitcherModel {
                     sender.input(LayoutSwitcherInput::SetIcon(layout));
                 }
             }
-            LayoutSwitcherInput::SetIcon(layout) => match layout.as_str() {
-                "dwindle" => {
-                    self.icon = "layout-dwindle-symbolic".to_string();
-                }
-                "master" => {
-                    self.icon = "layout-master-symbolic".to_string();
-                }
-                "scrolling" => {
-                    self.icon = "layout-scrolling-symbolic".to_string();
-                }
-                "monocle" => {
-                    self.icon = "layout-monocle-symbolic".to_string();
-                }
-                _ => {
-                    self.icon = "layout-symbolic".to_string();
-                }
-            },
+            LayoutSwitcherInput::SetIcon(layout) => {
+                self.icon = layout_icon(&layout).to_string();
+            }
             LayoutSwitcherInput::SpawnLayoutWatcher => {
                 let compositor = compositor_service();
                 let layout_changes = compositor
@@ -296,5 +263,27 @@ impl LayoutSwitcherModel {
                 }
             }
         });
+    }
+}
+
+fn layout_name(layout: &str) -> String {
+    match layout {
+        "dwindle" => t!("layout-dwindle"),
+        "master" => t!("layout-master"),
+        "scrolling" => t!("layout-scrolling"),
+        "monocle" => t!("layout-monocle"),
+        "stacking" => t!("layout-stacking"),
+        _ => layout.to_string(),
+    }
+}
+
+fn layout_icon(layout: &str) -> &'static str {
+    match layout {
+        "dwindle" => "layout-dwindle-symbolic",
+        "master" => "layout-master-symbolic",
+        "scrolling" => "layout-scrolling-symbolic",
+        "monocle" => "layout-monocle-symbolic",
+        "stacking" => "layout-stacking-symbolic",
+        _ => "layout-symbolic",
     }
 }

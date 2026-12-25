@@ -44,7 +44,7 @@ pub struct Window {
     /// In global coordinates. `None` if the compositor doesn't report it, see
     /// [`Capabilities::window_geometry`].
     pub geometry: Option<Rect>,
-    /// Not mapped, or hidden behind another window in a group.
+    /// Not mapped, minimized, or hidden behind another window.
     pub hidden: bool,
     /// How recently the window was focused. The lowest is the most recent.
     pub focus_rank: i32,
@@ -114,6 +114,6 @@ pub enum CompositorEvent {
 pub struct Capabilities {
     /// Windows report where they are, which picking a window to capture needs.
     pub window_geometry: bool,
-    /// Workspaces have a tiling layout that can be changed.
-    pub layouts: bool,
+    /// The layouts a workspace can be changed to. Empty if there is no choice.
+    pub layouts: &'static [&'static str],
 }

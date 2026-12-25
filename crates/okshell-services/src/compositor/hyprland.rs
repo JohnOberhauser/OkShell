@@ -13,7 +13,7 @@ pub(super) struct HyprlandBackend(Arc<HyprlandService>);
 impl HyprlandBackend {
     pub(super) const CAPABILITIES: Capabilities = Capabilities {
         window_geometry: true,
-        layouts: true,
+        layouts: &["dwindle", "master", "scrolling", "monocle"],
     };
 
     pub(super) async fn new() -> anyhow::Result<Self> {

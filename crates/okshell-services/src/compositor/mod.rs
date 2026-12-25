@@ -7,19 +7,23 @@
 
 mod hyprland;
 mod niri;
+mod socket;
 mod types;
+mod umbriel;
 
 use anyhow::bail;
 use futures::stream::BoxStream;
 use hyprland::HyprlandBackend;
 use niri::NiriBackend;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 pub use types::*;
+use umbriel::UmbrielBackend;
 
 enum Backend {
     Hyprland(HyprlandBackend),
     Niri(NiriBackend),
+    Umbriel(UmbrielBackend),
 }
 
 pub struct CompositorService {
@@ -32,7 +36,10 @@ impl CompositorService {
         let backend = match detect(env) {
             Some(Compositor::Hyprland) => Backend::Hyprland(HyprlandBackend::new().await?),
             Some(Compositor::Niri(socket)) => Backend::Niri(NiriBackend::new(&socket).await?),
-            None => bail!("OkShell needs Hyprland or niri, and neither is running"),
+            Some(Compositor::Umbriel(socket)) => {
+                Backend::Umbriel(UmbrielBackend::new(&socket).await?)
+            }
+            None => bail!("OkShell needs Hyprland, niri or Umbriel, and none of them is running"),
         };
         Ok(Arc::new(Self { backend }))
     }
@@ -41,6 +48,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(_) => HyprlandBackend::CAPABILITIES,
             Backend::Niri(_) => NiriBackend::CAPABILITIES,
+            Backend::Umbriel(_) => UmbrielBackend::CAPABILITIES,
         }
     }
 
@@ -48,6 +56,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.windows(),
             Backend::Niri(b) => b.windows(),
+            Backend::Umbriel(b) => b.windows(),
         }
     }
 
@@ -55,6 +64,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.workspaces(),
             Backend::Niri(b) => b.workspaces(),
+            Backend::Umbriel(b) => b.workspaces(),
         }
     }
 
@@ -62,6 +72,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.outputs(),
             Backend::Niri(b) => b.outputs(),
+            Backend::Umbriel(b) => b.outputs(),
         }
     }
 
@@ -86,6 +97,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focused_workspace().await,
             Backend::Niri(b) => b.focused_workspace().await,
+            Backend::Umbriel(b) => b.focused_workspace().await,
         }
     }
 
@@ -98,6 +110,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focused_window().await,
             Backend::Niri(b) => b.focused_window().await,
+            Backend::Umbriel(b) => b.focused_window().await,
         }
     }
 
@@ -105,6 +118,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.events(),
             Backend::Niri(b) => b.events(),
+            Backend::Umbriel(b) => b.events(),
         }
     }
 
@@ -115,6 +129,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_screencasts(),
             Backend::Niri(b) => b.watch_screencasts(),
+            Backend::Umbriel(b) => b.watch_screencasts(),
         }
     }
 
@@ -123,6 +138,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_windows(),
             Backend::Niri(b) => b.watch_windows(),
+            Backend::Umbriel(b) => b.watch_windows(),
         }
     }
 
@@ -132,6 +148,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.watch_layout(workspace),
             Backend::Niri(b) => b.watch_layout(workspace),
+            Backend::Umbriel(b) => b.watch_layout(workspace),
         }
     }
 
@@ -140,6 +157,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_window(window).await,
             Backend::Niri(b) => b.focus_window(window).await,
+            Backend::Umbriel(b) => b.focus_window(window).await,
         }
     }
 
@@ -147,6 +165,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.close_window(window).await,
             Backend::Niri(b) => b.close_window(window).await,
+            Backend::Umbriel(b) => b.close_window(window).await,
         }
     }
 
@@ -154,6 +173,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.move_focused_window_to(workspace).await,
             Backend::Niri(b) => b.move_focused_window_to(workspace).await,
+            Backend::Umbriel(b) => b.move_focused_window_to(workspace).await,
         }
     }
 
@@ -161,6 +181,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_workspace(workspace).await,
             Backend::Niri(b) => b.focus_workspace(workspace).await,
+            Backend::Umbriel(b) => b.focus_workspace(workspace).await,
         }
     }
 
@@ -169,6 +190,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_previous_workspace().await,
             Backend::Niri(b) => b.focus_previous_workspace().await,
+            Backend::Umbriel(b) => b.focus_previous_workspace().await,
         }
     }
 
@@ -177,6 +199,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.focus_next_workspace().await,
             Backend::Niri(b) => b.focus_next_workspace().await,
+            Backend::Umbriel(b) => b.focus_next_workspace().await,
         }
     }
 
@@ -184,6 +207,7 @@ impl CompositorService {
         match &self.backend {
             Backend::Hyprland(b) => b.set_layout(workspace, layout).await,
             Backend::Niri(b) => b.set_layout(workspace, layout).await,
+            Backend::Umbriel(b) => b.set_layout(workspace, layout).await,
         }
     }
 }
@@ -193,28 +217,38 @@ enum Compositor {
     Hyprland,
     /// With the path of its socket.
     Niri(PathBuf),
+    /// With the path of its socket.
+    Umbriel(PathBuf),
 }
 
 /// Finds the compositor the shell's own windows will be shown by. When one runs
-/// in a window of the other, the variables of both are set.
+/// in a window of another, the variables of both are set.
 fn detect(env: impl Fn(&str) -> Option<String>) -> Option<Compositor> {
     let hyprland = env("HYPRLAND_INSTANCE_SIGNATURE").is_some();
     let niri = env("NIRI_SOCKET").map(PathBuf::from);
+    let umbriel = env("UMBRIEL_SOCKET").map(PathBuf::from);
 
-    match niri {
-        Some(socket) if !hyprland || is_socket_of(&socket, env("WAYLAND_DISPLAY")) => {
-            Some(Compositor::Niri(socket))
+    // Both name their socket after their display, such as
+    // `niri.wayland-1.1234.sock` and `umbriel-wayland-1.sock`.
+    if let Some(display) = env("WAYLAND_DISPLAY") {
+        let on_display = |socket: &PathBuf, prefix: &str| {
+            let name = socket.file_name().and_then(|name| name.to_str());
+            name.is_some_and(|name| name.starts_with(&format!("{prefix}{display}.")))
+        };
+        if let Some(socket) = umbriel.as_ref().filter(|s| on_display(s, "umbriel-")) {
+            return Some(Compositor::Umbriel(socket.clone()));
         }
-        _ => hyprland.then_some(Compositor::Hyprland),
+        if let Some(socket) = niri.as_ref().filter(|s| on_display(s, "niri.")) {
+            return Some(Compositor::Niri(socket.clone()));
+        }
     }
-}
 
-/// niri names its socket after its display: `niri.wayland-1.1234.sock`.
-fn is_socket_of(socket: &Path, display: Option<String>) -> bool {
-    let (Some(name), Some(display)) = (socket.file_name().and_then(|n| n.to_str()), display) else {
-        return false;
-    };
-    name.starts_with(&format!("niri.{display}."))
+    // Hyprland's variable doesn't say which display it is.
+    if hyprland {
+        return Some(Compositor::Hyprland);
+    }
+    niri.map(Compositor::Niri)
+        .or_else(|| umbriel.map(Compositor::Umbriel))
 }
 
 #[cfg(test)]
@@ -247,6 +281,18 @@ mod tests {
             detect_with(&[hyprland, niri, ("WAYLAND_DISPLAY", "wayland-1")]),
             Some(Compositor::Hyprland)
         );
+
+        let umbriel = ("UMBRIEL_SOCKET", "/run/user/1000/umbriel-wayland-3.sock");
+        let on_umbriel = Some(Compositor::Umbriel(umbriel.1.into()));
+        assert_eq!(detect_with(&[umbriel]), on_umbriel);
+        for (display, expected) in [
+            ("wayland-1", Some(Compositor::Hyprland)),
+            ("wayland-2", on_niri),
+            ("wayland-3", on_umbriel),
+        ] {
+            let display = ("WAYLAND_DISPLAY", display);
+            assert_eq!(detect_with(&[hyprland, niri, umbriel, display]), expected);
+        }
     }
 
     #[test]

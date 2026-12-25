@@ -1,32 +1,22 @@
 //! niri, through its IPC socket. See the `niri_ipc` crate for the protocol.
 
+use super::socket::{Connect, ReplyLines, connect_to, send_line};
 use super::{Capabilities, CompositorEvent, Output, Window, WindowId, Workspace, WorkspaceId};
 use anyhow::{Context, anyhow, bail};
 use futures::StreamExt;
-use futures::future::{BoxFuture, ready};
+use futures::future::ready;
 use futures::stream::BoxStream;
 use niri_ipc::state::{EventStreamState, EventStreamStatePart};
 use niri_ipc::{
     Action, CastTarget, Event, LogicalOutput, Reply, Request, Response, WorkspaceReferenceArg,
 };
 use std::cmp::Reverse;
-use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, Lines};
-use tokio::net::UnixStream;
 use tokio::sync::{broadcast, watch};
 use tokio_stream::wrappers::{BroadcastStream, WatchStream};
 use tracing::{debug, warn};
-
-trait Connection: AsyncRead + AsyncWrite + Send + Unpin {}
-impl<T: AsyncRead + AsyncWrite + Send + Unpin> Connection for T {}
-
-/// Opens a connection to niri. Tests replace the socket with a stand-in.
-type Connect = Box<dyn Fn() -> BoxFuture<'static, io::Result<Box<dyn Connection>>> + Send + Sync>;
-
-type EventLines = Lines<BufReader<Box<dyn Connection>>>;
 
 pub(super) struct NiriBackend(Arc<Shared>);
 
@@ -57,20 +47,12 @@ impl NiriBackend {
         // niri only gives the position of some windows.
         window_geometry: false,
         // Every workspace scrolls.
-        layouts: false,
+        layouts: &[],
     };
 
     /// Connects, and waits until niri has sent its current state.
     pub(super) async fn new(socket: &Path) -> anyhow::Result<Self> {
-        let socket = socket.to_owned();
-        Self::with_connection(Box::new(move || {
-            let socket = socket.clone();
-            Box::pin(async move {
-                let stream = UnixStream::connect(socket).await?;
-                Ok(Box::new(stream) as Box<dyn Connection>)
-            })
-        }))
-        .await
+        Self::with_connection(connect_to(socket)).await
     }
 
     async fn with_connection(connect: Connect) -> anyhow::Result<Self> {
@@ -402,7 +384,7 @@ fn to_workspace(workspace: &niri_ipc::Workspace) -> Workspace {
     }
 }
 
-async fn follow_events(shared: Arc<Shared>, mut lines: EventLines) {
+async fn follow_events(shared: Arc<Shared>, mut lines: ReplyLines) {
     loop {
         match lines.next_line().await {
             Ok(Some(line)) => {
@@ -429,7 +411,7 @@ fn parse_event(line: &str) -> Option<Event> {
         .ok()
 }
 
-async fn open_event_stream(connect: &Connect) -> anyhow::Result<EventLines> {
+async fn open_event_stream(connect: &Connect) -> anyhow::Result<ReplyLines> {
     let (_, lines) = send(connect, &Request::EventStream).await?;
     Ok(lines)
 }
@@ -468,13 +450,8 @@ async fn request(connect: &Connect, request: &Request) -> anyhow::Result<Respons
 
 /// Sends a request over a new connection. Returns the connection too, since
 /// that is where events arrive after [`Request::EventStream`].
-async fn send(connect: &Connect, request: &Request) -> anyhow::Result<(Response, EventLines)> {
-    let mut stream = connect().await.context("Failed to connect to niri")?;
-    let mut message = serde_json::to_string(request)?;
-    message.push('\n');
-    stream.write_all(message.as_bytes()).await?;
-
-    let mut lines = BufReader::new(stream).lines();
+async fn send(connect: &Connect, request: &Request) -> anyhow::Result<(Response, ReplyLines)> {
+    let mut lines = send_line(connect, request).await?;
     let reply = lines
         .next_line()
         .await?
@@ -487,8 +464,9 @@ async fn send(connect: &Connect, request: &Request) -> anyhow::Result<(Response,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compositor::socket::Connection;
     use serde_json::{Value, json};
-    use tokio::io::DuplexStream;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
     use tokio::sync::mpsc;
 
     /// A stand-in for niri that sends the events it's given and records the

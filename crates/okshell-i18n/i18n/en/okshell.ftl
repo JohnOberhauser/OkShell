@@ -638,6 +638,7 @@ layout-dwindle = Dwindle
 layout-master = Master
 layout-scrolling = Scrolling
 layout-monocle = Monocle
+layout-stacking = Stacking
 
 ## Bar: Removable disks
 
