@@ -781,26 +781,14 @@ impl Component for Frame {
                 self.toggle_menu(MEDIA_MENU, widgets);
             }
             FrameInput::ToggleScreenshareMenu(reply, payload) => {
+                // It could still be open for another request, and toggling it
+                // would hide it.
+                self.close_menus();
                 self.screenshare_menu
                     .emit(ForwardScreenshareReply(reply, payload));
                 self.toggle_menu(SCREENSHARE_MENU, widgets);
             }
-            FrameInput::CloseMenus => {
-                self.right_revealed = false;
-                self.left_revealed = false;
-                self.top_revealed = false;
-                self.top_left_revealed = false;
-                self.top_right_revealed = false;
-                self.bottom_revealed = false;
-                self.bottom_left_revealed = false;
-                self.bottom_right_revealed = false;
-
-                for menu in self.menus() {
-                    menu.sender()
-                        .send(MenuInput::RevealChanged(false))
-                        .unwrap_or_default();
-                }
-            }
+            FrameInput::CloseMenus => self.close_menus(),
             FrameInput::BarToggleTop => {
                 self.top_bar.sender().emit(BarInput::ToggleRevealed);
                 self.top_spacer
@@ -1072,6 +1060,23 @@ impl Frame {
             (MEDIA_MENU, &self.media_menu),
             (SCREENSHARE_MENU, &self.screenshare_menu),
         ]
+    }
+
+    fn close_menus(&mut self) {
+        self.right_revealed = false;
+        self.left_revealed = false;
+        self.top_revealed = false;
+        self.top_left_revealed = false;
+        self.top_right_revealed = false;
+        self.bottom_revealed = false;
+        self.bottom_left_revealed = false;
+        self.bottom_right_revealed = false;
+
+        for menu in self.menus() {
+            menu.sender()
+                .send(MenuInput::RevealChanged(false))
+                .unwrap_or_default();
+        }
     }
 
     fn toggle_menu(&mut self, name: &str, widgets: &mut FrameWidgets) {

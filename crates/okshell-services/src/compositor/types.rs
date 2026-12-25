@@ -33,6 +33,9 @@ pub struct Rect {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Window {
     pub id: WindowId,
+    /// Its identifier in the `ext-foreign-toplevel-list-v1` protocol, which
+    /// portals use. `None` if the compositor doesn't say.
+    pub toplevel_id: Option<String>,
     /// The Wayland app id, or the class of an X11 window.
     pub app_id: String,
     pub title: String,

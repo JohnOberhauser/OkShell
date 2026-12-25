@@ -40,6 +40,7 @@ impl HyprlandBackend {
                 let size = client.size.get();
                 Window {
                     id: window_id(&client.address.get()),
+                    toplevel_id: None,
                     app_id: client.class.get(),
                     title: client.title.get(),
                     pid: Some(client.pid.get()),

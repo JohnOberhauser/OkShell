@@ -1,37 +1,35 @@
 use crate::common_widgets::big_button::BigButton;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_i18n::t;
+use okshell_screenshare::{ShareRequest, ShareSelection, ShareWindow};
 use okshell_screenshot::{ScreenSelectAreaRequest, ScreenSelection, select_screen};
 use okshell_services::compositor_service;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, glib};
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 
-#[derive(Debug, Clone)]
-pub(crate) struct ScreenShareWindow {
-    pub window_id: String,
-    pub window_program: String,
-    pub instance_title: String,
-}
+type Reply = tokio::sync::oneshot::Sender<String>;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Program {
     pub name: String,
-    pub windows: Vec<ScreenShareWindow>,
+    pub windows: Vec<ShareWindow>,
 }
 
 #[derive(Debug)]
 pub(crate) struct ScreenshareMenuWidgetModel {
-    pub programs: Vec<Program>,
-    reply: Option<tokio::sync::oneshot::Sender<String>>,
+    request: ShareRequest,
+    /// Dropping it tells the portal that the user cancelled.
+    reply: Option<Reply>,
     is_revealed: bool,
 }
 
 #[derive(Debug)]
 pub(crate) enum ScreenshareMenuWidgetInput {
     ParentRevealChanged(bool),
-    SetReply(tokio::sync::oneshot::Sender<String>, String),
-    SendReply(String),
+    SetReply(Reply, String),
+    Cancel,
+    WindowClicked(String),
     MonitorClicked,
     AreaClicked,
     WorkspaceClicked,
@@ -74,10 +72,16 @@ impl Component for ScreenshareMenuWidgetModel {
                 set_homogeneous: true,
                 set_hexpand: true,
                 set_spacing: 8,
+                #[watch]
+                set_visible: model.request.monitors
+                    || model.request.regions
+                    || model.request.workspaces,
 
                 #[template]
                 #[name = "monitor_button"]
                 BigButton {
+                    #[watch]
+                    set_visible: model.request.monitors,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenshareMenuWidgetInput::MonitorClicked);
                     },
@@ -94,6 +98,8 @@ impl Component for ScreenshareMenuWidgetModel {
 
                 #[template]
                 BigButton {
+                    #[watch]
+                    set_visible: model.request.regions,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenshareMenuWidgetInput::AreaClicked);
                     },
@@ -110,6 +116,8 @@ impl Component for ScreenshareMenuWidgetModel {
 
                 #[template]
                 BigButton {
+                    #[watch]
+                    set_visible: model.request.workspaces,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenshareMenuWidgetInput::WorkspaceClicked);
                     },
@@ -142,15 +150,14 @@ impl Component for ScreenshareMenuWidgetModel {
         let sender_clone = sender.clone();
         key_controller.connect_key_pressed(move |_, key, _, _| match key {
             gdk::Key::Escape => {
-                sender_clone.input(ScreenshareMenuWidgetInput::SendReply(String::new()));
-                let _ = sender_clone.output(ScreenshareMenuWidgetOutput::CloseMenu);
+                sender_clone.input(ScreenshareMenuWidgetInput::Cancel);
                 glib::Propagation::Stop
             }
             _ => glib::Propagation::Proceed,
         });
 
         let model = ScreenshareMenuWidgetModel {
-            programs: Vec::new(),
+            request: ShareRequest::default(),
             reply: None,
             is_revealed: false,
         };
@@ -175,113 +182,143 @@ impl Component for ScreenshareMenuWidgetModel {
                 if revealed && !self.is_revealed {
                     if let Some(window) = widgets.root.toplevel_window() {
                         window.set_keyboard_mode(KeyboardMode::Exclusive);
-                        widgets.monitor_button.grab_focus();
+                        if self.request.monitors {
+                            widgets.monitor_button.grab_focus();
+                        } else {
+                            widgets.root.child_focus(gtk::DirectionType::TabForward);
+                        }
                     }
                 // if state is change from revealed to hidden
-                } else if !revealed
-                    && self.is_revealed
-                    && let Some(window) = widgets.root.toplevel_window()
-                {
-                    window.set_keyboard_mode(KeyboardMode::None);
+                } else if !revealed && self.is_revealed {
+                    if let Some(window) = widgets.root.toplevel_window() {
+                        window.set_keyboard_mode(KeyboardMode::None);
+                    }
+                    // Closed without choosing anything.
+                    self.reply = None;
                 }
                 self.is_revealed = revealed;
             }
             ScreenshareMenuWidgetInput::SetReply(reply, payload) => {
-                self.reply = Some(reply);
-                self.programs = group_by_window_program(parse_screen_share_string(&payload));
-                rebuild_programs_list(&widgets.programs_box, &self.programs, &sender);
-            }
-            ScreenshareMenuWidgetInput::SendReply(reply_value) => {
-                if let Some(reply) = self.reply.take() {
-                    let _ = reply.send(reply_value);
+                match serde_json::from_str(&payload) {
+                    Ok(request) => {
+                        self.request = request;
+                        self.reply = Some(reply);
+                    }
+                    Err(e) => {
+                        eprintln!("Invalid screen share request: {e}");
+                        self.request = ShareRequest::default();
+                        self.reply = None;
+                    }
                 }
+                add_app_ids(&mut self.request.windows);
+                let programs = group_by_app(self.request.windows.clone());
+                rebuild_programs_list(&widgets.programs_box, &programs, &sender);
+            }
+            ScreenshareMenuWidgetInput::Cancel => {
+                self.reply = None;
+                let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
+            }
+            ScreenshareMenuWidgetInput::WindowClicked(id) => {
+                if let Some(reply) = self.reply.take() {
+                    send_selection(reply, &ShareSelection::Window { id });
+                }
+                let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
             }
             ScreenshareMenuWidgetInput::MonitorClicked => {
-                let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
-                let sender_clone = sender.clone();
-                select_screen(
+                self.select_on_screen(
                     ScreenSelectAreaRequest::SelectMonitor {
                         auto_select_when_only_one_monitor: true,
                     },
-                    move |result| match result {
-                        Ok(selection) => {
-                            complete_selection(&selection, &sender_clone);
-                        }
-                        Err(e) => {
-                            eprintln!("Selection failed: {e}");
-                        }
-                    },
+                    &sender,
+                    to_share_selection,
                 );
             }
             ScreenshareMenuWidgetInput::AreaClicked => {
-                let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
-                let sender_clone = sender.clone();
-                select_screen(
+                self.select_on_screen(
                     ScreenSelectAreaRequest::SelectRegion,
-                    move |result| match result {
-                        Ok(selection) => {
-                            complete_selection(&selection, &sender_clone);
-                        }
-                        Err(e) => {
-                            eprintln!("Selection failed: {e}");
-                            sender.input(ScreenshareMenuWidgetInput::SendReply(String::new()));
-                        }
-                    },
+                    &sender,
+                    to_share_selection,
                 );
             }
             ScreenshareMenuWidgetInput::WorkspaceClicked => {
-                let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
-                let sender_clone = sender.clone();
-                select_screen(
+                self.select_on_screen(
                     ScreenSelectAreaRequest::SelectMonitor {
                         auto_select_when_only_one_monitor: false,
                     },
-                    move |result| match result {
-                        Ok(selection) => match selection {
-                            ScreenSelection::Monitor(name) => {
-                                if let Some(workspace) =
-                                    compositor_service().active_workspace_on(&name)
-                                {
-                                    let workspace_selection =
-                                        ScreenSelection::Workspace(workspace.name);
-                                    complete_selection(&workspace_selection, &sender_clone);
-                                }
-                            }
-                            _ => {
-                                eprintln!("Selection failed");
-                            }
-                        },
-                        Err(e) => {
-                            eprintln!("Selection failed: {e}");
-                            sender.input(ScreenshareMenuWidgetInput::SendReply(String::new()));
-                        }
+                    &sender,
+                    |selection| match selection {
+                        ScreenSelection::Monitor(output) => compositor_service()
+                            .active_workspace_on(&output)
+                            .map(|workspace| ShareSelection::Workspace {
+                                name: workspace.name,
+                            }),
+                        _ => None,
                     },
                 );
             }
         }
+        self.update_view(widgets, sender);
     }
 }
 
-fn complete_selection(
-    selection: &ScreenSelection,
-    sender: &ComponentSender<ScreenshareMenuWidgetModel>,
-) {
-    match selection {
-        ScreenSelection::Monitor(name) => {
-            sender.input(ScreenshareMenuWidgetInput::SendReply(format!(
-                "[SELECTION]/screen:{name}"
-            )));
+impl ScreenshareMenuWidgetModel {
+    /// Closes the menu, and lets the user choose something on the screen.
+    fn select_on_screen(
+        &mut self,
+        request: ScreenSelectAreaRequest,
+        sender: &ComponentSender<Self>,
+        convert: impl FnOnce(ScreenSelection) -> Option<ShareSelection> + Send + 'static,
+    ) {
+        // Taking the reply keeps the menu closing from cancelling it. It also
+        // keeps the choice from answering a request that arrives meanwhile.
+        let reply = self.reply.take();
+        let _ = sender.output(ScreenshareMenuWidgetOutput::CloseMenu);
+        let Some(reply) = reply else {
+            return;
+        };
+        select_screen(request, move |result| match result.map(convert) {
+            Ok(Some(selection)) => send_selection(reply, &selection),
+            Ok(None) => eprintln!("Selection failed"),
+            Err(e) => eprintln!("Selection failed: {e}"),
+        });
+    }
+}
+
+fn send_selection(reply: Reply, selection: &ShareSelection) {
+    match serde_json::to_string(selection) {
+        Ok(selection) => {
+            let _ = reply.send(selection);
         }
-        ScreenSelection::Region(region) => {
-            sender.input(ScreenshareMenuWidgetInput::SendReply(format!(
-                "[SELECTION]/region:{}@{},{},{},{}",
-                region.output, region.x, region.y, region.width, region.height
-            )));
-        }
-        ScreenSelection::Workspace(name) => {
-            sender.input(ScreenshareMenuWidgetInput::SendReply(format!(
-                "[SELECTION]/workspace:{name}"
-            )));
+        Err(e) => eprintln!("Failed to send the selection: {e}"),
+    }
+}
+
+fn to_share_selection(selection: ScreenSelection) -> Option<ShareSelection> {
+    Some(match selection {
+        ScreenSelection::Monitor(output) => ShareSelection::Monitor { output },
+        ScreenSelection::Region(region) => ShareSelection::Region {
+            output: region.output,
+            x: region.x,
+            y: region.y,
+            width: region.width,
+            height: region.height,
+        },
+        ScreenSelection::Workspace(name) => ShareSelection::Workspace { name },
+    })
+}
+
+/// Fills in the apps of windows if the portal didn't say.
+fn add_app_ids(windows: &mut [ShareWindow]) {
+    if windows.iter().all(|window| !window.app_id.is_empty()) {
+        return;
+    }
+    let open = compositor_service().windows();
+    for window in windows.iter_mut().filter(|w| w.app_id.is_empty()) {
+        let found = open
+            .iter()
+            .find(|w| w.toplevel_id.as_ref() == Some(&window.id));
+        if let Some(found) = found {
+            window.app_id = found.app_id.clone();
         }
     }
 }
@@ -301,15 +338,17 @@ fn rebuild_programs_list(
         program_box.add_css_class("padding-md");
 
         // Header label
-        let label = gtk::Label::new(Some(&truncate(&program.name, 30)));
-        label.add_css_class("label-large-bold");
-        label.set_halign(gtk::Align::Center);
-        program_box.append(&label);
+        if !program.name.is_empty() {
+            let label = gtk::Label::new(Some(&truncate(&program.name, 30)));
+            label.add_css_class("label-large-bold");
+            label.set_halign(gtk::Align::Center);
+            program_box.append(&label);
+        }
 
         // Window buttons
         for window in &program.windows {
             let button = gtk::Button::new();
-            let button_label = gtk::Label::new(Some(&window.instance_title));
+            let button_label = gtk::Label::new(Some(&window.title));
             button_label.add_css_class("label-small");
             button_label.set_halign(gtk::Align::Fill);
             button_label.set_xalign(0.0);
@@ -319,13 +358,10 @@ fn rebuild_programs_list(
             button.set_hexpand(true);
             button.set_child(Some(&button_label));
 
-            let window_id = window.window_id.clone();
+            let window_id = window.id.clone();
             let sender_clone = sender.clone();
             button.connect_clicked(move |_| {
-                let _ = sender_clone.output(ScreenshareMenuWidgetOutput::CloseMenu);
-                sender_clone.input(ScreenshareMenuWidgetInput::SendReply(format!(
-                    "[SELECTION]/window:{window_id}"
-                )));
+                sender_clone.input(ScreenshareMenuWidgetInput::WindowClicked(window_id.clone()));
             });
 
             program_box.append(&button);
@@ -343,35 +379,15 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-fn parse_screen_share_string(input: &str) -> Vec<ScreenShareWindow> {
-    input
-        .split("[HA>]")
-        .filter(|part| !part.trim().is_empty() && part.contains("[HC>]") && part.contains("[HT>]"))
-        .filter_map(|part| {
-            let (window_id, rest) = part.split_once("[HC>]")?;
-            let (window_program, instance_title) = rest.split_once("[HT>]")?;
-            let instance_title = instance_title
-                .split("[HE>]")
-                .next()
-                .unwrap_or(instance_title);
-            Some(ScreenShareWindow {
-                window_id: window_id.trim().to_string(),
-                window_program: window_program.trim().to_string(),
-                instance_title: instance_title.trim().to_string(),
-            })
-        })
-        .collect()
-}
-
-fn group_by_window_program(windows: Vec<ScreenShareWindow>) -> Vec<Program> {
+fn group_by_app(windows: Vec<ShareWindow>) -> Vec<Program> {
     let mut grouped: Vec<Program> = Vec::new();
 
     for window in windows {
-        if let Some(group) = grouped.iter_mut().find(|g| g.name == window.window_program) {
+        if let Some(group) = grouped.iter_mut().find(|g| g.name == window.app_id) {
             group.windows.push(window);
         } else {
             grouped.push(Program {
-                name: window.window_program.clone(),
+                name: window.app_id.clone(),
                 windows: vec![window],
             });
         }
@@ -380,9 +396,7 @@ fn group_by_window_program(windows: Vec<ScreenShareWindow>) -> Vec<Program> {
     grouped.sort_by(|a, b| a.name.cmp(&b.name));
 
     for program in &mut grouped {
-        program
-            .windows
-            .sort_by(|a, b| a.instance_title.cmp(&b.instance_title));
+        program.windows.sort_by(|a, b| a.title.cmp(&b.title));
     }
 
     grouped

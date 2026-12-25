@@ -1,0 +1,11 @@
+[package]
+name = "okshell-screenshare"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What okshellshare and OkShell's screen share picker send each other."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true

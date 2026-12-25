@@ -60,6 +60,7 @@ struct State {
 
 struct WindowEntry {
     id: i64,
+    toplevel_id: Option<String>,
     app_id: String,
     title: String,
     pid: Option<i32>,
@@ -146,6 +147,7 @@ struct Node {
     app_id: Option<String>,
     #[serde(default)]
     visible: bool,
+    foreign_toplevel_identifier: Option<String>,
     /// Only X11 windows have them.
     window_properties: Option<WindowProperties>,
 }
@@ -465,6 +467,7 @@ impl State {
                     .unwrap_or(self.focus_history.len());
                 Window {
                     id: window_id(window.id),
+                    toplevel_id: window.toplevel_id.clone(),
                     app_id: window.app_id.clone(),
                     title: window.title.clone(),
                     pid: window.pid,
@@ -614,6 +617,7 @@ fn to_window(node: &Node, workspace: Option<i64>) -> WindowEntry {
     let class = || node.window_properties.as_ref()?.class.clone();
     WindowEntry {
         id: node.id,
+        toplevel_id: node.foreign_toplevel_identifier.clone(),
         app_id: node.app_id.clone().or_else(class).unwrap_or_default(),
         title: node.name.clone().unwrap_or_default(),
         pid: node.pid.filter(|pid| *pid > 0),
@@ -896,6 +900,7 @@ mod tests {
     fn window(id: i64, app_id: &str, focused: bool) -> Value {
         let mut window = node(id, "con", &format!("{app_id} window"), "none", json!([]));
         window["app_id"] = app_id.into();
+        window["foreign_toplevel_identifier"] = format!("toplevel-{id}").into();
         window["pid"] = 42.into();
         window["visible"] = true.into();
         window["focused"] = focused.into();
@@ -999,6 +1004,8 @@ mod tests {
         let windows = backend.windows();
         assert_eq!(windows.len(), 3);
         assert_eq!(windows[0].app_id, "firefox");
+        let toplevel = format!("toplevel-{}", windows[0].id.0);
+        assert_eq!(windows[0].toplevel_id, Some(toplevel));
         assert_eq!(windows[0].workspaces, [id(1)]);
         assert_eq!(windows[0].output.as_deref(), Some("DP-1"));
         assert_eq!(

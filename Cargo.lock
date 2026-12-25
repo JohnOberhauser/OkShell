@@ -3382,6 +3382,7 @@ dependencies = [
  "okshell-idle",
  "okshell-matugen",
  "okshell-removable-disks",
+ "okshell-screenshare",
  "okshell-screenshot",
  "okshell-services",
  "okshell-session",
@@ -3394,6 +3395,7 @@ dependencies = [
  "reactive_graph",
  "reactive_stores",
  "relm4",
+ "serde_json",
  "time",
  "tokio",
  "tracing",
@@ -3578,6 +3580,13 @@ dependencies = [
  "tokio",
  "tracing",
  "zbus",
+]
+
+[[package]]
+name = "okshell-screenshare"
+version = "0.24.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -3782,7 +3791,9 @@ name = "okshellshare"
 version = "0.24.0"
 dependencies = [
  "anyhow",
+ "okshell-screenshare",
  "serde",
+ "serde_json",
  "tokio",
  "zbus",
 ]

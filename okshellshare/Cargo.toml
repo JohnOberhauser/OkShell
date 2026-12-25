@@ -3,7 +3,7 @@ name = "okshellshare"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "OkShell hyprland screensharing utility."
+description = "Lets desktop portals use OkShell's screen share picker."
 repository.workspace = true
 license.workspace = true
 
@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+okshell-screenshare.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
 zbus.workspace = true

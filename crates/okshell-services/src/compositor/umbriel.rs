@@ -386,6 +386,7 @@ impl State {
                     .unwrap_or(self.focus_history.len());
                 Window {
                     id: WindowId(window.id.clone()),
+                    toplevel_id: Some(window.id.clone()),
                     app_id: window.app_id.clone(),
                     title: window.title.clone(),
                     pid: (window.pid > 0).then_some(window.pid),

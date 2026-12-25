@@ -276,6 +276,7 @@ impl State {
             .zip(0..)
             .map(|(window, focus_rank)| Window {
                 id: window_id(window.id),
+                toplevel_id: Some(window.id.to_string()),
                 app_id: window.app_id.clone().unwrap_or_default(),
                 title: window.title.clone().unwrap_or_default(),
                 pid: window.pid,
