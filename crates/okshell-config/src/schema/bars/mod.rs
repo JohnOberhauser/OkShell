@@ -53,6 +53,7 @@ impl Default for Bars {
                     BarWidget::AudioInput(ClickActions::default()),
                     BarWidget::AudioOutput(ClickActions::default()),
                     BarWidget::NightLight,
+                    BarWidget::LayoutSwitcher,
                     BarWidget::RemovableDisks,
                     BarWidget::Tray(TrayConfig::default()),
                     BarWidget::Privacy(PrivacyConfig::default()),
