@@ -240,8 +240,9 @@ impl CompositorService {
     /// Returns whether it did.
     pub async fn exit(&self) -> anyhow::Result<bool> {
         match &self.backend {
+            Backend::Hyprland(b) => b.exit().await,
             Backend::Sway(b) => b.exit().await,
-            Backend::Hyprland(_) | Backend::Niri(_) | Backend::Umbriel(_) => Ok(false),
+            Backend::Niri(_) | Backend::Umbriel(_) => Ok(false),
         }
     }
 

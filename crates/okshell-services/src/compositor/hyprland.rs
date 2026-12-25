@@ -1,3 +1,4 @@
+use super::socket::run_by_systemd;
 use super::{
     Capabilities, CompositorEvent, Output, Rect, Window, WindowId, Workspace, WorkspaceId,
 };
@@ -5,6 +6,7 @@ use futures::StreamExt;
 use futures::future::ready;
 use futures::stream::BoxStream;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use wayle_hyprland::{Address, HyprlandEvent, HyprlandService, ScreencastOwner, WorkspaceAddress};
 
@@ -187,10 +189,32 @@ impl HyprlandBackend {
         Ok(())
     }
 
+    /// Ends the session, unless stopping the systemd user manager does. Returns
+    /// whether it did.
+    pub(super) async fn exit(&self) -> anyhow::Result<bool> {
+        let by_systemd = match command_socket() {
+            Some(socket) => run_by_systemd(&socket).await,
+            None => None,
+        };
+        // If it isn't known, leave it to systemd.
+        if by_systemd.unwrap_or(true) {
+            return Ok(false);
+        }
+        self.dispatch("hl.dsp.exit()").await?;
+        Ok(true)
+    }
+
     async fn dispatch(&self, command: &str) -> anyhow::Result<()> {
         self.0.dispatch(command).await?;
         Ok(())
     }
+}
+
+fn command_socket() -> Option<PathBuf> {
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")?;
+    let instance = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
+    let dir = PathBuf::from(runtime_dir).join("hypr").join(instance);
+    Some(dir.join(".socket.sock"))
 }
 
 fn window_id(address: &Address) -> WindowId {

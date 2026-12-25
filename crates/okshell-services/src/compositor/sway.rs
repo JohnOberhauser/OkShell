@@ -3,7 +3,7 @@
 //! Sway's events only describe part of what changed, so they're used as a sign
 //! to read the whole state again.
 
-use super::socket::{Connect, Connection, connect_to};
+use super::socket::{Connect, Connection, connect_to, run_by_systemd};
 use super::{
     Capabilities, CompositorEvent, Output, Rect, Window, WindowId, Workspace, WorkspaceId,
 };
@@ -18,7 +18,6 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
 use tokio::sync::{Notify, broadcast, watch};
 use tokio_stream::wrappers::{BroadcastStream, WatchStream};
 use tracing::warn;
@@ -170,12 +169,7 @@ impl SwayBackend {
 
     /// Connects, and reads Sway's current state.
     pub(super) async fn new(socket: &Path) -> anyhow::Result<Self> {
-        let run_by_systemd = match UnixStream::connect(socket).await?.peer_cred()?.pid() {
-            Some(pid) => tokio::fs::read_to_string(format!("/proc/{pid}/cgroup"))
-                .await
-                .is_ok_and(|cgroup| in_user_manager(&cgroup)),
-            None => false,
-        };
+        let run_by_systemd = run_by_systemd(socket).await.unwrap_or(false);
         Self::with_connection(connect_to(socket), run_by_systemd).await
     }
 
@@ -642,12 +636,6 @@ fn to_workspace(workspace: &WorkspaceEntry) -> Workspace {
         special: false,
         layout: Some(workspace.layout.clone()),
     }
-}
-
-/// Whether a process with this `/proc/<pid>/cgroup` was started by the systemd
-/// user manager, such as by uwsm. Otherwise it's part of the login session.
-fn in_user_manager(cgroup: &str) -> bool {
-    cgroup.contains("/user@")
 }
 
 fn window_id(id: i64) -> WindowId {
@@ -1201,15 +1189,6 @@ mod tests {
         let mut sway = FakeSway::start_with(true).await;
         assert!(!sway.backend.exit().await.unwrap());
         assert!(sway.commands.try_recv().is_err());
-    }
-
-    #[test]
-    fn knows_whether_systemd_runs_it() {
-        let user = "0::/user.slice/user-1000.slice";
-        assert!(!in_user_manager(&format!("{user}/session-3.scope\n")));
-        assert!(in_user_manager(&format!(
-            "{user}/user@1000.service/session.slice/wayland-wm@sway.service\n"
-        )));
     }
 
     #[tokio::test]
