@@ -16,15 +16,18 @@ use tracing::error;
 pub(crate) struct LayoutSwitcherModel {
     connector: String,
     orientation: Orientation,
-    icon: String,
+    /// Layout of the monitor's active workspace. Empty until it is known.
+    layout: String,
+    /// The popup's buttons, by layout id.
+    buttons: Vec<(&'static str, gtk::Button)>,
     watcher_token: WatcherToken,
 }
 
 #[derive(Debug)]
 pub(crate) enum LayoutSwitcherInput {
     SetLayout(&'static str),
-    RefreshIcon,
-    SetIcon(String),
+    RefreshLayout,
+    ShowLayout(String),
     SpawnLayoutWatcher,
 }
 
@@ -65,7 +68,7 @@ impl Component for LayoutSwitcherModel {
                 set_hexpand: false,
                 set_vexpand: false,
                 #[watch]
-                set_icon_name: model.icon.as_str(),
+                set_icon_name: layout_icon(&model.layout),
                 set_always_show_arrow: false,
             }
         }
@@ -78,54 +81,56 @@ impl Component for LayoutSwitcherModel {
     ) -> ComponentParts<Self> {
         Self::spawn_main_watcher(&sender);
 
-        let model = LayoutSwitcherModel {
+        let mut model = LayoutSwitcherModel {
             connector: params.monitor.connector().unwrap_or_default().to_string(),
             orientation: params.orientation,
-            icon: "layout-symbolic".to_string(),
+            layout: String::new(),
+            buttons: Vec::new(),
             watcher_token: WatcherToken::new(),
         };
 
         let widgets = view_output!();
 
         let action_group = gio::SimpleActionGroup::new();
-        let menu = gio::Menu::new();
+        let section = gio::Menu::new();
 
         let layouts: Vec<_> = compositor_service()
             .capabilities()
             .layouts
             .iter()
             .map(|&layout| {
-                Self::add_layout(
+                let (custom_id, button) = Self::add_layout(
                     &sender,
-                    &menu,
+                    &section,
                     &action_group,
                     layout,
                     &layout_name(layout),
                     layout_icon(layout),
-                )
+                );
+                (layout, custom_id, button)
             })
             .collect();
 
+        let menu = gio::Menu::new();
+        menu.append_section(Some(&t!("layout-switcher-title")), &section);
+
         let popover = gtk::PopoverMenu::from_model_full(&menu, gtk::PopoverMenuFlags::NESTED);
         popover.set_has_arrow(false);
-
-        for (custom_id, widget) in &layouts {
-            popover.add_child(widget, custom_id);
-        }
 
         widgets.menu_button.set_popover(Some(&popover));
         widgets
             .menu_button
             .insert_action_group("main", Some(&action_group));
 
-        for (custom_id, button) in &layouts {
-            popover.add_child(button, custom_id);
+        for (layout, custom_id, button) in layouts {
+            popover.add_child(&button, &custom_id);
             let popover_weak = popover.downgrade();
             button.connect_clicked(move |_| {
                 if let Some(p) = popover_weak.upgrade() {
                     p.popdown();
                 }
             });
+            model.buttons.push((layout, button));
         }
 
         sender.input(LayoutSwitcherInput::SpawnLayoutWatcher);
@@ -153,19 +158,26 @@ impl Component for LayoutSwitcherModel {
                         error!(error = %e, workspace = %workspace.id, "Failed set workspace layout");
                     }
                     // if there are no windows on the workspace, then the workspace's `layout` doesn't get updated
-                    // so update the icon here as well
-                    sender_clone.input(LayoutSwitcherInput::SetIcon(layout.to_string()));
+                    // so update the widget here as well
+                    sender_clone.input(LayoutSwitcherInput::ShowLayout(layout.to_string()));
                 });
             }
-            LayoutSwitcherInput::RefreshIcon => {
+            LayoutSwitcherInput::RefreshLayout => {
                 let workspace = compositor_service().active_workspace_on(&self.connector);
 
                 if let Some(layout) = workspace.and_then(|w| w.layout) {
-                    sender.input(LayoutSwitcherInput::SetIcon(layout));
+                    sender.input(LayoutSwitcherInput::ShowLayout(layout));
                 }
             }
-            LayoutSwitcherInput::SetIcon(layout) => {
-                self.icon = layout_icon(&layout).to_string();
+            LayoutSwitcherInput::ShowLayout(layout) => {
+                for (id, button) in &self.buttons {
+                    if *id == layout {
+                        button.add_css_class("selected");
+                    } else {
+                        button.remove_css_class("selected");
+                    }
+                }
+                self.layout = layout;
             }
             LayoutSwitcherInput::SpawnLayoutWatcher => {
                 let compositor = compositor_service();
@@ -197,7 +209,7 @@ impl Component for LayoutSwitcherModel {
                 sender.input(LayoutSwitcherInput::SpawnLayoutWatcher);
             }
             LayoutSwitcherCommandOutput::LayoutChanged => {
-                sender.input(LayoutSwitcherInput::RefreshIcon);
+                sender.input(LayoutSwitcherInput::RefreshLayout);
             }
         }
     }

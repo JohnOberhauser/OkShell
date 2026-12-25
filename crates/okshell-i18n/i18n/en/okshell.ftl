@@ -634,6 +634,8 @@ dock-workspace-address = Workspace address: { $address }
 
 ## Bar: Layout switcher
 
+# Heading of the layout switcher's popup.
+layout-switcher-title = Layout
 layout-dwindle = Dwindle
 layout-master = Master
 layout-scrolling = Scrolling
