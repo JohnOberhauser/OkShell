@@ -17,7 +17,9 @@ yay -Syu okshell
 ```
 pacman -Syu \
 accountsservice \
+alsa-lib \
 bluez \
+fftw \
 gtk4 \
 gtk4-layer-shell \
 libnotify \

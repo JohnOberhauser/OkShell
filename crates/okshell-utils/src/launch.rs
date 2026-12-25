@@ -6,7 +6,7 @@ use tracing::warn;
 
 pub fn launch_detached(app: &DesktopAppInfo) {
     if let Some(id) = app.id() {
-        let _ = Command::new("gtk-launch")
+        let _ = Command::new("gtk4-launch")
             .arg(id.as_str())
             .stdin(Stdio::null())
             .stdout(Stdio::null())

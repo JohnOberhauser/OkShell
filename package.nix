@@ -9,6 +9,7 @@
   # Runtime libraries (mirrors PKGBUILD `depends`)
   alsa-lib,
   bluez,
+  fftw,
   glib,
   gtk4,
   gtk4-layer-shell,
@@ -22,6 +23,7 @@
   matugen,
   networkmanager,
   power-profiles-daemon,
+  pulseaudio,
   upower,
   wf-recorder,
   wl-clipboard,
@@ -53,6 +55,7 @@ rustPlatform.buildRustPackage rec {
   buildInputs = [
     alsa-lib
     bluez
+    fftw
     glib
     gtk4
     gtk4-layer-shell
@@ -77,9 +80,11 @@ rustPlatform.buildRustPackage rec {
   # aren't available globally by default.
   runtimeDeps = [
     hyprland
+    libnotify # notify-send
     matugen
     networkmanager
     power-profiles-daemon
+    pulseaudio # pactl
     upower
     wf-recorder
     wl-clipboard
@@ -94,11 +99,15 @@ rustPlatform.buildRustPackage rec {
     mkdir -p $out/share/icons
     cp -r icons/OkMaterial $out/share/icons/
     cp -r icons/OkPhosphor $out/share/icons/
+
+    # nixpkgs ships gtk4-launch in gtk4's dev output. Copy just the program, so
+    # the dev output doesn't become a runtime dependency.
+    install -Dm755 ${lib.getDev gtk4}/bin/gtk4-launch -t $out/libexec/okshell
   '';
 
   preFixup = ''
     gappsWrapperArgs+=(
-      --prefix PATH : "${lib.makeBinPath runtimeDeps}"
+      --prefix PATH : "${lib.makeBinPath runtimeDeps}:$out/libexec/okshell"
     )
   '';
 
