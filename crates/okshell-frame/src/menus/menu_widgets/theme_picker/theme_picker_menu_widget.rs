@@ -19,6 +19,10 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 /// Tune to roughly 2–3 rows of cards.
 const THEME_GRID_MAX_HEIGHT: i32 = 320;
 
+/// Min height of the theme card grid when the menu is short on space.
+/// Fits one full row of cards plus a peek at the next, so it stays usable.
+const THEME_GRID_MIN_HEIGHT: i32 = 160;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeFilter {
     All,
@@ -232,6 +236,7 @@ impl Component for ThemePickerMenuWidgetModel {
                 set_hscrollbar_policy: gtk::PolicyType::Never,
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
                 set_propagate_natural_height: true,
+                set_min_content_height: THEME_GRID_MIN_HEIGHT,
                 set_max_content_height: THEME_GRID_MAX_HEIGHT,
 
                 #[name = "flow_box"]
