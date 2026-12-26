@@ -41,6 +41,9 @@ struct Inner {
     copy: gtk::Label,
     phase: Cell<Phase>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
+    /// Pending overflow check, and how many frames until it runs.
+    check: RefCell<Option<gtk::TickCallbackId>>,
+    check_frames: Cell<u32>,
 }
 
 impl std::fmt::Debug for Marquee {
@@ -80,14 +83,19 @@ impl Marquee {
             copy,
             phase: Cell::new(Phase::Restart),
             tick: RefCell::new(None),
+            check: RefCell::new(None),
+            check_frames: Cell::new(0),
         });
 
         // The adjustment's bounds change whenever the scroller or its content
-        // is resized, which is when the text can start or stop fitting.
+        // is resized, which is when the text can start or stop fitting. That
+        // happens in the middle of layout, where showing or hiding the copy
+        // would lose the relayout it needs and leave the text misplaced, so
+        // wait for the next frame.
         let weak = Rc::downgrade(&inner);
         inner.scroller.hadjustment().connect_changed(move |_| {
             if let Some(inner) = weak.upgrade() {
-                inner.update_overflow();
+                inner.queue_check(1);
             }
         });
 
@@ -112,15 +120,20 @@ impl Marquee {
         }
         inner.label.set_label(text);
         inner.copy.set_label(text);
-        inner.phase.set(Phase::Restart);
-        inner.scroller.hadjustment().set_value(0.0);
-        inner.update_overflow();
+        // The scroller still has the old text's width, so whether the new text
+        // fits isn't known until it has been laid out by itself. Ticks run
+        // before layout, so that is the second one from now.
+        inner.reset(false);
+        inner.queue_check(2);
     }
 }
 
 impl Drop for Marquee {
     fn drop(&mut self) {
         self.inner.stop();
+        if let Some(id) = self.inner.check.take() {
+            id.remove();
+        }
     }
 }
 
@@ -129,14 +142,44 @@ impl Inner {
         self.label.measure(gtk::Orientation::Horizontal, -1).1
     }
 
+    /// Runs [`update_overflow`](Self::update_overflow) at the start of a later
+    /// frame, outside of layout. A check that is already pending is only ever
+    /// pushed back.
+    fn queue_check(self: &Rc<Self>, frames: u32) {
+        self.check_frames.set(self.check_frames.get().max(frames));
+        if self.check.borrow().is_some() {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let id = self.scroller.add_tick_callback(move |_, _| {
+            let Some(inner) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let left = inner.check_frames.get().saturating_sub(1);
+            inner.check_frames.set(left);
+            if left > 0 {
+                return glib::ControlFlow::Continue;
+            }
+            // Breaking removes the callback, so only forget its id.
+            inner.check.take();
+            inner.update_overflow();
+            glib::ControlFlow::Break
+        });
+        self.check.replace(Some(id));
+    }
+
     /// Starts or stops the loop to match whether the text fits. Showing the
     /// copy widens the content but not the scroller, so this settles at once.
     fn update_overflow(self: &Rc<Self>) {
         let page = self.scroller.hadjustment().page_size();
         let overflowing = page > 0.0 && f64::from(self.text_width()) > page;
-        if overflowing == self.copy.is_visible() {
-            return;
+        if overflowing != self.copy.get_visible() {
+            self.reset(overflowing);
         }
+    }
+
+    /// Goes back to the start of the text, looping or holding still.
+    fn reset(self: &Rc<Self>, overflowing: bool) {
         self.copy.set_visible(overflowing);
         self.phase.set(Phase::Restart);
         self.scroller.hadjustment().set_value(0.0);
@@ -204,4 +247,56 @@ fn new_label(css_class: &str) -> gtk::Label {
         .wrap(false)
         .xalign(0.5)
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_for(ms: u64) {
+        let main_loop = glib::MainLoop::new(None, false);
+        let quit = main_loop.clone();
+        glib::timeout_add_local_once(Duration::from_millis(ms), move || quit.quit());
+        main_loop.run();
+    }
+
+    /// Text that fits must be fully in view, whatever was shown before it.
+    #[test]
+    #[ignore = "needs a display"]
+    fn fitting_text_is_in_view_after_scrolling_text() {
+        gtk::init().unwrap();
+        let marquee = Marquee::new("test");
+        let scroller = marquee.widget();
+        scroller.set_propagate_natural_width(true);
+        scroller.set_propagate_natural_height(true);
+        scroller.set_max_content_width(200);
+        scroller.set_halign(gtk::Align::Center);
+        let window = gtk::Window::builder()
+            .default_width(400)
+            .child(scroller)
+            .build();
+        window.present();
+        run_for(300);
+
+        let long = "A long track title that will never fit in the bar";
+        for steps in [&["A medium title"][..], &["mpv", "A medium title"][..]] {
+            marquee.set_text(long);
+            run_for(2500);
+            assert!(marquee.inner.copy.get_visible());
+            assert!(scroller.hadjustment().value() > 0.0);
+
+            for text in steps {
+                marquee.set_text(text);
+                run_for(300);
+            }
+            let label = &marquee.inner.label;
+            let bounds = label.compute_bounds(scroller).unwrap();
+            assert!(!marquee.inner.copy.get_visible());
+            assert!(
+                bounds.x() >= 0.0 && bounds.x() + bounds.width() <= scroller.width() as f32,
+                "{steps:?}: label at {bounds:?} in a width of {}",
+                scroller.width()
+            );
+        }
+    }
 }
