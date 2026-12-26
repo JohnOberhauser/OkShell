@@ -264,7 +264,8 @@
     button {
         all: unset;
         padding: 6px 12px;
-        border-radius: calc(var(--radius-widget) - 4px);
+        // Clamped: a small theme radius would otherwise go negative.
+        border-radius: var(--radius-widget);
         color: var(--on-surface);
 
         label {
