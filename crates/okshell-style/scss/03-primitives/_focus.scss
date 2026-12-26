@@ -1,0 +1,12 @@
+// Keyboard focus ring. GTK's built-in theme draws it in a hardcoded blue, so
+// only the color is replaced here; which widgets draw a ring, and its width and
+// offset, still come from GTK or the widget's own styles.
+*:focus:focus-visible,
+calendar > grid > label:focus,
+entry:focus-within:not(.error):not(.warning),
+// These draw the ring on a child instead of the focused widget itself.
+scale:focus:focus-visible > trough,
+notebook:focus:focus-visible > header > tabs > tab:checked,
+expander-widget:focus:focus-visible > box > title {
+    outline-color: var(--primary);
+}
