@@ -68,7 +68,7 @@ echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.profile
 #### Clone the repo and install
 
 ```
-git clone git@github.com:JohnOberhauser/OkShell.git
+git clone https://github.com/JohnOberhauser/OkShell.git
 cd OkShell
 ./install.sh
 ```
@@ -130,7 +130,7 @@ environment.systemPackages = [
 Make sure flakes are enabled (add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` or `/etc/nix/nix.conf`).
 
 ```
-git clone git@github.com:JohnOberhauser/OkShell.git
+git clone https://github.com/JohnOberhauser/OkShell.git
 cd OkShell
 nix build
 ./result/bin/okshell
