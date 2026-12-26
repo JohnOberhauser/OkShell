@@ -19,6 +19,7 @@
   pam,
   systemd,
   # Runtime tools invoked by okshell at runtime
+  ffmpeg,
   hyprland,
   matugen,
   networkmanager,
@@ -79,6 +80,7 @@ rustPlatform.buildRustPackage rec {
   # binary's PATH keeps the package self-contained on NixOS, where these
   # aren't available globally by default.
   runtimeDeps = [
+    ffmpeg # GIF recordings
     hyprland
     libnotify # notify-send
     matugen

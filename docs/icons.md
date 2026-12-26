@@ -3,7 +3,7 @@
 There are two types of icon themes for OkShell.
 `Shell` icons and `App` icons.
 
-Go to `Settings` -> `Theme` -> `Icon Theme` to change your themes.
+Go to `Settings` -> `Theme` -> `Icons` to change your themes.
 
 `App` icon themes come from your normal installed icon themes.
 You can see these used in the dock and app launcher.

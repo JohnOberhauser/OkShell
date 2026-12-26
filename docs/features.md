@@ -144,7 +144,7 @@ On screen display for volume and brightness.
 ### Wallpaper Management
 
 OkShell manages wallpaper for you.
-If your theme is set to Matugen, then your theme will change when you change your wallpaper.
+If your color scheme is set to `Wallpaper`, your theme will change when you change your wallpaper. This needs [Matugen](/matugen).
 
 OkShell can also cycle through the wallpapers in your wallpaper folder, in order or at random.
 Set the time between wallpapers in the wallpaper settings, and turn cycling on or off there or in the wallpaper menu.

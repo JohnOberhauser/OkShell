@@ -19,6 +19,7 @@ pacman -Syu \
 accountsservice \
 alsa-lib \
 bluez \
+ffmpeg \
 fftw \
 gtk4 \
 gtk4-layer-shell \
@@ -44,7 +45,7 @@ You also need a compositor, either `hyprland`, `niri`, `sway` (1.9 or newer) or 
 ```
 pacman -Syu \
 clang \
-rust \
+rustup
 ```
 
 #### Install Script Dependencies
@@ -53,10 +54,10 @@ rust \
 pacman -Syu rsync
 ```
 
-### Set up the rust
+### Set up Rust
 
 ```
-rustup stable default
+rustup default stable
 ```
 
 ### Add ~/.cargo/bin to your PATH
