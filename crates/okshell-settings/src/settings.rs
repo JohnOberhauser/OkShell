@@ -35,7 +35,7 @@ const SECTIONS: [Section; 16] = [
     Section {
         name: "profiles",
         label: || t!("profiles-page-title"),
-        icon: "layout-stacking-symbolic",
+        icon: "profiles-symbolic",
     },
     Section {
         name: "general",
