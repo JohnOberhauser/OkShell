@@ -87,7 +87,7 @@ impl Component for ScreenshotMenuWidgetModel {
                 set_height_request: 48,
 
                 gtk::Image {
-                    add_css_class: "screenshot-cursor-row-icon",
+                    set_css_classes: &["image-surface", "screenshot-cursor-row-icon"],
                     set_icon_name: Some("input-mouse-symbolic"),
                     set_width_request: 48,
                 },
