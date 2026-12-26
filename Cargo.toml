@@ -48,12 +48,14 @@ license = "GPL-3"
 [workspace.dependencies]
 anyhow = "1.0.105"
 any_spawner = { version = "0.3.0", features = ["glib", "async-executor"] }
-async-trait = "0.1.92"
+async-trait = "0.1.94"
 bitflags = "2.13.2"
 cairo-rs = "0.22.11"
 chrono = { version = "0.4.46", features = ["clock", "serde"] }
 clap = { version = "4.6.10", features = ["color", "derive"] }
-derive_more = { version = "2.1.1", default-features = false, features = ["debug"] }
+derive_more = { version = "2.1.1", default-features = false, features = [
+    "debug",
+] }
 dirs = "7.0.0"
 figment = { version = "0.10.19", features = ["yaml"] }
 fontconfig = "0.11.0"
@@ -120,7 +122,12 @@ reactive_graph = { version = "0.2.16", features = ["effects"] }
 reactive_stores = "0.4.4"
 regex = "1.13.2"
 relm4 = { version = "0.11.0" }
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "query", "charset"] }
+reqwest = { version = "0.13.5", default-features = false, features = [
+    "rustls",
+    "json",
+    "query",
+    "charset",
+] }
 rodio = { version = "0.23.0", default-features = false, features = [
     "flac",
     "mp3",
@@ -135,7 +142,13 @@ schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 serde_yaml = "0.9.34"
-sysinfo = { version = "0.40.5", default-features = false, features = ["system", "component", "disk", "network", "user"] }
+sysinfo = { version = "0.40.5", default-features = false, features = [
+    "system",
+    "component",
+    "disk",
+    "network",
+    "user",
+] }
 thiserror = "2.0.24"
 time = { version = "0.3.55", features = ["local-offset", "formatting"] }
 tokio = { version = "1.55.0", features = ["full"] }
@@ -162,8 +175,10 @@ wayle-network = { path = "crates/wayle/wayle-network" }
 wayle-notification = { path = "crates/wayle/wayle-notification" }
 wayle-power-profiles = { path = "crates/wayle/wayle-power-profiles" }
 wayle-sysinfo = { path = "crates/wayle/wayle-sysinfo" }
-wayle-systray = { path = "crates/wayle/wayle-systray", features = ["adapter-gtk"] }
+wayle-systray = { path = "crates/wayle/wayle-systray", features = [
+    "adapter-gtk",
+] }
 wayle-traits = { path = "crates/wayle/wayle-traits" }
 wayle-weather = { path = "crates/wayle/wayle-weather" }
 wildcard = "0.3.0"
-zbus = { version = "6.8.0", features = ["tokio"] }
+zbus = { version = "6.9.0", features = ["tokio"] }
