@@ -45,5 +45,5 @@ These belong to AccountsService, so login screens that support it show them too.
 ### Profiles
 
 If you want to experiment with different settings, you can create multiple profiles.
-Open Settings -> General -> New Profile
+Open Settings -> Profiles -> New
 This will create a new yaml file in `~/.config/okshell/profiles/`

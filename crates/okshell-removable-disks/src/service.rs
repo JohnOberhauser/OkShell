@@ -8,7 +8,7 @@ use crate::udisks::{
 use notify_rust::Notification;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
-use okshell_config::schema::general::{GeneralStoreFields, RemovableDisksStoreFields};
+use okshell_config::schema::removable_disks::RemovableDisksStoreFields;
 use okshell_i18n::t;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::glib;
@@ -39,7 +39,6 @@ pub async fn run_removable_disks_service() {
 fn handle_startup(volumes: &[RemovableVolume]) {
     let automount_enabled = config_manager()
         .config()
-        .general()
         .removable_disks()
         .automount()
         .get_untracked();
@@ -53,11 +52,7 @@ fn handle_startup(volumes: &[RemovableVolume]) {
 }
 
 fn handle_changes(previous: &HashMap<String, RemovableVolume>, current: &[RemovableVolume]) {
-    let settings = config_manager()
-        .config()
-        .general()
-        .removable_disks()
-        .get_untracked();
+    let settings = config_manager().config().removable_disks().get_untracked();
 
     for volume in current {
         let old = previous.get(&volume.object_path);

@@ -63,13 +63,21 @@ pub fn list_available_profiles() -> Vec<String> {
 pub(crate) fn load_effective_config(
     active_profile: Option<&str>,
 ) -> Result<Config, figment::Error> {
+    let profile = match active_profile {
+        Some(name) => Figment::from(Yaml::file(profile_path(name))),
+        None => Figment::new(),
+    };
+    with_defaults(profile).extract::<Config>()
+}
+
+/// Puts a profile on top of the defaults, including settings that are still
+/// where older versions saved them. Saving writes them to the new place.
+fn with_defaults(profile: Figment) -> Figment {
     let mut figment = Figment::from(Serialized::defaults(Config::default()));
-
-    if let Some(name) = active_profile {
-        figment = figment.merge(Yaml::file(profile_path(name)));
+    if let Ok(disks) = profile.find_value("general.removable_disks") {
+        figment = figment.merge(Serialized::default("removable_disks", disks));
     }
-
-    figment.extract::<Config>()
+    figment.merge(profile)
 }
 
 pub(crate) fn watch_config_loop(
@@ -146,4 +154,44 @@ pub(crate) fn persist_config_layer<T: Serialize>(
     fs::rename(&tmp, path)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn load(yaml: &str) -> Config {
+        with_defaults(Figment::from(Yaml::string(yaml)))
+            .extract()
+            .unwrap()
+    }
+
+    #[test]
+    fn removable_disks_load_from_their_old_place() {
+        let config = load(
+            "general:\n  clock_format_24_h: true\n  removable_disks:\n    automount: true\n    notify_on_added: false\n",
+        );
+        assert!(config.general.clock_format_24_h);
+        assert!(config.removable_disks.automount);
+        assert!(!config.removable_disks.notify_on_added);
+        assert!(config.removable_disks.notify_on_mounted);
+
+        // Saving moves them, without losing anything.
+        let saved = serde_yaml::to_string(&config).unwrap();
+        assert!(!saved.contains("  removable_disks:"));
+        assert_eq!(load(&saved), config);
+    }
+
+    #[test]
+    fn the_new_place_wins_over_the_old_one() {
+        let config = load(
+            "general:\n  removable_disks:\n    automount: true\nremovable_disks:\n  automount: false\n",
+        );
+        assert!(!config.removable_disks.automount);
+    }
+
+    #[test]
+    fn an_empty_profile_is_the_default() {
+        assert_eq!(load(""), Config::default());
+    }
 }

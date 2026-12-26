@@ -171,7 +171,7 @@ The clipboard menu keeps the last 100 things you copied, including images, until
 The removable disks bar widget lets you mount and unmount disks, and open them in your file manager.
 OkShell also notifies you when a disk is connected, mounted or unmounted.
 
-OkShell can mount disks as soon as they're plugged in. This is off by default. Turn it on in Settings -> General, where you can also turn off the notifications.
+OkShell can mount disks as soon as they're plugged in. This is off by default. Turn it on in Settings -> Removable disks, where you can also turn off the notifications.
 
 ### Night Light
 

@@ -10,6 +10,8 @@ use crate::network_settings::network_settings::{NetworkSettingsInput, NetworkSet
 use crate::night_light_settings::{NightLightSettingsInit, NightLightSettingsModel};
 use crate::notification_settings::{NotificationSettingsInit, NotificationSettingsModel};
 use crate::power_settings::PowerSettingsModel;
+use crate::profile_settings::ProfileSettingsModel;
+use crate::removable_disk_settings::RemovableDiskSettingsModel;
 use crate::sound_settings::sound_settings::SoundSettingsModel;
 use crate::theme_settings::theme_settings::{
     ThemeSettingsInit, ThemeSettingsInput, ThemeSettingsModel,
@@ -29,7 +31,12 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 14] = [
+const SECTIONS: [Section; 16] = [
+    Section {
+        name: "profiles",
+        label: || t!("profiles-page-title"),
+        icon: "layout-stacking-symbolic",
+    },
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -76,6 +83,11 @@ const SECTIONS: [Section; 14] = [
         icon: "system-suspend-symbolic",
     },
     Section {
+        name: "removable_disks",
+        label: || t!("removable-disks-page-title"),
+        icon: "usb-symbolic",
+    },
+    Section {
         name: "network",
         label: || t!("network-page-title"),
         icon: "network-wireless-signal-excellent-symbolic",
@@ -102,15 +114,21 @@ const SECTIONS: [Section; 14] = [
     },
 ];
 
+/// The page the window opens on. A divider sets it and the ones after it apart
+/// from the profiles, which they are all saved in.
+const DEFAULT_SECTION: &str = "general";
+
 /// The first section that changes the system rather than OkShell's config.
 /// It and the ones after it are listed under their own heading.
 const FIRST_SYSTEM_SECTION: &str = "network";
 
 pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
+    profile_settings_controller: Controller<ProfileSettingsModel>,
     wallpaper_settings_controller: Controller<WallpaperSettingsModel>,
     night_light_settings_controller: Controller<NightLightSettingsModel>,
     idle_settings_controller: Controller<IdleSettingsModel>,
+    removable_disk_settings_controller: Controller<RemovableDiskSettingsModel>,
     theme_settings_controller: Controller<ThemeSettingsModel>,
     bar_settings_controller: Controller<BarSettingsModel>,
     menu_settings_controller: Controller<MenuSettingsModel>,
@@ -181,11 +199,17 @@ impl Component for SettingsWindowModel {
 
                     gtk::Separator {},
 
-                    // Filled from SECTIONS in init().
-                    #[name = "sidebar_buttons"]
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 4,
+                    gtk::ScrolledWindow {
+                        set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                        set_hscrollbar_policy: gtk::PolicyType::Never,
+                        set_vexpand: true,
+
+                        // Filled from SECTIONS in init().
+                        #[name = "sidebar_buttons"]
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 4,
+                        },
                     },
                 },
 
@@ -210,6 +234,7 @@ impl Component for SettingsWindowModel {
             general_settings_controller: GeneralSettingsModel::builder()
                 .launch(GeneralSettingsInit {})
                 .detach(),
+            profile_settings_controller: ProfileSettingsModel::builder().launch(()).detach(),
             wallpaper_settings_controller: WallpaperSettingsModel::builder()
                 .launch(WallpaperSettingsInit {})
                 .detach(),
@@ -217,6 +242,9 @@ impl Component for SettingsWindowModel {
                 .launch(NightLightSettingsInit {})
                 .detach(),
             idle_settings_controller: IdleSettingsModel::builder().launch(()).detach(),
+            removable_disk_settings_controller: RemovableDiskSettingsModel::builder()
+                .launch(())
+                .detach(),
             theme_settings_controller: ThemeSettingsModel::builder()
                 .launch(ThemeSettingsInit {})
                 .detach(),
@@ -248,9 +276,15 @@ impl Component for SettingsWindowModel {
             );
         }
 
-        // The first button is the radio group leader and starts active.
+        // The first button is the radio group leader.
         let mut group_leader: Option<gtk::ToggleButton> = None;
         for section in &SECTIONS {
+            if section.name == DEFAULT_SECTION {
+                let divider = gtk::Separator::new(gtk::Orientation::Horizontal);
+                divider.set_margin_top(4);
+                divider.set_margin_bottom(4);
+                widgets.sidebar_buttons.append(&divider);
+            }
             if section.name == FIRST_SYSTEM_SECTION {
                 let divider = gtk::Separator::new(gtk::Orientation::Horizontal);
                 divider.set_margin_top(8);
@@ -284,10 +318,10 @@ impl Component for SettingsWindowModel {
 
             widgets.sidebar_buttons.append(&button);
             model.section_buttons.push((section.name, button.clone()));
-            if group_leader.is_none() {
+            if section.name == DEFAULT_SECTION {
                 button.set_active(true);
-                group_leader = Some(button);
             }
+            group_leader.get_or_insert(button);
         }
 
         ComponentParts { model, widgets }
@@ -332,6 +366,7 @@ impl SettingsWindowModel {
     fn page(&self, name: &str) -> gtk::Widget {
         match name {
             "general" => self.general_settings_controller.widget().clone().upcast(),
+            "profiles" => self.profile_settings_controller.widget().clone().upcast(),
             "theme" => self.theme_settings_controller.widget().clone().upcast(),
             "wallpaper" => self.wallpaper_settings_controller.widget().clone().upcast(),
             "night_light" => self
@@ -340,6 +375,11 @@ impl SettingsWindowModel {
                 .clone()
                 .upcast(),
             "idle" => self.idle_settings_controller.widget().clone().upcast(),
+            "removable_disks" => self
+                .removable_disk_settings_controller
+                .widget()
+                .clone()
+                .upcast(),
             "bar" => self.bar_settings_controller.widget().clone().upcast(),
             "menus" => self.menu_settings_controller.widget().clone().upcast(),
             "notifications" => self

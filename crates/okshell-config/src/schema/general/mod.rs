@@ -1,10 +1,8 @@
 mod location_query;
-mod removable_disks;
 mod save_dirs;
 mod temperature_unit;
 
 pub use location_query::*;
-pub use removable_disks::*;
 pub use save_dirs::{default_screen_recording_dir, default_screenshot_dir};
 pub use temperature_unit::*;
 
@@ -24,7 +22,6 @@ pub struct General {
     pub screenshot_directory: Option<String>,
     /// Folder for screen recordings; unset means `~/Videos/ScreenRecordings`. `~` is expanded.
     pub screen_recording_directory: Option<String>,
-    pub removable_disks: RemovableDisks,
 }
 
 impl Default for General {
@@ -38,7 +35,6 @@ impl Default for General {
             temperature_unit: TemperatureUnitConfig::Metric,
             screenshot_directory: None,
             screen_recording_directory: None,
-            removable_disks: RemovableDisks::default(),
         }
     }
 }

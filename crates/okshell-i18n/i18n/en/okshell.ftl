@@ -40,9 +40,6 @@ common-retry = Retry
 ## General page
 
 general-page-title = General
-general-profiles-section = Profiles
-general-profiles-description = Each profile keeps its own configuration.
-general-new-profile = New
 general-clock-section = Clock
 general-24-hour-time = 24-hour time
 general-24-hour-time-description = Show 13:00 instead of 1:00 PM.
@@ -54,38 +51,10 @@ general-city = City
 general-units = Units
 general-units-description = Units for temperatures and other weather values.
 general-captures-section = Screenshots & recordings
-general-removable-disks-section = Removable disks
-general-automount = Mount automatically
-general-automount-description = Mount removable disks as soon as they are plugged in.
-general-notify-disk-added = Notify when connected
-general-notify-disk-added-description = Show a notification when a removable disk is plugged in.
-general-notify-disk-mounted = Notify when mounted
-general-notify-disk-mounted-description = Show a notification with a button to open the disk in your file manager.
-general-notify-disk-unmounted = Notify when unmounted
-general-notify-disk-unmounted-description = Show a notification when a removable disk can be safely removed.
 general-screenshot-folder = Screenshot folder
 general-recording-folder = Recording folder
 general-choose-screenshot-folder = Choose screenshot folder
 general-choose-recording-folder = Choose recording folder
-general-profile-active = Active
-general-profile-activate = Activate
-general-profile-more-actions = More actions
-general-delete-profile-confirm = Delete this profile and its configuration?
-general-new-profile-dialog-message = Enter new profile name
-general-new-profile-dialog-create = Create
-general-new-profile-dialog-placeholder = Profile name
-general-rename-profile-dialog-message = Rename “{ $name }”
-general-rename-profile-dialog-placeholder = New name
-general-duplicate-profile-dialog-message = Duplicate “{ $name }” as
-# Suggested name for a duplicated profile.
-general-duplicate-profile-default-name = { $name } copy
-general-profile-error-invalid-name = Profile names can't be empty, start with a dot, or contain slashes.
-general-profile-error-already-exists = A profile with that name already exists.
-general-profile-error-not-found = That profile no longer exists.
-general-profile-error-create = Couldn't create the profile: { $error }
-general-profile-error-rename = Couldn't rename the profile: { $error }
-general-profile-error-duplicate = Couldn't duplicate the profile: { $error }
-general-profile-error-delete = Couldn't delete the profile: { $error }
 # Shown briefly before the configured city loads.
 general-city-nowhere = Nowhere
 general-coordinates-dialog-message = Enter location coordinates
@@ -94,6 +63,31 @@ general-coordinates-dialog-longitude = lon
 general-city-dialog-message = Enter location details
 general-city-dialog-city = City
 general-city-dialog-country-code = Country Code
+
+## Profiles page
+
+profiles-page-title = Profiles
+profiles-description = Each profile keeps its own configuration.
+profiles-new = New
+profiles-active = Active
+profiles-activate = Activate
+profiles-more-actions = More actions
+profiles-delete-confirm = Delete this profile and its configuration?
+profiles-new-dialog-message = Enter new profile name
+profiles-new-dialog-create = Create
+profiles-new-dialog-placeholder = Profile name
+profiles-rename-dialog-message = Rename “{ $name }”
+profiles-rename-dialog-placeholder = New name
+profiles-duplicate-dialog-message = Duplicate “{ $name }” as
+# Suggested name for a duplicated profile.
+profiles-duplicate-default-name = { $name } copy
+profiles-error-invalid-name = Profile names can't be empty, start with a dot, or contain slashes.
+profiles-error-already-exists = A profile with that name already exists.
+profiles-error-not-found = That profile no longer exists.
+profiles-error-create = Couldn't create the profile: { $error }
+profiles-error-rename = Couldn't rename the profile: { $error }
+profiles-error-duplicate = Couldn't duplicate the profile: { $error }
+profiles-error-delete = Couldn't delete the profile: { $error }
 
 ## Theme page
 
@@ -495,6 +489,18 @@ idle-suspend = Suspend when locked
 idle-suspend-description = Suspend when there is no input on the lock screen, however it was locked.
 idle-suspend-after = Suspend after
 idle-suspend-after-description = Minutes without input, counted from when the session was locked.
+
+## Removable disks page
+
+removable-disks-page-title = Removable disks
+removable-disks-automount = Mount automatically
+removable-disks-automount-description = Mount removable disks as soon as they are plugged in.
+removable-disks-notify-added = Notify when connected
+removable-disks-notify-added-description = Show a notification when a removable disk is plugged in.
+removable-disks-notify-mounted = Notify when mounted
+removable-disks-notify-mounted-description = Show a notification with a button to open the disk in your file manager.
+removable-disks-notify-unmounted = Notify when unmounted
+removable-disks-notify-unmounted-description = Show a notification when a removable disk can be safely removed.
 
 ## Network page
 

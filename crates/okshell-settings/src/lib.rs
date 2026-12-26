@@ -13,6 +13,8 @@ mod network_settings;
 mod night_light_settings;
 mod notification_settings;
 mod power_settings;
+mod profile_settings;
+mod removable_disk_settings;
 mod reorder_list;
 mod rows;
 pub mod settings;
