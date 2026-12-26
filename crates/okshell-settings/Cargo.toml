@@ -18,6 +18,7 @@ okshell-i18n.workspace = true
 okshell-idle.workspace = true
 okshell-matugen.workspace = true
 okshell-services.workspace = true
+okshell-sounds.workspace = true
 okshell-style.workspace = true
 reactive_graph.workspace = true
 relm4.workspace = true

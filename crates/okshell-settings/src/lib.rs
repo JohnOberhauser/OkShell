@@ -3,6 +3,7 @@ use relm4::gtk::prelude::{GtkWindowExt, WidgetExt};
 use relm4::{Component, ComponentController};
 use std::cell::RefCell;
 
+mod alert_sound_settings;
 mod bar_settings;
 mod bluetooth_settings;
 mod general_settings;

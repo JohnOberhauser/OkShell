@@ -8,5 +8,6 @@ pub mod idle;
 pub mod menus;
 pub mod night_light;
 pub mod notifications;
+pub mod sounds;
 pub mod theme;
 pub mod wallpaper;

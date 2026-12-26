@@ -1,6 +1,7 @@
 //! Where screenshots and screen recordings are saved.
 
 use super::General;
+use crate::schema::common::expand_home;
 use std::path::PathBuf;
 
 /// `~/Pictures/Screenshots` (XDG pictures dir), or `/tmp/Screenshots` without one.
@@ -36,12 +37,7 @@ impl General {
 fn resolve(configured: Option<&str>, default: fn() -> PathBuf) -> PathBuf {
     match configured.map(str::trim) {
         None | Some("") => default(),
-        Some(dir) => match (dir.strip_prefix('~'), dirs::home_dir()) {
-            (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => {
-                home.join(rest.trim_start_matches('/'))
-            }
-            _ => PathBuf::from(dir),
-        },
+        Some(dir) => expand_home(dir),
     }
 }
 

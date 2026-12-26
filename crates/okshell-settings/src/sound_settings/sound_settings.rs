@@ -2,7 +2,7 @@
 //!
 //! Like the network page, this changes the system rather than OkShell's config.
 
-use crate::rows::{clear, control_row, note_row};
+use crate::rows::{clear, control_row, nav_row, note_row};
 use crate::settings_clamp::SettingsClamp;
 use crate::sound_settings::app_row::{AppRowInit, AppRowModel};
 use crate::sound_settings::controls::Choice;
@@ -161,6 +161,19 @@ impl Component for SoundSettingsModel {
                             add_css_class: "settings-group",
                             set_orientation: gtk::Orientation::Vertical,
                         },
+                    },
+
+                    // OkShell's own sounds are easy to look for here.
+                    gtk::Box {
+                        add_css_class: "settings-group",
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        append = &nav_row(
+                            "alarm-symbolic",
+                            &t!("alert-sounds-page-title"),
+                            None,
+                            || crate::open_section("alert_sounds"),
+                        ) {},
                     },
                 },
             },

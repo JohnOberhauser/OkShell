@@ -189,7 +189,7 @@ pub(crate) fn sync_ringing(state: &TimersState) {
         if !ringing {
             *sound = None;
         } else if sound.is_none() {
-            *sound = Some(okshell_sounds::play_alarm());
+            *sound = okshell_sounds::play_alarm();
         }
     });
 

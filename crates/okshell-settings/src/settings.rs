@@ -1,3 +1,4 @@
+use crate::alert_sound_settings::AlertSoundSettingsModel;
 use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
 use crate::bluetooth_settings::bluetooth_settings::{
     BluetoothSettingsInput, BluetoothSettingsModel,
@@ -28,7 +29,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 13] = [
+const SECTIONS: [Section; 14] = [
     Section {
         name: "general",
         label: || t!("general-page-title"),
@@ -58,6 +59,11 @@ const SECTIONS: [Section; 13] = [
         name: "notifications",
         label: || t!("notifications-page-title"),
         icon: "notification-symbolic",
+    },
+    Section {
+        name: "alert_sounds",
+        label: || t!("alert-sounds-page-title"),
+        icon: "alarm-symbolic",
     },
     Section {
         name: "night_light",
@@ -109,6 +115,7 @@ pub(crate) struct SettingsWindowModel {
     bar_settings_controller: Controller<BarSettingsModel>,
     menu_settings_controller: Controller<MenuSettingsModel>,
     notification_settings_controller: Controller<NotificationSettingsModel>,
+    alert_sound_settings_controller: Controller<AlertSoundSettingsModel>,
     network_settings_controller: Controller<NetworkSettingsModel>,
     bluetooth_settings_controller: Controller<BluetoothSettingsModel>,
     sound_settings_controller: Controller<SoundSettingsModel>,
@@ -222,6 +229,7 @@ impl Component for SettingsWindowModel {
             notification_settings_controller: NotificationSettingsModel::builder()
                 .launch(NotificationSettingsInit {})
                 .detach(),
+            alert_sound_settings_controller: AlertSoundSettingsModel::builder().launch(()).detach(),
             network_settings_controller: NetworkSettingsModel::builder().launch(()).detach(),
             bluetooth_settings_controller: BluetoothSettingsModel::builder().launch(()).detach(),
             sound_settings_controller: SoundSettingsModel::builder().launch(()).detach(),
@@ -336,6 +344,11 @@ impl SettingsWindowModel {
             "menus" => self.menu_settings_controller.widget().clone().upcast(),
             "notifications" => self
                 .notification_settings_controller
+                .widget()
+                .clone()
+                .upcast(),
+            "alert_sounds" => self
+                .alert_sound_settings_controller
                 .widget()
                 .clone()
                 .upcast(),

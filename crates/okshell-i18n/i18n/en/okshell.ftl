@@ -451,6 +451,22 @@ notifications-no-apps-blocked = No apps blocked
 notifications-block-dialog-message = Block notifications from apps matching
 notifications-block-dialog-placeholder = App name or pattern
 
+## Alert sounds page
+
+alert-sounds-page-title = Alert sounds
+alert-sounds-enabled = Play sounds
+alert-sounds-volume-change = Volume change
+alert-sounds-battery-low = Battery low
+alert-sounds-power-plugged = Charger plugged in
+alert-sounds-power-unplugged = Charger unplugged
+alert-sounds-screenshot = Screenshot
+alert-sounds-timer = Alarms and timers
+# Shown in place of a file name when no custom sound file is chosen.
+alert-sounds-built-in = Built-in sound
+alert-sounds-file-dialog-title = Choose Sound
+alert-sounds-file-filter = Sounds
+alert-sounds-file-failed = That file can't be played. Choose an Ogg Vorbis, MP3, FLAC, or WAV file.
+
 ## Night light page
 
 night-light-page-title = Night Light

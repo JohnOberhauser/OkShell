@@ -8,6 +8,7 @@ use crate::schema::idle::Idle;
 use crate::schema::menus::Menus;
 use crate::schema::night_light::NightLight;
 use crate::schema::notifications::Notifications;
+use crate::schema::sounds::Sounds;
 use crate::schema::theme::Theme;
 use crate::schema::wallpaper::Wallpaper;
 
@@ -24,4 +25,5 @@ pub struct Config {
     pub wallpaper: Wallpaper,
     pub night_light: NightLight,
     pub idle: Idle,
+    pub sounds: Sounds,
 }
