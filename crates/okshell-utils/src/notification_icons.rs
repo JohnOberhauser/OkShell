@@ -6,7 +6,6 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
-use okshell_config::schema::notifications::NotificationsStoreFields;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::{self, gdk, gio, glib, prelude::*};
@@ -74,11 +73,11 @@ impl NotificationIcons {
         let weak = Rc::downgrade(&inner);
         effects.push(move |previous| {
             let config = config_manager().config();
-            config.clone().notifications().apply_theme_filter().get();
             let theme = config.theme();
             custom_themes().track(&theme.clone().theme().get());
             let icons = theme.icons();
             icons.clone().app_icon_theme().get();
+            icons.clone().apply_theme_filter().get();
             icons.clone().filter_strength().get();
             icons.clone().monochrome_strength().get();
             icons.contrast_strength().get();
@@ -211,21 +210,14 @@ impl Inner {
     }
 }
 
-/// Notifications turn the filter on by themselves, but share its strengths with
-/// the other app icons.
+/// The same filter as for app icons, also for pictures.
 fn filter() -> FilterParams {
-    let config = config_manager().config();
-    let apply = config
-        .clone()
-        .notifications()
-        .apply_theme_filter()
-        .get_untracked();
-    let theme = config.theme();
+    let theme = config_manager().config().theme();
     let color_theme = theme.clone().theme().get_untracked();
     let icons = theme.icons();
     FilterParams::new(
         &color_theme,
-        apply,
+        icons.clone().apply_theme_filter().get_untracked(),
         icons.clone().filter_strength().get_untracked().get(),
         icons.clone().monochrome_strength().get_untracked().get(),
         icons.contrast_strength().get_untracked().get(),

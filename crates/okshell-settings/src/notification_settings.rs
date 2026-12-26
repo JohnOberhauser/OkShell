@@ -8,7 +8,6 @@ use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::notifications::{NotificationPosition, NotificationsStoreFields};
 use okshell_i18n::t;
 use reactive_graph::prelude::{Get, GetUntracked};
-use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, CastNone, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, Controller, gtk};
 
@@ -16,7 +15,6 @@ pub(crate) struct NotificationSettingsModel {
     position: NotificationPosition,
     window_margins: i32,
     max_popups: u32,
-    apply_theme_filter: bool,
     blocked_apps: Vec<String>,
     add_filter_dialog: Option<Controller<TextEntryDialogModel>>,
     _effects: EffectScope,
@@ -27,7 +25,6 @@ pub(crate) enum NotificationSettingsInput {
     PositionChanged(NotificationPosition),
     WindowMarginChanged(i32),
     MaxPopupsChanged(u32),
-    ThemeFilterChanged(bool),
     AddFilterClicked,
     FilterChosen(String),
     RemoveFilterClicked(String),
@@ -35,7 +32,6 @@ pub(crate) enum NotificationSettingsInput {
     PositionEffect(NotificationPosition),
     WindowMarginEffect(i32),
     MaxPopupsEffect(u32),
-    ThemeFilterEffect(bool),
     BlockedAppsEffect(Vec<String>),
 }
 
@@ -209,60 +205,6 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    // ── Icons ───────────────────────────────────────────
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 8,
-
-                        gtk::Label {
-                            set_css_classes: &["label-large-bold", "settings-section-title"],
-                            set_label: &t!("notifications-icons-section"),
-                            set_halign: gtk::Align::Start,
-                        },
-
-                        gtk::Box {
-                            add_css_class: "settings-group",
-                            set_orientation: gtk::Orientation::Vertical,
-
-                            gtk::Box {
-                                add_css_class: "settings-row",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 16,
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Vertical,
-                                    set_hexpand: true,
-                                    set_valign: gtk::Align::Center,
-
-                                    gtk::Label {
-                                        set_css_classes: &["label-medium", "settings-row-title"],
-                                        set_label: &t!("notifications-theme-filter"),
-                                        set_halign: gtk::Align::Start,
-                                    },
-                                    gtk::Label {
-                                        set_css_classes: &["label-small", "settings-row-subtitle"],
-                                        set_label: &t!("notifications-theme-filter-description"),
-                                        set_halign: gtk::Align::Start,
-                                        set_xalign: 0.0,
-                                        set_wrap: true,
-                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                    },
-                                },
-
-                                gtk::Switch {
-                                    set_valign: gtk::Align::Center,
-                                    #[watch]
-                                    #[block_signal(theme_filter_handler)]
-                                    set_active: model.apply_theme_filter,
-                                    connect_state_set[sender] => move |_, enabled| {
-                                        sender.input(NotificationSettingsInput::ThemeFilterChanged(enabled));
-                                        glib::Propagation::Proceed
-                                    } @theme_filter_handler,
-                                },
-                            },
-                        },
-                    },
-
                     // ── Filters ─────────────────────────────────────────
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
@@ -348,16 +290,6 @@ impl Component for NotificationSettingsModel {
             let value = config_manager()
                 .config()
                 .notifications()
-                .apply_theme_filter()
-                .get();
-            sender_clone.input(NotificationSettingsInput::ThemeFilterEffect(value));
-        });
-
-        let sender_clone = sender.clone();
-        effects.push(move |_| {
-            let value = config_manager()
-                .config()
-                .notifications()
                 .blocked_apps()
                 .get();
             sender_clone.input(NotificationSettingsInput::BlockedAppsEffect(value));
@@ -378,11 +310,6 @@ impl Component for NotificationSettingsModel {
                 .config()
                 .notifications()
                 .max_popups()
-                .get_untracked(),
-            apply_theme_filter: config_manager()
-                .config()
-                .notifications()
-                .apply_theme_filter()
                 .get_untracked(),
             blocked_apps: config_manager()
                 .config()
@@ -430,12 +357,6 @@ impl Component for NotificationSettingsModel {
                     config.notifications.max_popups = max;
                 });
             }
-            NotificationSettingsInput::ThemeFilterChanged(apply) => {
-                self.apply_theme_filter = apply;
-                config_manager().update_config(|config| {
-                    config.notifications.apply_theme_filter = apply;
-                });
-            }
             NotificationSettingsInput::AddFilterClicked => {
                 let dialog = TextEntryDialogModel::builder()
                     .launch(TextEntryDialogInit {
@@ -479,9 +400,6 @@ impl Component for NotificationSettingsModel {
             }
             NotificationSettingsInput::MaxPopupsEffect(max) => {
                 self.max_popups = max;
-            }
-            NotificationSettingsInput::ThemeFilterEffect(apply) => {
-                self.apply_theme_filter = apply;
             }
             NotificationSettingsInput::BlockedAppsEffect(patterns) => {
                 self.blocked_apps = patterns;

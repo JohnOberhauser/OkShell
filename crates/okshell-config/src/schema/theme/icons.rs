@@ -20,7 +20,7 @@ impl Default for Icons {
         Self {
             shell_icon_theme: "OkMaterial".to_string(),
             app_icon_theme: "OkMaterial".to_string(),
-            apply_theme_filter: false,
+            apply_theme_filter: true,
             filter_strength: ThemeFilterStrength::new(1.0),
             monochrome_strength: ThemeFilterStrength::new(0.0),
             contrast_strength: ContrastFilterStrength::new(1.0),
