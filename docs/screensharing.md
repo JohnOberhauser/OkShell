@@ -116,7 +116,9 @@ OkShell has to be running for the picker to show.
 
 ### The portal can't find okshellshare
 
-If you installed OkShell with cargo, the portal may not look in `~/.cargo/bin`. Its log then says `okshellshare: command not found`. Use the full path in the portal's config instead, such as `/home/you/.cargo/bin/okshellshare`.
+This only applies if you installed OkShell from source with `install.sh`, which puts `okshellshare` in `~/.cargo/bin`. The AUR and Nix packages don't install anything there.
+
+The portal may not look in `~/.cargo/bin`. Its log then says `okshellshare: command not found`. Use the full path in the portal's config instead, such as `/home/you/.cargo/bin/okshellshare`.
 
 ### Another portal is used
 

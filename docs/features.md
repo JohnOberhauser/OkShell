@@ -72,6 +72,7 @@ Quick Settings
 Notifications  
 Screen Share  
 Screenshot  
+System Info  
 Wallpaper  
 :::
 
@@ -147,6 +148,44 @@ If your theme is set to Matugen, then your theme will change when you change you
 
 OkShell can also cycle through the wallpapers in your wallpaper folder, in order or at random.
 Set the time between wallpapers in the wallpaper settings, and turn cycling on or off there or in the wallpaper menu.
+
+### Screenshots and Screen Recording
+
+Capture a region, a monitor or a window from the screenshot menu, with an optional delay.
+Screenshots can be saved to a file, copied to the clipboard, or both.
+Recordings can be MP4 or GIF, and MP4 recordings can include speaker and microphone audio.
+
+Capturing a window isn't available on every compositor. See [Compositors](/compositors).
+
+### Screen Sharing
+
+When an app asks to share the screen, you can choose what to share in OkShell's own menu.
+It has to be set up first. See [Screen sharing](/screensharing).
+
+### Clipboard History
+
+The clipboard menu keeps the last 100 things you copied, including images, until OkShell is closed.
+
+### Removable Disks
+
+The removable disks bar widget lets you mount and unmount disks, and open them in your file manager.
+OkShell also notifies you when a disk is connected, mounted or unmounted.
+
+OkShell can mount disks as soon as they're plugged in. This is off by default. Turn it on in Settings -> General, where you can also turn off the notifications.
+
+### Night Light
+
+Night light makes the screen's colors warmer.
+Set the color temperature in Settings -> Night Light, where you can also have it turn on and off at set times.
+
+### Clock Tools
+
+The clock tools menu widget has world clocks, alarms, a timer, a stopwatch and a pomodoro timer.
+
+### Privacy Indicator
+
+The privacy bar widget shows when the microphone or camera is in use, or the screen is being captured, and which apps are doing it.
+On Sway and Umbriel, it can't show when the screen is being shared.
 
 ### Lock Screen
 
