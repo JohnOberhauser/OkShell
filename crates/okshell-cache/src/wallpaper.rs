@@ -7,7 +7,8 @@ use okshell_image::lut::{apply_theme_filter, has_clut};
 use reactive_graph::effect::Effect;
 use reactive_graph::prelude::{Get, GetUntracked, Update};
 use reactive_stores::{ArcStore, Store};
-use relm4::gtk::glib;
+use relm4::gtk::prelude::Cast;
+use relm4::gtk::{gdk, glib};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{Read, Write};
@@ -40,14 +41,35 @@ fn display_cache_path() -> PathBuf {
     cache_dir().join("wallpaper.raw")
 }
 
-// ── In-memory wallpaper buffer ───────────────────────────────────────────────
+// ── In-memory wallpaper ──────────────────────────────────────────────────────
 
-/// Shared RGBA image data ready for direct use with MemoryTexture.
-#[derive(Debug, Clone)]
-pub struct WallpaperImage {
-    pub buf: Arc<Vec<u8>>,
-    pub width: u32,
-    pub height: u32,
+/// Decoded RGBA pixels. `Bytes` is reference counted, so the texture made from
+/// it uses the same memory.
+struct WallpaperImage {
+    bytes: glib::Bytes,
+    width: u32,
+    height: u32,
+}
+
+impl WallpaperImage {
+    fn new(buf: Vec<u8>, width: u32, height: u32) -> Self {
+        Self {
+            bytes: glib::Bytes::from_owned(buf),
+            width,
+            height,
+        }
+    }
+
+    fn texture(&self) -> gdk::Texture {
+        gdk::MemoryTexture::new(
+            self.width as i32,
+            self.height as i32,
+            gdk::MemoryFormat::R8g8b8a8,
+            &self.bytes,
+            self.width as usize * 4,
+        )
+        .upcast()
+    }
 }
 
 // ── Store ────────────────────────────────────────────────────────────────────
@@ -61,7 +83,7 @@ pub struct WallpaperState {
 
 struct WallpaperInner {
     cancel_token: Arc<AtomicBool>,
-    image: Option<WallpaperImage>,
+    texture: Option<gdk::Texture>,
 }
 
 static WALLPAPER: LazyLock<ArcStore<WallpaperState>> =
@@ -69,7 +91,7 @@ static WALLPAPER: LazyLock<ArcStore<WallpaperState>> =
 
 static WALLPAPER_INNER: LazyLock<std::sync::Mutex<WallpaperInner>> = LazyLock::new(|| {
     // Load persisted image from disk if available
-    let image = load_from_disk();
+    let texture = load_from_disk().map(|image| image.texture());
 
     // React to theme changes
     Effect::new(move |previous: Option<_>| {
@@ -103,11 +125,11 @@ static WALLPAPER_INNER: LazyLock<std::sync::Mutex<WallpaperInner>> = LazyLock::n
         refilter();
     });
 
-    let has_image = image.is_some();
+    let has_image = texture.is_some();
 
     let inner = std::sync::Mutex::new(WallpaperInner {
         cancel_token: Arc::new(AtomicBool::new(false)),
-        image,
+        texture,
     });
 
     // If we loaded a persisted image, bump revision so consumers pick it up
@@ -124,9 +146,10 @@ pub fn wallpaper_store() -> ArcStore<WallpaperState> {
     WALLPAPER.clone()
 }
 
-/// Get the current in-memory wallpaper image, if any.
-pub fn current_wallpaper_image() -> Option<WallpaperImage> {
-    WALLPAPER_INNER.lock().ok()?.image.clone()
+/// The current wallpaper, if any. Every caller gets the same texture, so its
+/// pixels are in memory only once however many windows show it.
+pub fn current_wallpaper_texture() -> Option<gdk::Texture> {
+    WALLPAPER_INNER.lock().ok()?.texture.clone()
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -158,7 +181,7 @@ pub fn clear_wallpaper() {
     fs::remove_file(display_cache_path()).ok();
     fs::remove_file(origin_path()).ok();
     if let Ok(mut inner) = WALLPAPER_INNER.lock() {
-        inner.image = None;
+        inner.texture = None;
     }
     bump_revision();
 }
@@ -211,13 +234,8 @@ fn refilter() {
 
         std::thread::spawn(move || {
             let result = if should_filter {
-                apply_theme_filter(&source, &theme, strength, 1.0, None, &cancel_token).map(
-                    |remap| WallpaperImage {
-                        buf: Arc::new(remap.buf),
-                        width: remap.width,
-                        height: remap.height,
-                    },
-                )
+                apply_theme_filter(&source, &theme, strength, 1.0, None, &cancel_token)
+                    .map(|remap| WallpaperImage::new(remap.buf, remap.width, remap.height))
             } else if !cancel_token.load(Ordering::Relaxed) {
                 decode_source(&source)
             } else {
@@ -231,7 +249,7 @@ fn refilter() {
             if let Some(image) = result {
                 // Store in memory
                 if let Ok(mut inner) = WALLPAPER_INNER.lock() {
-                    inner.image = Some(image.clone());
+                    inner.texture = Some(image.texture());
                 }
 
                 glib::idle_add_once(|| {
@@ -249,11 +267,7 @@ fn refilter() {
 fn decode_source(path: &Path) -> Option<WallpaperImage> {
     let img = okshell_image::lut::decode_pixbuf_rgba(path)?;
     let (width, height) = img.dimensions();
-    Some(WallpaperImage {
-        buf: Arc::new(img.into_raw()),
-        width,
-        height,
-    })
+    Some(WallpaperImage::new(img.into_raw(), width, height))
 }
 
 // ── Disk persistence ─────────────────────────────────────────────────────────
@@ -273,7 +287,7 @@ fn persist_to_disk(image: &WallpaperImage) {
     };
     file.write_all(&image.width.to_le_bytes()).ok();
     file.write_all(&image.height.to_le_bytes()).ok();
-    file.write_all(&image.buf).ok();
+    file.write_all(&image.bytes).ok();
 }
 
 fn load_from_disk() -> Option<WallpaperImage> {
@@ -289,14 +303,31 @@ fn load_from_disk() -> Option<WallpaperImage> {
     let mut buf = vec![0u8; expected_len];
     file.read_exact(&mut buf).ok()?;
 
-    Some(WallpaperImage {
-        buf: Arc::new(buf),
-        width,
-        height,
-    })
+    Some(WallpaperImage::new(buf, width, height))
 }
 
 fn bump_revision() {
     info!("bumping revision");
     WALLPAPER.update(|s| s.revision += 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use relm4::gtk::prelude::TextureExt;
+
+    // Also checks that a texture can be made before GTK is initialized, which
+    // is when the persisted wallpaper is loaded.
+    #[test]
+    fn texture_shows_the_decoded_pixels() {
+        let pixels: Vec<u8> = (0..3 * 2).flat_map(|i| [i, i * 2, i * 3, 255]).collect();
+        let texture = WallpaperImage::new(pixels.clone(), 3, 2).texture();
+        assert_eq!((texture.width(), texture.height()), (3, 2));
+
+        let mut downloader = gdk::TextureDownloader::new(&texture);
+        downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+        let (bytes, stride) = downloader.download_bytes();
+        assert_eq!(stride, 3 * 4);
+        assert_eq!(&bytes[..], &pixels[..]);
+    }
 }

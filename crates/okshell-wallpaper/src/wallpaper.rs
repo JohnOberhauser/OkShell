@@ -1,7 +1,7 @@
 use gtk4::prelude::Cast;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_cache::wallpaper::{
-    WallpaperImage, WallpaperStateStoreFields, current_wallpaper_image, wallpaper_store,
+    WallpaperStateStoreFields, current_wallpaper_texture, wallpaper_store,
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
@@ -111,7 +111,7 @@ impl Component for WallpaperModel {
     ) {
         match message {
             WallpaperInput::WallpaperChanged(revision) => {
-                let Some(image) = current_wallpaper_image() else {
+                let Some(texture) = current_wallpaper_texture() else {
                     while let Some(child) = widgets.stack.first_child() {
                         widgets.stack.remove(&child);
                     }
@@ -121,7 +121,7 @@ impl Component for WallpaperModel {
                 let name = format!("wallpaper-{revision}");
                 let stack = &widgets.stack;
 
-                let widget = make_wallpaper_widget(&image, gtk_content_fit(&self.content_fit));
+                let widget = make_wallpaper_widget(&texture, gtk_content_fit(&self.content_fit));
                 let old_child = stack.visible_child();
                 stack.add_named(&widget, Some(&name));
                 transition_stack(stack, &name, old_child);
@@ -161,17 +161,8 @@ fn transition_stack(stack: &gtk::Stack, new_name: &str, old_child: Option<gtk::W
     });
 }
 
-fn make_wallpaper_widget(image: &WallpaperImage, content_fit: gtk::ContentFit) -> gtk::Widget {
-    let bytes = glib::Bytes::from(&*image.buf);
-    let texture = gdk::MemoryTexture::new(
-        image.width as i32,
-        image.height as i32,
-        gdk::MemoryFormat::R8g8b8a8,
-        &bytes,
-        (image.width * 4) as usize,
-    );
-
-    let picture = gtk::Picture::for_paintable(&texture);
+fn make_wallpaper_widget(texture: &gdk::Texture, content_fit: gtk::ContentFit) -> gtk::Widget {
+    let picture = gtk::Picture::for_paintable(texture);
     picture.set_hexpand(true);
     picture.set_vexpand(true);
     picture.set_content_fit(content_fit);

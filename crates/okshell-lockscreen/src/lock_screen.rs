@@ -2,7 +2,7 @@ use crate::utils::username::current_username;
 use gtk4::glib;
 use gtk4::glib::SourceId;
 use okshell_cache::wallpaper::{
-    WallpaperStateStoreFields, current_wallpaper_image, wallpaper_store,
+    WallpaperStateStoreFields, current_wallpaper_texture, wallpaper_store,
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::schema::config::ConfigStoreFields;
@@ -509,21 +509,9 @@ impl Component for LockScreenModel {
     }
 }
 
-/// Set the lock screen wallpaper picture from the in-memory buffer.
+/// Show the current wallpaper, sharing its texture with the wallpaper windows.
 fn set_wallpaper_picture(picture: &gtk::Picture) {
-    if let Some(image) = current_wallpaper_image() {
-        let bytes = glib::Bytes::from(&*image.buf);
-        let texture = gdk::MemoryTexture::new(
-            image.width as i32,
-            image.height as i32,
-            gdk::MemoryFormat::R8g8b8a8,
-            &bytes,
-            (image.width * 4) as usize,
-        );
-        picture.set_paintable(Some(&texture));
-    } else {
-        picture.set_paintable(None::<&gdk::Texture>);
-    }
+    picture.set_paintable(current_wallpaper_texture().as_ref());
 }
 
 impl Drop for LockScreenModel {
