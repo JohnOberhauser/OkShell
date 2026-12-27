@@ -1,5 +1,6 @@
 use crate::app_icon::icon_index::IconIndex;
 use crate::app_info::find_app_info;
+use crate::shell_apps::{INSPECTOR_CLASS, SETTINGS_CLASS};
 use gio_unix::DesktopAppInfo;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
@@ -15,13 +16,21 @@ use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-/// Names tried in the icon theme for okshell's own windows, in priority order.
+/// Names tried in the icon theme for okshell's settings window, in priority order.
 const SETTINGS_ICON_CANDIDATES: &[&str] = &[
     "org.gnome.Settings",
     "preferences-system",
     "systemsettings",
     "preferences-desktop",
     "settings",
+];
+
+/// Names tried in the icon theme for the GTK inspector, in priority order.
+const INSPECTOR_ICON_CANDIDATES: &[&str] = &[
+    "org.gtk.Inspector",
+    "applications-development",
+    "applications-engineering",
+    "applications-utilities",
 ];
 
 /// How to tint icons to the color scheme.
@@ -128,13 +137,16 @@ pub fn set_icon(
         contrast_strength,
     );
 
-    if window_class.as_deref() == Some("okshell") {
-        let candidates = SETTINGS_ICON_CANDIDATES
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        // Falls back to the bundled "settings" icon if the theme has none of these
-        load_icon(image.clone(), theme, candidates, None, "settings", filter);
+    // OkShell's own windows. The last value is a bundled icon, for themes with none of
+    // the candidates.
+    let shell_icon = match window_class.as_deref() {
+        Some(SETTINGS_CLASS) => Some((SETTINGS_ICON_CANDIDATES, "settings")),
+        Some(INSPECTOR_CLASS) => Some((INSPECTOR_ICON_CANDIDATES, "system-search-symbolic")),
+        _ => None,
+    };
+    if let Some((candidates, fallback)) = shell_icon {
+        let candidates = candidates.iter().map(|s| s.to_string()).collect();
+        load_icon(image.clone(), theme, candidates, None, fallback, filter);
         return;
     }
 

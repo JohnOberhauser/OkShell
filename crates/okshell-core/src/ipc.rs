@@ -5,8 +5,9 @@ use okshell_services::{brightness_service, compositor_service};
 use okshell_session::session_lock::session_lock;
 use okshell_settings::{close_settings, open_settings};
 use okshell_utils::audio::{decrease_output_volume, increase_output_volume, toggle_output_mute};
+use okshell_utils::shell_apps::open_inspector;
+use relm4::ComponentSender;
 use relm4::gtk::glib;
-use relm4::{ComponentSender, gtk};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 use wayle_brightness::Percentage;
@@ -131,7 +132,7 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
                     close_settings();
                 }
                 IPCCommand::Inspect => {
-                    gtk::Window::set_interactive_debugging(true);
+                    open_inspector();
                 }
                 IPCCommand::BarToggleTop => {
                     app_sender.emit(ShellInput::BarToggleTop(focused_output().await));
