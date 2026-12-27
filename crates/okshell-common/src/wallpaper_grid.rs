@@ -6,9 +6,10 @@ use okshell_i18n::t;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::rc::Rc;
 
 fn is_image_file(path: &Path) -> bool {
     path.extension()
@@ -35,12 +36,66 @@ pub fn image_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// How many thumbnails to keep, about 15 MB of them in the wallpaper menu.
+const MAX_THUMBNAILS: usize = 200;
+
+/// Decoded thumbnails by path, so scrolling back doesn't decode images again.
+/// Drops the least recently used ones when there are more than `capacity`.
+#[derive(Debug)]
+struct ThumbnailCache {
+    /// Each with the value of `clock` when it was last used.
+    thumbnails: HashMap<String, (gdk::MemoryTexture, u64)>,
+    clock: u64,
+    capacity: usize,
+}
+
+impl ThumbnailCache {
+    fn new(capacity: usize) -> Self {
+        Self {
+            thumbnails: HashMap::new(),
+            clock: 0,
+            capacity,
+        }
+    }
+
+    fn get(&mut self, path: &str) -> Option<gdk::MemoryTexture> {
+        self.clock += 1;
+        let (texture, last_used) = self.thumbnails.get_mut(path)?;
+        *last_used = self.clock;
+        Some(texture.clone())
+    }
+
+    fn insert(&mut self, path: String, texture: gdk::MemoryTexture) {
+        self.clock += 1;
+        self.thumbnails.insert(path, (texture, self.clock));
+        if self.thumbnails.len() > self.capacity {
+            let oldest = self
+                .thumbnails
+                .iter()
+                .min_by_key(|(_, (_, last_used))| *last_used)
+                .map(|(path, _)| path.clone());
+            if let Some(oldest) = oldest {
+                self.thumbnails.remove(&oldest);
+            }
+        }
+    }
+
+    fn remove(&mut self, path: &str) {
+        self.thumbnails.remove(path);
+    }
+
+    fn clear(&mut self) {
+        self.thumbnails.clear();
+    }
+}
+
 #[derive(Debug)]
 pub struct WallpaperGridModel {
     dir_monitor: Option<gio::FileMonitor>,
     files: Vec<PathBuf>,
     list_store: gio::ListStore,
     filter: gtk::CustomFilter,
+    thumbnails: Rc<RefCell<ThumbnailCache>>,
 }
 
 #[derive(Debug)]
@@ -122,7 +177,7 @@ impl Component for WallpaperGridModel {
         let thumbnail_height = params.thumbnail_height;
 
         let factory = gtk::SignalListItemFactory::new();
-        let texture_cache: Arc<Mutex<HashMap<String, gdk::MemoryTexture>>> = Arc::default();
+        let thumbnails = Rc::new(RefCell::new(ThumbnailCache::new(MAX_THUMBNAILS)));
 
         factory.connect_setup(move |_, list_item| {
             let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
@@ -134,7 +189,7 @@ impl Component for WallpaperGridModel {
             list_item.set_child(Some(&picture));
         });
 
-        let cache = texture_cache.clone();
+        let cache = thumbnails.clone();
         factory.connect_bind(move |_, list_item| {
             let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
             let string_obj = list_item
@@ -147,8 +202,9 @@ impl Component for WallpaperGridModel {
             picture.set_paintable(gdk::Paintable::NONE);
             unsafe { picture.set_data::<String>("loading-path", path_str.clone()) };
 
-            if let Some(texture) = cache.lock().unwrap().get(&path_str) {
-                picture.set_paintable(Some(texture));
+            let cached = cache.borrow_mut().get(&path_str);
+            if let Some(texture) = cached {
+                picture.set_paintable(Some(&texture));
                 return;
             }
 
@@ -194,10 +250,7 @@ impl Component for WallpaperGridModel {
                     let texture =
                         gdk::MemoryTexture::new(width, height, format, &bytes, rowstride as usize);
 
-                    cache_insert
-                        .lock()
-                        .unwrap()
-                        .insert(path_str, texture.clone());
+                    cache_insert.borrow_mut().insert(path_str, texture.clone());
 
                     picture.set_paintable(Some(&texture));
                 }
@@ -216,6 +269,7 @@ impl Component for WallpaperGridModel {
             files: Vec::new(),
             list_store,
             filter,
+            thumbnails,
         };
 
         let widgets = view_output!();
@@ -256,7 +310,10 @@ impl Component for WallpaperGridModel {
                 });
             }
             WallpaperGridInput::FileAdded(path) => {
-                if is_image_file(&path) && !self.files.contains(&path) {
+                if is_image_file(&path) {
+                    // Also sent when a file was overwritten. Adding it again
+                    // then loads the new image.
+                    self.remove_file(&path);
                     self.files.push(path.clone());
                     let path_str = path.to_string_lossy().to_string();
                     let mut insert_pos = self.list_store.n_items();
@@ -273,28 +330,32 @@ impl Component for WallpaperGridModel {
                         .insert(insert_pos, &gtk::StringObject::new(&path_str));
                 }
             }
-            WallpaperGridInput::FileRemoved(path) => {
-                self.files.retain(|p| p != &path);
-                let path_str = path.to_string_lossy().to_string();
-                for i in 0..self.list_store.n_items() {
-                    if let Some(item) = self.list_store.item(i) {
-                        let existing = item.downcast_ref::<gtk::StringObject>().unwrap();
-                        if existing.string().as_str() == path_str {
-                            self.list_store.remove(i);
-                            break;
-                        }
-                    }
-                }
-            }
+            WallpaperGridInput::FileRemoved(path) => self.remove_file(&path),
         }
     }
 }
 
 impl WallpaperGridModel {
+    fn remove_file(&mut self, path: &Path) {
+        self.files.retain(|p| p != path);
+        let path_str = path.to_string_lossy();
+        self.thumbnails.borrow_mut().remove(&path_str);
+        for i in 0..self.list_store.n_items() {
+            if let Some(item) = self.list_store.item(i) {
+                let existing = item.downcast_ref::<gtk::StringObject>().unwrap();
+                if existing.string().as_str() == path_str {
+                    self.list_store.remove(i);
+                    break;
+                }
+            }
+        }
+    }
+
     fn load_directory(&mut self, directory: &str, sender: &ComponentSender<Self>) {
         self.dir_monitor = None;
         self.files.clear();
         self.list_store.remove_all();
+        self.thumbnails.borrow_mut().clear();
 
         let path = Path::new(directory);
         if !path.is_dir() {
@@ -330,5 +391,48 @@ impl WallpaperGridModel {
             self.list_store
                 .append(&gtk::StringObject::new(&file_path.to_string_lossy()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texture() -> gdk::MemoryTexture {
+        let bytes = glib::Bytes::from_static(&[0; 3]);
+        gdk::MemoryTexture::new(1, 1, gdk::MemoryFormat::R8g8b8, &bytes, 3)
+    }
+
+    #[test]
+    fn least_recently_used_thumbnail_goes_first() {
+        let mut cache = ThumbnailCache::new(2);
+        cache.insert("a".into(), texture());
+        cache.insert("b".into(), texture());
+        assert!(cache.get("a").is_some());
+        cache.insert("c".into(), texture());
+
+        assert!(cache.get("b").is_none());
+        assert!(cache.get("a").is_some());
+        assert!(cache.get("c").is_some());
+    }
+
+    #[test]
+    fn replacing_a_thumbnail_drops_no_other() {
+        let mut cache = ThumbnailCache::new(2);
+        cache.insert("a".into(), texture());
+        cache.insert("b".into(), texture());
+        let newer = texture();
+        cache.insert("b".into(), newer.clone());
+
+        assert!(cache.get("a").is_some());
+        assert_eq!(cache.get("b"), Some(newer));
+    }
+
+    #[test]
+    fn removed_thumbnails_are_forgotten() {
+        let mut cache = ThumbnailCache::new(2);
+        cache.insert("a".into(), texture());
+        cache.remove("a");
+        assert!(cache.get("a").is_none());
     }
 }
