@@ -715,7 +715,16 @@ impl MenuStack {
         };
         let factor = if anchor == Anchor::None { 1.0 } else { reveal };
         let natural = (full.max(0.0) * factor).round() as i32;
-        let minimum = (child_min as f64 * factor.min(1.0)).ceil() as i32;
+        let minimum = if orientation == gtk::Orientation::Horizontal && anchor == Anchor::None {
+            // Top/bottom menus keep their full width for the whole reveal. If that were also
+            // their minimum, a side menu opening or closing at the same time could push the
+            // combined minimum past the screen width, growing the window and the bars with it.
+            // Yield instead: we still get the natural width when it fits, and otherwise the
+            // content keeps its own minimum and is clipped.
+            0
+        } else {
+            (child_min as f64 * factor.min(1.0)).ceil() as i32
+        };
         (minimum.min(natural), natural, -1, -1)
     }
 

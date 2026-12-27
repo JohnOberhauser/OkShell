@@ -327,6 +327,25 @@ impl HoleCorner {
     }
 }
 
+/// Horizontal center of the top and bottom center menus.
+///
+/// This has to match the layout in `Frame`: the top and bottom menus of each
+/// corner share a column that is as wide as the wider of the two, and the
+/// center menus are centered in what's left over.  So a bottom corner menu also
+/// shifts the top menu, and vice versa.  That is visible while switching between
+/// them, when one is closing as the other opens.
+fn center_menu_x(style: &FrameStyle, hole_x: f64, hole_width: f64) -> f64 {
+    let left_column = style
+        .top_left_revealer_size
+        .0
+        .max(style.bottom_left_revealer_size.0);
+    let right_column = style
+        .top_right_revealer_size
+        .0
+        .max(style.bottom_right_revealer_size.0);
+    hole_x + (left_column + hole_width - right_column) / 2.0
+}
+
 /// Build the polygons that make up the hole.
 ///
 /// The first is the main hole, in clockwise order.  Any others are expander
@@ -389,13 +408,11 @@ fn build_hole_polygons(
 
     let mut outline = top_left;
 
-    // Center top revealer: inward notch centered in the span left over between
-    // the corner revealers.
+    let center = center_menu_x(style, hole_x, hole_width);
+
+    // Center top revealer: inward notch centered between the corner columns.
     let (top_width, top_height) = style.top_revealer_size;
     if top_width > 0.0 && top_height > 0.0 {
-        let edge_start = hole_x + style.top_left_revealer_size.0;
-        let edge_end = hole_right - style.top_right_revealer_size.0;
-        let center = (edge_start + edge_end) / 2.0;
         let (left, right) = (center - top_width / 2.0, center + top_width / 2.0);
         outline.extend([
             (left, hole_y),
@@ -408,12 +425,9 @@ fn build_hole_polygons(
     outline.extend(top_right);
     outline.extend(bottom_right);
 
-    // Center bottom revealer: same offset logic as center top.
+    // Center bottom revealer: same centering as the top.
     let (bottom_width, bottom_height) = style.bottom_revealer_size;
     if bottom_width > 0.0 && bottom_height > 0.0 {
-        let edge_start = hole_x + style.bottom_left_revealer_size.0;
-        let edge_end = hole_right - style.bottom_right_revealer_size.0;
-        let center = (edge_start + edge_end) / 2.0;
         let (left, right) = (center - bottom_width / 2.0, center + bottom_width / 2.0);
         outline.extend([
             (right, hole_bottom),
@@ -842,10 +856,12 @@ mod imp {
             let (bottom_right_revealer_width, bottom_right_revealer_height) =
                 style.bottom_right_revealer_size;
 
+            let center = center_menu_x(style, hole_x, hole_width);
+
             // Center top revealer: touches top hole edge, expand upward
             union_inward_notch(
                 &region,
-                hole_x + hole_width / 2.0 - top_revealer_width / 2.0,
+                center - top_revealer_width / 2.0,
                 hole_y - border_width_f,
                 top_revealer_width,
                 top_revealer_height + border_width_f,
@@ -854,7 +870,7 @@ mod imp {
             // Center bottom revealer: touches bottom hole edge, expand downward
             union_inward_notch(
                 &region,
-                hole_x + hole_width / 2.0 - bottom_revealer_width / 2.0,
+                center - bottom_revealer_width / 2.0,
                 hole_y + hole_height - bottom_revealer_height,
                 bottom_revealer_width,
                 bottom_revealer_height + border_width_f,
@@ -993,6 +1009,22 @@ mod tests {
             .sum::<f64>()
             .abs()
             / 2.0
+    }
+
+    /// A bottom corner menu takes up its whole column, so it shifts the top menu too.
+    #[test]
+    fn top_menu_is_centered_beside_bottom_corner_menu() {
+        let (x, y, w, h) = HOLE;
+        let style = FrameStyle {
+            top_revealer_size: (400.0, 60.0),
+            bottom_right_revealer_size: (300.0, 200.0),
+            ..Default::default()
+        };
+        let polygons = build_hole_polygons(&style, x, y, w, h);
+
+        // The 700px left of the bottom right menu span 500..1200.
+        assert!(polygons[0].contains(&(650.0, y + 60.0)));
+        assert!(polygons[0].contains(&(1050.0, y + 60.0)));
     }
 
     /// For every mix of corner menu and expander sizes, the outline must stay
