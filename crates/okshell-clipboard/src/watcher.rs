@@ -1,6 +1,6 @@
 use std::io::Read;
 use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, OwnedFd};
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 use time::OffsetDateTime;
@@ -51,7 +51,7 @@ pub enum ClipboardEvent {
 /// Commands sent from the UI thread to the watcher thread.
 enum WatcherCommand {
     /// Set the clipboard selection to this data.
-    SetSelection { mime_type: String, data: Vec<u8> },
+    SetSelection { mime_type: String, data: Arc<[u8]> },
 }
 
 /// Watches the Wayland clipboard via `ext-data-control-v1` and records
@@ -65,8 +65,8 @@ pub struct ClipboardWatcher {
 impl ClipboardWatcher {
     /// Spawns a background thread that connects to the Wayland compositor
     /// and listens for clipboard changes via `ext-data-control-v1`.
-    pub fn start(max_entries: usize) -> Result<Self, Box<dyn std::error::Error>> {
-        let history = ClipboardHistory::new(max_entries);
+    pub fn start(max_entries: usize, max_bytes: usize) -> Result<Self, Box<dyn std::error::Error>> {
+        let history = ClipboardHistory::new(max_entries, max_bytes);
         let (event_tx, _) = broadcast::channel(BROADCAST_CAPACITY);
         let (command_tx, command_rx) = mpsc::channel();
 
@@ -104,8 +104,8 @@ impl ClipboardWatcher {
             self.history.promote(id);
             self.broadcast(ClipboardEvent::NewEntry(id));
             let _ = self.command_tx.send(WatcherCommand::SetSelection {
-                mime_type: entry.mime_type.clone(),
-                data: entry.data.clone(),
+                mime_type: entry.mime_type,
+                data: entry.data,
             });
         }
     }
@@ -396,12 +396,12 @@ impl Dispatch<ExtDataControlOfferV1, ()> for WatcherState {
 // Data control source — for pasting back from history
 // ---------------------------------------------------------------------------
 
-impl Dispatch<ExtDataControlSourceV1, Vec<u8>> for WatcherState {
+impl Dispatch<ExtDataControlSourceV1, Arc<[u8]>> for WatcherState {
     fn event(
         _state: &mut Self,
         _proxy: &ExtDataControlSourceV1,
         event: ext_data_control_source_v1::Event,
-        data: &Vec<u8>,
+        data: &Arc<[u8]>,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
@@ -546,6 +546,6 @@ fn build_entry(mime_type: String, data: Vec<u8>) -> Option<ClipboardEntry> {
         mime_type,
         content_hash,
         preview,
-        data,
+        data: data.into(),
     })
 }

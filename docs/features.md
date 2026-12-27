@@ -165,6 +165,7 @@ It has to be set up first. See [Screen sharing](/screensharing).
 ### Clipboard History
 
 The clipboard menu keeps the last 100 things you copied, including images, until OkShell is closed.
+If they take up more than 64 MB in total, the oldest ones are removed sooner.
 
 ### Removable Disks
 

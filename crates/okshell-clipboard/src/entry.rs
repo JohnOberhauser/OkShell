@@ -1,13 +1,15 @@
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use time::OffsetDateTime;
 
+/// Cheap to clone: the content and the image preview are shared, not copied.
 #[derive(Clone, Debug)]
 pub struct ClipboardEntry {
     pub id: u64,
     pub timestamp: OffsetDateTime,
     pub mime_type: String,
-    pub data: Vec<u8>,
+    pub data: Arc<[u8]>,
     pub preview: EntryPreview,
     pub content_hash: u64,
 }
@@ -18,13 +20,23 @@ impl ClipboardEntry {
         data.hash(&mut hasher);
         hasher.finish()
     }
+
+    /// Bytes of memory the content and the preview take up.
+    pub(crate) fn size(&self) -> usize {
+        let preview = match &self.preview {
+            EntryPreview::Text(text) => text.len(),
+            EntryPreview::Image { rgba, .. } => rgba.len(),
+            EntryPreview::Binary { .. } => 0,
+        };
+        self.data.len() + preview
+    }
 }
 
 #[derive(Clone, Debug)]
 pub enum EntryPreview {
     Text(String),
     Image {
-        rgba: Vec<u8>,
+        rgba: Arc<[u8]>,
         width: u32,
         height: u32,
     },

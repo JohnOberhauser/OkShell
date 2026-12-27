@@ -27,7 +27,8 @@ pub(crate) fn preview_texture(entry: &ClipboardEntry) -> Option<gdk::Texture> {
     else {
         return None;
     };
-    let bytes = glib::Bytes::from(rgba);
+    // Shares the entry's pixels instead of copying them.
+    let bytes = glib::Bytes::from_owned(rgba.clone());
     let texture = gdk::MemoryTexture::new(
         *width as i32,
         *height as i32,
