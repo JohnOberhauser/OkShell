@@ -93,36 +93,21 @@ static WALLPAPER_INNER: LazyLock<std::sync::Mutex<WallpaperInner>> = LazyLock::n
     // Load persisted image from disk if available
     let texture = load_from_disk().map(|image| image.texture());
 
-    // React to theme changes
+    // React to changes of the theme and the filter settings. This is one effect
+    // because each effect also runs once at startup, and filtering decodes the
+    // whole image.
     Effect::new(move |previous: Option<_>| {
+        let wallpaper = || config_manager().config().wallpaper();
         let theme = config_manager().config().theme().theme().get();
         // Of a custom theme's file, only the palette matters here.
         let palette = custom_themes().track(&theme).map(|theme| theme.palette);
-        let current = (theme, palette);
+        let apply = wallpaper().apply_theme_filter().get();
+        let strength = wallpaper().theme_filter_strength().get();
+        let current = (theme, palette, apply, strength);
         if previous.as_ref() != Some(&current) {
             refilter();
         }
         current
-    });
-
-    // React to filter toggle
-    Effect::new(move |_| {
-        let _apply = config_manager()
-            .config()
-            .wallpaper()
-            .apply_theme_filter()
-            .get();
-        refilter();
-    });
-
-    // React to filter strength changes
-    Effect::new(move |_| {
-        let _strength = config_manager()
-            .config()
-            .wallpaper()
-            .theme_filter_strength()
-            .get();
-        refilter();
     });
 
     let has_image = texture.is_some();
