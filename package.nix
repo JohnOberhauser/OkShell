@@ -32,7 +32,7 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "okshell";
-  version = "0.26.2";
+  version = "0.26.3";
 
   src = ./.;
 
