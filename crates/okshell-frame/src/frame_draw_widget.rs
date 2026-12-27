@@ -214,7 +214,7 @@ fn hash_str(s: &str) -> u64 {
 // ---------------------------------------------------------------------------
 //
 // The hole is described as a polygon of (x, y) vertices in clockwise order.
-// `build_hole_vertices` collects all the vertices based on which features
+// `build_hole_polygons` collects all the vertices based on which features
 // are active.  `trace_rounded_polygon` then traces the path with rounded
 // corners, automatically determining convex vs concave at each vertex.
 //
@@ -249,403 +249,193 @@ fn hash_str(s: &str) -> u64 {
 //   create inward notches that poke INTO the hole from the top/bottom edges.
 //   The frame is painted over these areas.  Corner revealers are anchored
 //   flush with the hole's left/right edge.
+//
+//   A corner revealer that is at least as tall as the expander next to it
+//   seals that expander off from the hole.  The expander is then its own
+//   separate polygon.
 
-/// Build the hole polygon vertices in clockwise order.
-#[allow(clippy::too_many_arguments)]
-fn build_hole_vertices(
+type Point = (f64, f64);
+
+/// One corner of the hole, along with the menus that touch it.
+struct HoleCorner {
+    /// The corner of the main hole rectangle.
+    x: f64,
+    y: f64,
+    /// Horizontal direction pointing out of the hole (-1 = left, 1 = right).
+    outward_x: f64,
+    /// Vertical direction pointing into the hole (1 = down, -1 = up).
+    inward_y: f64,
+    /// Size of the corner menu, which is painted over the hole.
+    revealer: (f64, f64),
+    /// Size of the empty space between this corner and the side menu, which
+    /// extends the hole outward.
+    expander: (f64, f64),
+}
+
+impl HoleCorner {
+    /// Outline of this corner, ordered from the horizontal (top/bottom) edge
+    /// to the vertical (left/right) edge.
+    ///
+    /// When the corner menu is at least as tall as the expander, it seals the
+    /// expander off from the main hole.  The expander can't be part of the main
+    /// outline then, so it is pushed to `pockets` as its own polygon.
+    fn trace(&self, pockets: &mut Vec<Vec<Point>>) -> Vec<Point> {
+        let (revealer_width, revealer_height) = self.revealer;
+        let (expander_width, expander_height) = self.expander;
+        let has_revealer = revealer_width > 0.0 && revealer_height > 0.0;
+        let has_expander = expander_width > 0.0 && expander_height > 0.0;
+
+        let inner_x = self.x - self.outward_x * revealer_width;
+        let outer_x = self.x + self.outward_x * expander_width;
+        let revealer_y = self.y + self.inward_y * revealer_height;
+        let expander_y = self.y + self.inward_y * expander_height;
+
+        let corner = (self.x, self.y);
+        let expander_detour = [
+            (outer_x, self.y),
+            (outer_x, expander_y),
+            (self.x, expander_y),
+        ];
+
+        let mut points = Vec::with_capacity(7);
+        if has_revealer {
+            points.extend([
+                (inner_x, self.y),
+                (inner_x, revealer_y),
+                (self.x, revealer_y),
+            ]);
+        }
+
+        if !has_expander {
+            if !has_revealer {
+                points.push(corner);
+            }
+        } else if !has_revealer {
+            points.extend(expander_detour);
+        } else if expander_height > revealer_height {
+            // The expander is still reachable below the corner menu: go back up
+            // the menu's outer side and around the expander.
+            points.push(corner);
+            points.extend(expander_detour);
+        } else {
+            let mut pocket = vec![corner];
+            pocket.extend(expander_detour);
+            pockets.push(pocket);
+        }
+
+        points
+    }
+}
+
+/// Build the polygons that make up the hole.
+///
+/// The first is the main hole, in clockwise order.  Any others are expander
+/// areas that a corner menu has cut off from it.
+fn build_hole_polygons(
     style: &FrameStyle,
     hole_x: f64,
     hole_y: f64,
     hole_width: f64,
     hole_height: f64,
-) -> Vec<(f64, f64)> {
-    let mut vertices: Vec<(f64, f64)> = Vec::with_capacity(64);
-
-    let left_expander_width = style.left_expander_width;
-    let right_expander_width = style.right_expander_width;
-    let left_top_expander_height = style.left_top_expander_height;
-    let left_bottom_expander_height = style.left_bottom_expander_height;
-    let right_top_expander_height = style.right_top_expander_height;
-    let right_bottom_expander_height = style.right_bottom_expander_height;
-
-    let (top_revealer_width, top_revealer_height) = style.top_revealer_size;
-    let (bottom_revealer_width, bottom_revealer_height) = style.bottom_revealer_size;
-    let (top_left_revealer_width, top_left_revealer_height) = style.top_left_revealer_size;
-    let (top_right_revealer_width, top_right_revealer_height) = style.top_right_revealer_size;
-    let (bottom_left_revealer_width, bottom_left_revealer_height) = style.bottom_left_revealer_size;
-    let (bottom_right_revealer_width, bottom_right_revealer_height) =
-        style.bottom_right_revealer_size;
-
-    let has_left_top_expander = left_top_expander_height > 0.0 && left_expander_width > 0.0;
-    let has_right_top_expander = right_top_expander_height > 0.0 && right_expander_width > 0.0;
-    let has_left_bottom_expander = left_bottom_expander_height > 0.0 && left_expander_width > 0.0;
-    let has_right_bottom_expander =
-        right_bottom_expander_height > 0.0 && right_expander_width > 0.0;
-
-    let has_top_left_revealer = top_left_revealer_width > 0.0 && top_left_revealer_height > 0.0;
-    let has_top_right_revealer = top_right_revealer_width > 0.0 && top_right_revealer_height > 0.0;
-    let has_bottom_left_revealer =
-        bottom_left_revealer_width > 0.0 && bottom_left_revealer_height > 0.0;
-    let has_bottom_right_revealer =
-        bottom_right_revealer_width > 0.0 && bottom_right_revealer_height > 0.0;
-    let has_top_revealer = top_revealer_width > 0.0 && top_revealer_height > 0.0;
-    let has_bottom_revealer = bottom_revealer_width > 0.0 && bottom_revealer_height > 0.0;
-
+) -> Vec<Vec<Point>> {
     let hole_right = hole_x + hole_width;
     let hole_bottom = hole_y + hole_height;
 
-    // =====================================================================
-    // Walk clockwise starting from the top-left corner (hole_x, hole_y).
-    //
-    // The path traces the outline of everything that should be "hole"
-    // (transparent / cleared).  Expander notches are detours that
-    // extend LEFT/RIGHT from the main hole edge and return.  Revealer
-    // notches are detours that extend DOWN/UP into the hole from the
-    // top/bottom edges.
-    //
-    // The walk always starts and ends on the main hole edge so that
-    // close_path connects cleanly.
-    // =====================================================================
+    let mut pockets = Vec::new();
 
-    // Track whether corner revealers have already consumed the expander
-    // space, so the expander detours on the left/right edges can be skipped.
-    let mut left_top_expander_consumed = false;
-    let mut left_bottom_expander_consumed = false;
-    let mut right_top_expander_consumed = false;
-    let right_bottom_expander_consumed = false;
+    let mut top_left = HoleCorner {
+        x: hole_x,
+        y: hole_y,
+        outward_x: -1.0,
+        inward_y: 1.0,
+        revealer: style.top_left_revealer_size,
+        expander: (style.left_expander_width, style.left_top_expander_height),
+    }
+    .trace(&mut pockets);
+    let top_right = HoleCorner {
+        x: hole_right,
+        y: hole_y,
+        outward_x: 1.0,
+        inward_y: 1.0,
+        revealer: style.top_right_revealer_size,
+        expander: (style.right_expander_width, style.right_top_expander_height),
+    }
+    .trace(&mut pockets);
+    let mut bottom_right = HoleCorner {
+        x: hole_right,
+        y: hole_bottom,
+        outward_x: 1.0,
+        inward_y: -1.0,
+        revealer: style.bottom_right_revealer_size,
+        expander: (
+            style.right_expander_width,
+            style.right_bottom_expander_height,
+        ),
+    }
+    .trace(&mut pockets);
+    let bottom_left = HoleCorner {
+        x: hole_x,
+        y: hole_bottom,
+        outward_x: -1.0,
+        inward_y: -1.0,
+        revealer: style.bottom_left_revealer_size,
+        expander: (style.left_expander_width, style.left_bottom_expander_height),
+    }
+    .trace(&mut pockets);
 
-    // === TOP-LEFT CORNER (hole_x, hole_y) ===
+    // Walking clockwise, these two corners are entered from their vertical edge.
+    top_left.reverse();
+    bottom_right.reverse();
 
-    // Top-left revealer: inward notch going down from the top edge.
-    //
-    // The revealer notch always extends downward from hole_y by
-    // top_left_revealer_height.  The question is what happens on its
-    // left side, which depends on whether the left menu is revealed
-    // (left_expander_width > 0) and whether there is empty space above
-    // the left menu content (left_top_expander_height > 0).
-    //
-    // Cases:
-    //   A. left_expander_width == 0: No left menu panel.  Revealer is
-    //      flush against the left frame band.  Merges with corner.
-    //
-    //   B. left_expander_width > 0 and left_top_expander_height == 0:
-    //      Left menu is fully expanded (no empty space above it).
-    //      There is no gap to the left of the revealer — the menu
-    //      content fills that area.  Revealer is a standalone notch
-    //      that does NOT extend leftward.
-    //
-    //   C. left_expander_width > 0 and left_top_expander_height > 0
-    //      and revealer height >= expander height:
-    //      Joined L-shape.  The hole extends left for the expander's
-    //      height, then steps right to hole_x, then continues down
-    //      to the revealer's height.  The expander detour is consumed.
-    //
-    //   D. left_expander_width > 0 and left_top_expander_height > 0
-    //      and revealer height < expander height:
-    //      The hole extends left for the revealer's height.  The
-    //      expander detour on the left edge handles the remaining
-    //      gap below.
-    if has_top_left_revealer {
-        if left_expander_width > 0.0 && left_top_expander_height > 0.0 {
-            if top_left_revealer_height >= left_top_expander_height {
-                // Case C: joined L-shape — expander consumed
-                left_top_expander_consumed = true;
-                vertices.push((hole_x - left_expander_width, hole_y));
-                vertices.push((
-                    hole_x - left_expander_width,
-                    hole_y + left_top_expander_height,
-                ));
-                vertices.push((hole_x, hole_y + left_top_expander_height));
-                vertices.push((hole_x, hole_y + top_left_revealer_height));
-                vertices.push((
-                    hole_x + top_left_revealer_width,
-                    hole_y + top_left_revealer_height,
-                ));
-                vertices.push((hole_x + top_left_revealer_width, hole_y));
-            } else {
-                // Case D: revealer shorter than expander
-                vertices.push((hole_x - left_expander_width, hole_y));
-                vertices.push((hole_x, hole_y));
-                vertices.push((hole_x, hole_y + top_left_revealer_height));
-                vertices.push((
-                    hole_x + top_left_revealer_width,
-                    hole_y + top_left_revealer_height,
-                ));
-                vertices.push((hole_x + top_left_revealer_width, hole_y));
-            }
-        } else if left_expander_width > 0.0 {
-            // Case B: left menu visible but fully expanded, no gap
-            vertices.push((hole_x, hole_y));
-            vertices.push((hole_x, hole_y + top_left_revealer_height));
-            vertices.push((
-                hole_x + top_left_revealer_width,
-                hole_y + top_left_revealer_height,
-            ));
-            vertices.push((hole_x + top_left_revealer_width, hole_y));
-        } else {
-            // Case A: no left menu, merged with left edge
-            vertices.push((hole_x, hole_y));
-            vertices.push((hole_x, hole_y + top_left_revealer_height));
-            vertices.push((
-                hole_x + top_left_revealer_width,
-                hole_y + top_left_revealer_height,
-            ));
-            vertices.push((hole_x + top_left_revealer_width, hole_y));
-        }
-    } else {
-        vertices.push((hole_x, hole_y));
+    let mut outline = top_left;
+
+    // Center top revealer: inward notch centered in the span left over between
+    // the corner revealers.
+    let (top_width, top_height) = style.top_revealer_size;
+    if top_width > 0.0 && top_height > 0.0 {
+        let edge_start = hole_x + style.top_left_revealer_size.0;
+        let edge_end = hole_right - style.top_right_revealer_size.0;
+        let center = (edge_start + edge_end) / 2.0;
+        let (left, right) = (center - top_width / 2.0, center + top_width / 2.0);
+        outline.extend([
+            (left, hole_y),
+            (left, hole_y + top_height),
+            (right, hole_y + top_height),
+            (right, hole_y),
+        ]);
     }
 
-    // === TOP EDGE (left → right) ===
-
-    // Center top revealer: inward notch centered on the top edge.
-    // Its position must account for the corner revealer widths — it is
-    // centered in the remaining span between them.
-    if has_top_revealer {
-        let edge_start = hole_x + top_left_revealer_width;
-        let edge_end = hole_right - top_right_revealer_width;
-        let edge_center = (edge_start + edge_end) / 2.0;
-        let notch_left = edge_center - top_revealer_width / 2.0;
-        let notch_right = edge_center + top_revealer_width / 2.0;
-        vertices.push((notch_left, hole_y));
-        vertices.push((notch_left, hole_y + top_revealer_height));
-        vertices.push((notch_right, hole_y + top_revealer_height));
-        vertices.push((notch_right, hole_y));
-    }
-
-    // Top-right revealer: same four cases, mirrored for the right side.
-    if has_top_right_revealer {
-        if right_expander_width > 0.0 && right_top_expander_height > 0.0 {
-            if top_right_revealer_height >= right_top_expander_height {
-                // Case C: joined L-shape — expander consumed
-                right_top_expander_consumed = true;
-                vertices.push((hole_right - top_right_revealer_width, hole_y));
-                vertices.push((
-                    hole_right - top_right_revealer_width,
-                    hole_y + top_right_revealer_height,
-                ));
-                vertices.push((hole_right, hole_y + top_right_revealer_height));
-                vertices.push((hole_right, hole_y + right_top_expander_height));
-                vertices.push((
-                    hole_right + right_expander_width,
-                    hole_y + right_top_expander_height,
-                ));
-                vertices.push((hole_right + right_expander_width, hole_y));
-            } else {
-                // Case D: revealer shorter than expander
-                vertices.push((hole_right - top_right_revealer_width, hole_y));
-                vertices.push((
-                    hole_right - top_right_revealer_width,
-                    hole_y + top_right_revealer_height,
-                ));
-                vertices.push((hole_right, hole_y + top_right_revealer_height));
-                vertices.push((hole_right, hole_y));
-                vertices.push((hole_right + right_expander_width, hole_y));
-            }
-        } else if right_expander_width > 0.0 {
-            // Case B: right menu visible but fully expanded, no gap
-            vertices.push((hole_right - top_right_revealer_width, hole_y));
-            vertices.push((
-                hole_right - top_right_revealer_width,
-                hole_y + top_right_revealer_height,
-            ));
-            vertices.push((hole_right, hole_y + top_right_revealer_height));
-            vertices.push((hole_right, hole_y));
-        } else {
-            // Case A: no right menu, merged with right edge
-            vertices.push((hole_right - top_right_revealer_width, hole_y));
-            vertices.push((
-                hole_right - top_right_revealer_width,
-                hole_y + top_right_revealer_height,
-            ));
-            vertices.push((hole_right, hole_y + top_right_revealer_height));
-            vertices.push((hole_right, hole_y));
-        }
-    }
-
-    // === TOP-RIGHT CORNER (hole_right, hole_y) ===
-
-    // Right top expander: detour rightward into the frame band, then return.
-    // Skipped if the top-right revealer already consumed this space.
-    if has_right_top_expander && !right_top_expander_consumed {
-        if !has_top_right_revealer {
-            vertices.push((hole_right, hole_y));
-        }
-        vertices.push((hole_right + right_expander_width, hole_y));
-        vertices.push((
-            hole_right + right_expander_width,
-            hole_y + right_top_expander_height,
-        ));
-        vertices.push((hole_right, hole_y + right_top_expander_height));
-    } else if !has_top_right_revealer && !right_top_expander_consumed {
-        vertices.push((hole_right, hole_y));
-    }
-
-    // === RIGHT EDGE (top → bottom) ===
-
-    // Right bottom expander: detour rightward, then return.
-    // Skipped if the bottom-right revealer already consumed this space.
-    if has_right_bottom_expander && !right_bottom_expander_consumed {
-        vertices.push((hole_right, hole_bottom - right_bottom_expander_height));
-        vertices.push((
-            hole_right + right_expander_width,
-            hole_bottom - right_bottom_expander_height,
-        ));
-        vertices.push((hole_right + right_expander_width, hole_bottom));
-        vertices.push((hole_right, hole_bottom));
-    } else {
-        vertices.push((hole_right, hole_bottom));
-    }
-
-    // === BOTTOM-RIGHT CORNER (hole_right, hole_bottom) ===
-
-    // Bottom-right revealer: same four cases, mirrored for bottom-right.
-    if has_bottom_right_revealer {
-        if right_expander_width > 0.0 && right_bottom_expander_height > 0.0 {
-            if bottom_right_revealer_height >= right_bottom_expander_height {
-                // Case C: joined L-shape — expander consumed
-                vertices.push((hole_right + right_expander_width, hole_bottom));
-                vertices.push((
-                    hole_right + right_expander_width,
-                    hole_bottom - right_bottom_expander_height,
-                ));
-                vertices.push((hole_right, hole_bottom - right_bottom_expander_height));
-                vertices.push((hole_right, hole_bottom - bottom_right_revealer_height));
-                vertices.push((
-                    hole_right - bottom_right_revealer_width,
-                    hole_bottom - bottom_right_revealer_height,
-                ));
-                vertices.push((hole_right - bottom_right_revealer_width, hole_bottom));
-            } else {
-                // Case D: revealer shorter than expander
-                vertices.push((hole_right + right_expander_width, hole_bottom));
-                vertices.push((hole_right, hole_bottom));
-                vertices.push((hole_right, hole_bottom - bottom_right_revealer_height));
-                vertices.push((
-                    hole_right - bottom_right_revealer_width,
-                    hole_bottom - bottom_right_revealer_height,
-                ));
-                vertices.push((hole_right - bottom_right_revealer_width, hole_bottom));
-            }
-        } else if right_expander_width > 0.0 {
-            // Case B: right menu visible but fully expanded, no gap
-            vertices.push((hole_right, hole_bottom - bottom_right_revealer_height));
-            vertices.push((
-                hole_right - bottom_right_revealer_width,
-                hole_bottom - bottom_right_revealer_height,
-            ));
-            vertices.push((hole_right - bottom_right_revealer_width, hole_bottom));
-        } else {
-            // Case A: no right menu, merged with right edge
-            vertices.push((hole_right, hole_bottom - bottom_right_revealer_height));
-            vertices.push((
-                hole_right - bottom_right_revealer_width,
-                hole_bottom - bottom_right_revealer_height,
-            ));
-            vertices.push((hole_right - bottom_right_revealer_width, hole_bottom));
-        }
-    }
-
-    // === BOTTOM EDGE (right → left) ===
+    outline.extend(top_right);
+    outline.extend(bottom_right);
 
     // Center bottom revealer: same offset logic as center top.
-    if has_bottom_revealer {
-        let edge_start = hole_x + bottom_left_revealer_width;
-        let edge_end = hole_right - bottom_right_revealer_width;
-        let edge_center = (edge_start + edge_end) / 2.0;
-        let notch_left = edge_center - bottom_revealer_width / 2.0;
-        let notch_right = edge_center + bottom_revealer_width / 2.0;
-        vertices.push((notch_right, hole_bottom));
-        vertices.push((notch_right, hole_bottom - bottom_revealer_height));
-        vertices.push((notch_left, hole_bottom - bottom_revealer_height));
-        vertices.push((notch_left, hole_bottom));
+    let (bottom_width, bottom_height) = style.bottom_revealer_size;
+    if bottom_width > 0.0 && bottom_height > 0.0 {
+        let edge_start = hole_x + style.bottom_left_revealer_size.0;
+        let edge_end = hole_right - style.bottom_right_revealer_size.0;
+        let center = (edge_start + edge_end) / 2.0;
+        let (left, right) = (center - bottom_width / 2.0, center + bottom_width / 2.0);
+        outline.extend([
+            (right, hole_bottom),
+            (right, hole_bottom - bottom_height),
+            (left, hole_bottom - bottom_height),
+            (left, hole_bottom),
+        ]);
     }
 
-    // Bottom-left revealer: same four cases, mirrored for bottom-left.
-    if has_bottom_left_revealer {
-        if left_expander_width > 0.0 && left_bottom_expander_height > 0.0 {
-            if bottom_left_revealer_height >= left_bottom_expander_height {
-                // Case C: joined L-shape — expander consumed
-                left_bottom_expander_consumed = true;
-                vertices.push((hole_x + bottom_left_revealer_width, hole_bottom));
-                vertices.push((
-                    hole_x + bottom_left_revealer_width,
-                    hole_bottom - bottom_left_revealer_height,
-                ));
-                vertices.push((hole_x, hole_bottom - bottom_left_revealer_height));
-                vertices.push((hole_x, hole_bottom - left_bottom_expander_height));
-                vertices.push((
-                    hole_x - left_expander_width,
-                    hole_bottom - left_bottom_expander_height,
-                ));
-                vertices.push((hole_x - left_expander_width, hole_bottom));
-            } else {
-                // Case D: revealer shorter than expander
-                vertices.push((hole_x + bottom_left_revealer_width, hole_bottom));
-                vertices.push((
-                    hole_x + bottom_left_revealer_width,
-                    hole_bottom - bottom_left_revealer_height,
-                ));
-                vertices.push((hole_x, hole_bottom - bottom_left_revealer_height));
-                vertices.push((hole_x, hole_bottom));
-                vertices.push((hole_x - left_expander_width, hole_bottom));
-            }
-        } else if left_expander_width > 0.0 {
-            // Case B: left menu visible but fully expanded, no gap
-            vertices.push((hole_x + bottom_left_revealer_width, hole_bottom));
-            vertices.push((
-                hole_x + bottom_left_revealer_width,
-                hole_bottom - bottom_left_revealer_height,
-            ));
-            vertices.push((hole_x, hole_bottom - bottom_left_revealer_height));
-            vertices.push((hole_x, hole_bottom));
-        } else {
-            // Case A: no left menu, merged with left edge
-            vertices.push((hole_x + bottom_left_revealer_width, hole_bottom));
-            vertices.push((
-                hole_x + bottom_left_revealer_width,
-                hole_bottom - bottom_left_revealer_height,
-            ));
-            vertices.push((hole_x, hole_bottom - bottom_left_revealer_height));
-            vertices.push((hole_x, hole_bottom));
-        }
+    outline.extend(bottom_left);
+
+    let mut polygons = vec![outline];
+    polygons.append(&mut pockets);
+    polygons
+}
+
+/// Replace the current path with all of the hole's polygons.
+fn trace_hole(cr: &Context, polygons: &[Vec<Point>], max_radius: f64) {
+    cr.new_path();
+    for polygon in polygons {
+        trace_rounded_polygon(cr, polygon, max_radius);
     }
-
-    // === BOTTOM-LEFT CORNER (hole_x, hole_bottom) ===
-
-    // Left bottom expander: detour leftward into the frame band, then return.
-    // Skipped if the bottom-left revealer already consumed this space.
-    if has_left_bottom_expander && !left_bottom_expander_consumed {
-        if !has_bottom_left_revealer {
-            vertices.push((hole_x, hole_bottom));
-        }
-        vertices.push((hole_x - left_expander_width, hole_bottom));
-        vertices.push((
-            hole_x - left_expander_width,
-            hole_bottom - left_bottom_expander_height,
-        ));
-        vertices.push((hole_x, hole_bottom - left_bottom_expander_height));
-    } else if !has_bottom_left_revealer && !left_bottom_expander_consumed {
-        vertices.push((hole_x, hole_bottom));
-    }
-
-    // === LEFT EDGE (bottom → top) ===
-
-    // Left top expander: detour leftward into the frame band, then return.
-    // Skipped if the top-left revealer already consumed this space.
-    if has_left_top_expander && !left_top_expander_consumed {
-        vertices.push((hole_x, hole_y + left_top_expander_height));
-        vertices.push((
-            hole_x - left_expander_width,
-            hole_y + left_top_expander_height,
-        ));
-        vertices.push((hole_x - left_expander_width, hole_y));
-        vertices.push((hole_x, hole_y));
-    }
-
-    // Path closes back to the first vertex at (hole_x, hole_y).
-
-    vertices
 }
 
 /// Determine the cross product z-component at vertex `current`.
@@ -657,7 +447,7 @@ fn cross_z(previous: (f64, f64), current: (f64, f64), next: (f64, f64)) -> f64 {
     incoming.0 * outgoing.1 - incoming.1 * outgoing.0
 }
 
-/// Trace the polygon with rounded corners.
+/// Append the polygon to the current path with rounded corners.
 ///
 /// At each vertex the turn direction is computed via cross product:
 ///   - CW convex (cross > 0): standard `arc`
@@ -720,8 +510,6 @@ fn trace_rounded_polygon(cr: &Context, vertices: &[(f64, f64)], max_radius: f64)
             radii[next_index] *= scale;
         }
     }
-
-    cr.new_path();
 
     for i in 0..vertex_count {
         let previous = cleaned[(i + vertex_count - 1) % vertex_count];
@@ -888,9 +676,9 @@ mod imp {
                 .border_radius
                 .clamp(0.0, hole_width.min(hole_height) / 2.0);
 
-            let vertices = build_hole_vertices(&style, hole_x, hole_y, hole_width, hole_height);
+            let polygons = build_hole_polygons(&style, hole_x, hole_y, hole_width, hole_height);
 
-            if style.draw_frame && !vertices.is_empty() {
+            if style.draw_frame {
                 let bounds =
                     gtk::graphene::Rect::new(0.0, 0.0, total_width as f32, total_height as f32);
                 let cr = snapshot.append_cairo(&bounds);
@@ -904,16 +692,16 @@ mod imp {
 
                 // 2) Clear the hole
                 cr.set_operator(Operator::Clear);
-                trace_rounded_polygon(&cr, &vertices, border_radius);
+                trace_hole(&cr, &polygons, border_radius);
                 let _ = cr.fill();
 
                 // 3) Border
                 let (border_r, border_g, border_b, border_a) = style.border_rgba;
                 if style.border_width > 0.0 && border_a > 0.0 {
                     cr.set_operator(Operator::Over);
-                    trace_rounded_polygon(&cr, &vertices, border_radius);
+                    trace_hole(&cr, &polygons, border_radius);
                     cr.clip();
-                    trace_rounded_polygon(&cr, &vertices, border_radius);
+                    trace_hole(&cr, &polygons, border_radius);
                     cr.set_source_rgba(border_r, border_g, border_b, border_a);
                     cr.set_line_width(style.border_width * 2.0);
                     cr.set_line_join(LineJoin::Round);
@@ -1185,5 +973,83 @@ impl FrameDrawWidget {
 impl Default for FrameDrawWidget {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOLE: (f64, f64, f64, f64) = (500.0, 40.0, 1000.0, 900.0);
+
+    /// Shoelace area.
+    fn area(polygon: &[Point]) -> f64 {
+        let n = polygon.len();
+        (0..n)
+            .map(|i| {
+                let ((x0, y0), (x1, y1)) = (polygon[i], polygon[(i + 1) % n]);
+                x0 * y1 - x1 * y0
+            })
+            .sum::<f64>()
+            .abs()
+            / 2.0
+    }
+
+    /// For every mix of corner menu and expander sizes, the outline must stay
+    /// axis-aligned (no diagonals), have no repeated points, and enclose exactly
+    /// the hole plus the expanders minus the menus.
+    #[test]
+    fn hole_is_rectilinear_for_all_menu_combinations() {
+        let (x, y, w, h) = HOLE;
+        // None, shorter than, equal to and taller than the 200px expander.
+        let revealers = [(0.0, 0.0), (300.0, 80.0), (300.0, 200.0), (300.0, 350.0)];
+        let expanders = [0.0, 200.0];
+
+        for i in 0..revealers.len().pow(4) {
+            let revealer = |corner: u32| revealers[(i / 4usize.pow(corner)) % 4];
+            for left in [0.0, 5.0, 410.0] {
+                for right in [0.0, 5.0, 410.0] {
+                    for top in expanders {
+                        for bottom in expanders {
+                            let style = FrameStyle {
+                                top_left_revealer_size: revealer(0),
+                                top_right_revealer_size: revealer(1),
+                                bottom_left_revealer_size: revealer(2),
+                                bottom_right_revealer_size: revealer(3),
+                                top_revealer_size: (100.0, 60.0),
+                                bottom_revealer_size: (100.0, 60.0),
+                                left_expander_width: left,
+                                right_expander_width: right,
+                                left_top_expander_height: top,
+                                right_top_expander_height: top,
+                                left_bottom_expander_height: bottom,
+                                right_bottom_expander_height: bottom,
+                                ..Default::default()
+                            };
+                            let polygons = build_hole_polygons(&style, x, y, w, h);
+
+                            for polygon in &polygons {
+                                for (j, a) in polygon.iter().enumerate() {
+                                    let b = polygon[(j + 1) % polygon.len()];
+                                    assert!(
+                                        (a.0 == b.0) != (a.1 == b.1),
+                                        "bad edge {a:?} -> {b:?} for {style:?}"
+                                    );
+                                }
+                            }
+
+                            let menus: f64 = (0..4).map(|c| revealer(c).0 * revealer(c).1).sum();
+                            let expected =
+                                w * h - menus - 2.0 * 6000.0 + (left + right) * (top + bottom);
+                            let actual: f64 = polygons.iter().map(|p| area(p)).sum();
+                            assert!(
+                                (actual - expected).abs() < 1e-6,
+                                "area {actual} != {expected} for {style:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }
