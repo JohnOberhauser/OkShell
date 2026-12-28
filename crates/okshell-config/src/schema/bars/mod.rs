@@ -29,6 +29,7 @@ impl Default for Bars {
             left_bar: VerticalBar {
                 minimum_width: 58,
                 reveal_by_default: true,
+                style: BarStyle::default(),
                 top_widgets: vec![
                     BarWidget::QuickSettings(QuickSettingsConfig::default()),
                     BarWidget::Workspaces(WorkspacesConfig::default()),
@@ -45,6 +46,7 @@ impl Default for Bars {
             right_bar: VerticalBar {
                 minimum_width: 58,
                 reveal_by_default: true,
+                style: BarStyle::default(),
                 top_widgets: vec![
                     BarWidget::Battery,
                     BarWidget::Network(ClickActions::default()),

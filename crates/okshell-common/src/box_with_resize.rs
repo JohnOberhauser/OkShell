@@ -65,4 +65,15 @@ impl BoxWithResize {
     pub fn new() -> Self {
         glib::Object::new()
     }
+
+    /// Use this instead of `set_orientation`, which only works with GTK's own
+    /// box layout.
+    pub fn with_orientation(orientation: gtk::Orientation) -> Self {
+        let obj = Self::new();
+        obj.layout_manager()
+            .and_downcast::<NotifyingLayout>()
+            .expect("BoxWithResize should have a NotifyingLayout")
+            .set_orientation(orientation);
+        obj
+    }
 }

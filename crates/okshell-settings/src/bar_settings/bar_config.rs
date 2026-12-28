@@ -9,7 +9,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_common::shell_commands::{ShellCommand, send_shell_command};
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bars::{
-    BarWidget, BarsStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+    BarStyle, BarWidget, BarsStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
 };
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_i18n::t;
@@ -102,6 +102,16 @@ fn read_reveal_by_default(edge: BarEdge, tracked: bool) -> bool {
     }
 }
 
+fn read_style(edge: BarEdge, tracked: bool) -> BarStyle {
+    let bars = config_manager().config().bars();
+    match edge {
+        BarEdge::Top => read!(bars.top_bar().style(), tracked),
+        BarEdge::Bottom => read!(bars.bottom_bar().style(), tracked),
+        BarEdge::Left => read!(bars.left_bar().style(), tracked),
+        BarEdge::Right => read!(bars.right_bar().style(), tracked),
+    }
+}
+
 fn read_widgets(edge: BarEdge, section: BarSection, tracked: bool) -> Vec<BarWidget> {
     let bars = config_manager().config().bars();
     match edge {
@@ -164,6 +174,18 @@ fn write_reveal_by_default(edge: BarEdge, value: bool) {
     });
 }
 
+fn write_style(edge: BarEdge, value: BarStyle) {
+    config_manager().update_config(move |config| {
+        let bars = &mut config.bars;
+        match edge {
+            BarEdge::Top => bars.top_bar.style = value,
+            BarEdge::Bottom => bars.bottom_bar.style = value,
+            BarEdge::Left => bars.left_bar.style = value,
+            BarEdge::Right => bars.right_bar.style = value,
+        }
+    });
+}
+
 fn write_widgets(edge: BarEdge, section: BarSection, widgets: Vec<BarWidget>) {
     config_manager().update_config(move |config| {
         let bars = &mut config.bars;
@@ -192,6 +214,7 @@ pub(crate) struct BarConfigModel {
     edge: BarEdge,
     min_size: i32,
     reveal_by_default: bool,
+    style: BarStyle,
     start: Controller<WidgetSectionModel>,
     center: Controller<WidgetSectionModel>,
     end: Controller<WidgetSectionModel>,
@@ -203,10 +226,12 @@ pub(crate) enum BarConfigInput {
     ToggleClicked,
     MinSizeChanged(i32),
     RevealByDefaultChanged(bool),
+    StyleChanged(BarStyle),
     SectionChanged(BarSection, Vec<BarWidget>),
 
     MinSizeEffect(i32),
     RevealByDefaultEffect(bool),
+    StyleEffect(BarStyle),
     SectionEffect(BarSection, Vec<BarWidget>),
 }
 
@@ -274,6 +299,44 @@ impl Component for BarConfigModel {
                             connect_clicked[sender] => move |_| {
                                 sender.input(BarConfigInput::ToggleClicked);
                             },
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "settings-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+
+                            gtk::Label {
+                                set_css_classes: &["label-medium", "settings-row-title"],
+                                set_label: &t!("bar-style"),
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                set_css_classes: &["label-small", "settings-row-subtitle"],
+                                set_label: &t!("bar-style-description"),
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::DropDown {
+                            set_width_request: 200,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&BarStyle::display_names().into_iter().collect::<gtk::StringList>()),
+                            #[watch]
+                            #[block_signal(style_handler)]
+                            set_selected: model.style.to_index(),
+                            connect_selected_notify[sender] => move |dd| {
+                                sender.input(BarConfigInput::StyleChanged(BarStyle::from_index(dd.selected())));
+                            } @style_handler,
                         },
                     },
 
@@ -377,6 +440,11 @@ impl Component for BarConfigModel {
             ));
         });
 
+        let s = sender.clone();
+        effects.push(move |_| {
+            s.input(BarConfigInput::StyleEffect(read_style(edge, true)));
+        });
+
         for section in [BarSection::Start, BarSection::Center, BarSection::End] {
             let s = sender.clone();
             effects.push(move |_| {
@@ -410,6 +478,7 @@ impl Component for BarConfigModel {
             edge,
             min_size: read_min_size(edge, false),
             reveal_by_default: read_reveal_by_default(edge, false),
+            style: read_style(edge, false),
             start: launch_section(BarSection::Start),
             center: launch_section(BarSection::Center),
             end: launch_section(BarSection::End),
@@ -434,6 +503,10 @@ impl Component for BarConfigModel {
                 self.reveal_by_default = value;
                 write_reveal_by_default(self.edge, value);
             }
+            BarConfigInput::StyleChanged(value) => {
+                self.style = value;
+                write_style(self.edge, value);
+            }
             BarConfigInput::SectionChanged(section, widgets) => {
                 write_widgets(self.edge, section, widgets);
             }
@@ -442,6 +515,9 @@ impl Component for BarConfigModel {
             }
             BarConfigInput::RevealByDefaultEffect(value) => {
                 self.reveal_by_default = value;
+            }
+            BarConfigInput::StyleEffect(value) => {
+                self.style = value;
             }
             BarConfigInput::SectionEffect(section, widgets) => {
                 self.section(section)

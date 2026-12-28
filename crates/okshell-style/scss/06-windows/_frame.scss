@@ -10,7 +10,9 @@
 // them are margins set from Rust (bars.frame.outer_gap / inner_gap), so the
 // frame spacers can count them correctly.
 .frame-window.frame-hidden {
-    .bar,
+    // Bars with the Sections style have a card for each section instead of one for the whole bar.
+    .bar:not(.bar-sections),
+    .bar.bar-sections > .bar-widget-container,
     menu-stack > .menu-card {
         background-color: var(--frame-bg);
         border: var(--frame-border-width) solid var(--frame-border);

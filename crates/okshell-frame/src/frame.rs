@@ -113,6 +113,7 @@ pub enum FrameInput {
     BarRevealAll(bool),
     BarHideAll(bool),
     BarVisibilityChanged(Edge, bool),
+    BarOpenGapsChanged(Edge, bool),
 }
 
 #[derive(Debug)]
@@ -1020,6 +1021,14 @@ impl Component for Frame {
                         .emit(FrameSpacerInput::SetRevealed(false));
                 }
             }
+            FrameInput::BarOpenGapsChanged(edge, open) => {
+                let sections = if open {
+                    self.bar(edge).map(Self::bar_sections)
+                } else {
+                    None
+                };
+                widgets.frame_draw_widget.set_bar_sections(edge, sections);
+            }
             FrameInput::BarVisibilityChanged(edge, visible) => {
                 match edge {
                     Edge::Top => self.bar_visibility.top = visible,
@@ -1038,6 +1047,25 @@ impl Component for Frame {
 }
 
 impl Frame {
+    fn bar(&self, edge: Edge) -> Option<&Controller<BarModel>> {
+        match edge {
+            Edge::Top => Some(&self.top_bar),
+            Edge::Bottom => Some(&self.bottom_bar),
+            Edge::Left => Some(&self.left_bar),
+            Edge::Right => Some(&self.right_bar),
+            _ => None,
+        }
+    }
+
+    fn bar_sections(bar: &Controller<BarModel>) -> [Widget; 3] {
+        let widgets = bar.widgets();
+        [
+            widgets.start_container.clone().upcast(),
+            widgets.center_container.clone().upcast(),
+            widgets.end_container.clone().upcast(),
+        ]
+    }
+
     fn menus(&self) -> [&Controller<MenuModel>; 15] {
         self.named_menus().map(|(_, menu)| menu)
     }
@@ -1200,6 +1228,22 @@ impl Frame {
     // Can't use sender for this.  Must queue redraw in the callback.  Otherwise, there is a slight
     // delay and the frame isn't draw immediately.
     fn attach_resize_listeners(&self, widgets: &FrameWidgets) {
+        // The sections can change size without the bar itself changing.
+        for bar in [
+            &self.top_bar,
+            &self.bottom_bar,
+            &self.left_bar,
+            &self.right_bar,
+        ] {
+            for section in Self::bar_sections(bar) {
+                let frame_widget = widgets.frame_draw_widget.clone();
+                section.connect_local("resized", false, move |_| {
+                    frame_widget.queue_draw();
+                    None
+                });
+            }
+        }
+
         let frame_widget = widgets.frame_draw_widget.clone();
         let top_sender = self.top_spacer.sender().clone();
         widgets
@@ -1493,6 +1537,7 @@ impl Frame {
                 BarOutput::VisibilityChanged(visible) => {
                     FrameInput::BarVisibilityChanged(edge, visible)
                 }
+                BarOutput::OpenGapsChanged(open) => FrameInput::BarOpenGapsChanged(edge, open),
             })
     }
 

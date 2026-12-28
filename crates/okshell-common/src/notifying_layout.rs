@@ -23,6 +23,13 @@ mod notifying_layout {
             inner.set_homogeneous(old.is_homogeneous());
             inner.set_baseline_position(old.baseline_position());
         }
+
+        pub fn set_orientation(&self, orientation: gtk::Orientation) {
+            if let Some(inner) = self.inner.borrow().as_ref() {
+                inner.set_orientation(orientation);
+            }
+            self.obj().layout_changed();
+        }
     }
 
     #[glib::object_subclass]
@@ -88,5 +95,9 @@ impl NotifyingLayout {
     /// Configure the delegated BoxLayout to match an existing BoxLayout.
     pub fn configure_like(&self, old: &gtk::BoxLayout) {
         self.imp().configure_like(old);
+    }
+
+    pub fn set_orientation(&self, orientation: gtk::Orientation) {
+        self.imp().set_orientation(orientation);
     }
 }

@@ -1,3 +1,4 @@
+use gtk4_layer_shell::Edge;
 use relm4::gtk::{
     self,
     cairo::{Context, LineCap, LineJoin, Operator, RectangleInt, Region},
@@ -282,11 +283,25 @@ fn center_menu_x(style: &FrameStyle, hole: &Rect) -> f64 {
     (hole.left + left_column + hole.right - right_column) / 2.0
 }
 
+/// The sections of each bar that is split up, or `None` for a solid bar.
+#[derive(Debug, Default)]
+struct BarSections {
+    top: Option<Vec<Rect>>,
+    bottom: Option<Vec<Rect>>,
+    left: Option<Vec<Rect>>,
+    right: Option<Vec<Rect>>,
+}
+
 /// Every solid part of the frame.
 ///
-/// The four bars are always included, even when they have no thickness, because
+/// Solid bars are always included, even when they have no thickness, because
 /// the border is still drawn along that edge of the window.
-fn solid_rects(style: &FrameStyle, window_width: f64, window_height: f64) -> Vec<Rect> {
+fn solid_rects(
+    style: &FrameStyle,
+    sections: BarSections,
+    window_width: f64,
+    window_height: f64,
+) -> Vec<Rect> {
     let hole = hole_rect(style, window_width, window_height);
     let hole_height = hole.bottom - hole.top;
 
@@ -297,17 +312,30 @@ fn solid_rects(style: &FrameStyle, window_width: f64, window_height: f64) -> Vec
     let left_bar_width = (hole.left - left_menu_width).max(0.0);
     let right_bar_x = (hole.right + right_menu_width).min(window_width);
 
-    let mut rects = vec![
-        Rect::new(0.0, 0.0, window_width, hole.top),
-        Rect::new(0.0, hole.bottom, window_width, window_height - hole.bottom),
-        Rect::new(0.0, hole.top, left_bar_width, hole_height),
-        Rect::new(
-            right_bar_x,
-            hole.top,
-            window_width - right_bar_x,
-            hole_height,
+    let bars = [
+        (sections.top, Rect::new(0.0, 0.0, window_width, hole.top)),
+        (
+            sections.bottom,
+            Rect::new(0.0, hole.bottom, window_width, window_height - hole.bottom),
+        ),
+        (
+            sections.left,
+            Rect::new(0.0, hole.top, left_bar_width, hole_height),
+        ),
+        (
+            sections.right,
+            Rect::new(
+                right_bar_x,
+                hole.top,
+                window_width - right_bar_x,
+                hole_height,
+            ),
         ),
     ];
+    let mut rects: Vec<Rect> = bars
+        .into_iter()
+        .flat_map(|(sections, bar)| sections.unwrap_or_else(|| vec![bar]))
+        .collect();
 
     let center = center_menu_x(style, &hole);
     let (top_width, top_height) = style.top_revealer_size;
@@ -646,6 +674,8 @@ mod imp {
         pub(super) style: RefCell<FrameStyle>,
         pub(super) resolved_style: RefCell<Option<FrameStyle>>,
         pub(super) css_hash: Cell<u64>,
+        /// The section widgets of each bar that is split up.
+        pub(super) bar_sections: RefCell<HashMap<Edge, [glib::WeakRef<gtk::Widget>; 3]>>,
     }
 
     #[object_subclass]
@@ -709,7 +739,7 @@ mod imp {
 
             let style = self.get_resolved_style();
 
-            let solids = solid_rects(&style, total_width, total_height);
+            let solids = solid_rects(&style, self.bar_sections(), total_width, total_height);
 
             if style.draw_frame {
                 let hole = hole_rect(&style, total_width, total_height);
@@ -782,6 +812,37 @@ mod imp {
             *self.resolved_style.borrow_mut() = None;
         }
 
+        /// Where the sections are right now.  Hidden ones are left out.
+        fn bar_sections(&self) -> BarSections {
+            let widget = self.obj();
+            let sections = self.bar_sections.borrow();
+            let rects = |edge: Edge| {
+                sections.get(&edge).map(|sections| {
+                    sections
+                        .iter()
+                        .filter_map(|section| section.upgrade())
+                        .filter(|section| section.is_mapped())
+                        .filter_map(|section| section.compute_bounds(&*widget))
+                        .map(|b| {
+                            Rect::new(
+                                b.x() as f64,
+                                b.y() as f64,
+                                b.width() as f64,
+                                b.height() as f64,
+                            )
+                        })
+                        .filter(|rect| !rect.is_empty())
+                        .collect()
+                })
+            };
+            BarSections {
+                top: rects(Edge::Top),
+                bottom: rects(Edge::Bottom),
+                left: rects(Edge::Left),
+                right: rects(Edge::Right),
+            }
+        }
+
         /// Take input on the frame (including its border) and let everything else
         /// through to the windows behind it.
         fn update_input_region(&self, solids: &[Rect], border_width: f64) {
@@ -840,6 +901,17 @@ impl FrameDrawWidget {
         self.queue_draw();
     }
 
+    /// Split a bar up into its section widgets, or make it solid again with `None`.
+    pub fn set_bar_sections(&self, edge: Edge, sections: Option<[gtk::Widget; 3]>) {
+        let mut bars = self.imp().bar_sections.borrow_mut();
+        match sections {
+            Some(sections) => bars.insert(edge, sections.map(|section| section.downgrade())),
+            None => bars.remove(&edge),
+        };
+        drop(bars);
+        self.queue_draw();
+    }
+
     pub fn set_draw_frame(&self, draw: bool) {
         self.imp().style.borrow_mut().draw_frame = draw;
         self.imp().invalidate_css_cache();
@@ -891,7 +963,11 @@ mod tests {
     }
 
     fn outline(style: &FrameStyle) -> Vec<Vec<Point>> {
-        trace_open_area(&solid_rects(style, WINDOW.0, WINDOW.1), WINDOW.0, WINDOW.1)
+        trace_open_area(
+            &solid_rects(style, BarSections::default(), WINDOW.0, WINDOW.1),
+            WINDOW.0,
+            WINDOW.1,
+        )
     }
 
     /// Shoelace area.
@@ -1003,6 +1079,26 @@ mod tests {
         assert_eq!(polygons.len(), 2);
         assert_eq!(area(&polygons[0]), 10000.0);
         assert_eq!(area(&polygons[1]), 1500.0);
+    }
+
+    /// Only the sections of a split bar are solid, not the space between them.
+    #[test]
+    fn split_bar_is_open_between_sections() {
+        let sections = BarSections {
+            top: Some(vec![
+                Rect::new(0.0, 0.0, 200.0, 40.0),
+                Rect::new(900.0, 0.0, 200.0, 40.0),
+            ]),
+            ..Default::default()
+        };
+        let solids = solid_rects(&base_style(), sections, WINDOW.0, WINDOW.1);
+        let covered = |x, y| solids.iter().any(|r| r.contains(x, y));
+        assert!(covered(100.0, 20.0));
+        assert!(covered(1000.0, 20.0));
+        assert!(!covered(500.0, 20.0));
+        // The other bars are still solid.
+        assert!(covered(100.0, 500.0));
+        assert!(covered(1000.0, 970.0));
     }
 
     #[test]

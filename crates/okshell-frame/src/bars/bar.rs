@@ -46,11 +46,13 @@ use crate::bars::bar_widgets::vpn_indicator::{VpnIndicatorInit, VpnIndicatorMode
 use crate::bars::bar_widgets::wallpaper::{WallpaperInit, WallpaperModel, WallpaperOutput};
 use crate::bars::bar_widgets::workspaces::{WorkspacesInit, WorkspacesModel};
 use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
+use okshell_common::box_with_resize::BoxWithResize;
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::bars::{
-    BarWidget, BarsStoreFields, FrameStoreFields, HorizontalBarStoreFields, VerticalBarStoreFields,
+    BarStyle, BarWidget, BarsStoreFields, FrameStoreFields, HorizontalBarStoreFields,
+    VerticalBarStoreFields,
 };
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_session::sleep::SleepAction;
@@ -59,7 +61,7 @@ use reactive_graph::traits::*;
 use relm4::gtk::gdk;
 use relm4::gtk::glib;
 use relm4::{
-    Component, ComponentParts, ComponentSender,
+    Component, ComponentParts, ComponentSender, RelmWidgetExt,
     gtk::{self, Orientation, prelude::*},
 };
 use std::{fmt::Debug, time::Duration};
@@ -92,10 +94,12 @@ pub(crate) struct BarModel {
     hide_token: u64,
     /// The frame isn't drawn, so the bar floats with gaps around it.
     floating: bool,
+    style: BarStyle,
     gap: i32,
     hover_strip_width: i32,
     hover_strip_height: i32,
     reported_visible: Option<bool>,
+    reported_open_gaps: bool,
     _effects: EffectScope,
 }
 
@@ -112,6 +116,9 @@ pub(crate) enum BarInput {
     SetDragHovered(bool),
     HideTimeout(u64),
     SetFloating(bool),
+    SetStyle(BarStyle),
+    /// One of the bar's widgets was shown or hidden.
+    WidgetVisibilityChanged,
     SetGap(i32),
 }
 
@@ -134,6 +141,9 @@ pub(crate) enum BarOutput {
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
     VisibilityChanged(bool),
+    /// Whether the space between the bar's sections should let input through to
+    /// whatever is behind it.
+    OpenGapsChanged(bool),
 }
 
 pub(crate) struct BarInit {
@@ -182,6 +192,8 @@ impl Component for BarModel {
                 gtk::CenterBox {
                     set_css_classes: &["bar", model.css_class.as_str()],
                     #[watch]
+                    set_class_active: ("bar-sections", model.has_islands()),
+                    #[watch]
                     set_visible: !model.is_empty(),
                     #[watch]
                     set_margin_top: model.margins().top,
@@ -202,23 +214,20 @@ impl Component for BarModel {
 
                     #[wrap(Some)]
                     #[name = "start_container"]
-                    set_start_widget = &gtk::Box {
+                    set_start_widget = &BoxWithResize::with_orientation(model.orientation) -> BoxWithResize {
                         set_css_classes: &["bar-widget-container", "start-container"],
-                        set_orientation: model.orientation,
                     },
 
                     #[wrap(Some)]
                     #[name = "center_container"]
-                    set_center_widget = &gtk::Box {
+                    set_center_widget = &BoxWithResize::with_orientation(model.orientation) -> BoxWithResize {
                         set_css_classes: &["bar-widget-container", "center-container"],
-                        set_orientation: model.orientation,
                     },
 
                     #[wrap(Some)]
                     #[name = "end_container"]
-                    set_end_widget = &gtk::Box {
+                    set_end_widget = &BoxWithResize::with_orientation(model.orientation) -> BoxWithResize {
                         set_css_classes: &["bar-widget-container", "end-container"],
-                        set_orientation: model.orientation,
                     },
                 },
             },
@@ -463,6 +472,19 @@ impl Component for BarModel {
             sender_clone.input(BarInput::SetGap(gap));
         });
 
+        let sender_clone = sender.clone();
+        let bar_type = params.bar_type;
+        effects.push(move |_| {
+            let bars = config_manager().config().bars();
+            let style = match bar_type {
+                BarType::Top => bars.top_bar().style().get(),
+                BarType::Bottom => bars.bottom_bar().style().get(),
+                BarType::Left => bars.left_bar().style().get(),
+                BarType::Right => bars.right_bar().style().get(),
+            };
+            sender_clone.input(BarInput::SetStyle(style));
+        });
+
         let model = BarModel {
             monitor: params.monitor,
             h_expand,
@@ -481,10 +503,12 @@ impl Component for BarModel {
             hovered: false,
             hide_token: 0,
             floating: false,
+            style: BarStyle::default(),
             gap: 0,
             hover_strip_width,
             hover_strip_height,
             reported_visible: None,
+            reported_open_gaps: false,
             _effects: effects,
         };
 
@@ -510,49 +534,21 @@ impl Component for BarModel {
     ) {
         match message {
             BarInput::SetStartWidgets(bar_widgets) => {
-                clear_box(&widgets.start_container);
+                clear_box(widgets.start_container.upcast_ref());
                 self.start_widgets.clear();
-                for item in bar_widgets {
-                    let controller = BarModel::build_widget(
-                        self.orientation,
-                        self.bar_type,
-                        self.monitor.clone(),
-                        &item,
-                        &sender,
-                    );
-                    widgets.start_container.append(&controller.root_widget());
-                    self.start_widgets.push(controller);
-                }
+                self.start_widgets =
+                    self.fill_section(&widgets.start_container, bar_widgets, &sender);
             }
             BarInput::SetEndWidgets(bar_widgets) => {
-                clear_box(&widgets.end_container);
+                clear_box(widgets.end_container.upcast_ref());
                 self.end_widgets.clear();
-                for item in bar_widgets {
-                    let controller = BarModel::build_widget(
-                        self.orientation,
-                        self.bar_type,
-                        self.monitor.clone(),
-                        &item,
-                        &sender,
-                    );
-                    widgets.end_container.append(&controller.root_widget());
-                    self.end_widgets.push(controller);
-                }
+                self.end_widgets = self.fill_section(&widgets.end_container, bar_widgets, &sender);
             }
             BarInput::SetCenteredWidgets(bar_widgets) => {
-                clear_box(&widgets.center_container);
+                clear_box(widgets.center_container.upcast_ref());
                 self.center_widgets.clear();
-                for item in bar_widgets {
-                    let controller = BarModel::build_widget(
-                        self.orientation,
-                        self.bar_type,
-                        self.monitor.clone(),
-                        &item,
-                        &sender,
-                    );
-                    widgets.center_container.append(&controller.root_widget());
-                    self.center_widgets.push(controller);
-                }
+                self.center_widgets =
+                    self.fill_section(&widgets.center_container, bar_widgets, &sender);
             }
             BarInput::SetMinWidth(min) => {
                 self.min_width = min;
@@ -582,6 +578,11 @@ impl Component for BarModel {
             BarInput::SetFloating(floating) => {
                 self.floating = floating;
             }
+            BarInput::SetStyle(style) => {
+                self.style = style;
+            }
+            // Handled by update_sections below.
+            BarInput::WidgetVisibilityChanged => {}
             BarInput::SetGap(gap) => {
                 self.gap = gap.max(0);
             }
@@ -594,8 +595,26 @@ impl Component for BarModel {
             let _ = sender.output(BarOutput::VisibilityChanged(visible));
         }
 
+        // A bar that is only shown while hovered keeps its gaps closed. Otherwise the pointer
+        // would leave the bar on its way to an island, and the bar would hide.
+        let open_gaps = self.has_islands() && self.revealed;
+        if self.reported_open_gaps != open_gaps {
+            self.reported_open_gaps = open_gaps;
+            let _ = sender.output(BarOutput::OpenGapsChanged(open_gaps));
+        }
+
+        self.update_sections(widgets);
         self.update_view(widgets, sender);
     }
+}
+
+/// Whether a section shows anything. Spacers alone don't count.
+///
+/// This needs `get_visible`, the widget's own flag. `is_visible` also checks the parents, so it
+/// is always false in a hidden section, which could then never be shown again.
+fn has_visible_content(section: &BoxWithResize) -> bool {
+    std::iter::successors(section.first_child(), |child| child.next_sibling())
+        .any(|child| child.get_visible() && !child.has_css_class("spacer-widget"))
 }
 
 struct Margins {
@@ -612,6 +631,64 @@ impl BarModel {
             && self.end_widgets.is_empty()
             && self.min_width == 0
             && self.min_height == 0
+    }
+
+    /// Each section is drawn as its own card instead of the whole bar.
+    fn has_islands(&self) -> bool {
+        self.floating && self.style == BarStyle::Sections
+    }
+
+    fn update_sections(&self, widgets: &BarModelWidgets) {
+        let islands = self.has_islands();
+
+        // An island without anything to show would be an empty card.
+        for section in [
+            &widgets.start_container,
+            &widgets.center_container,
+            &widgets.end_container,
+        ] {
+            section.set_visible(!islands || has_visible_content(section));
+        }
+
+        // Keeps the islands apart when the bar is full. The margins are the same on both sides,
+        // so the center island stays centered.
+        let gap = if islands { self.gap } else { 0 };
+        let center = &widgets.center_container;
+        if self.orientation == Orientation::Horizontal {
+            center.set_margin_start(gap);
+            center.set_margin_end(gap);
+        } else {
+            center.set_margin_top(gap);
+            center.set_margin_bottom(gap);
+        }
+    }
+
+    /// Build widgets into one of the bar's sections, which has to be empty.
+    fn fill_section(
+        &self,
+        container: &BoxWithResize,
+        bar_widgets: Vec<BarWidget>,
+        sender: &ComponentSender<Self>,
+    ) -> Vec<Box<dyn GenericWidgetController>> {
+        bar_widgets
+            .iter()
+            .map(|item| {
+                let controller = Self::build_widget(
+                    self.orientation,
+                    self.bar_type,
+                    self.monitor.clone(),
+                    item,
+                    sender,
+                );
+                let widget = controller.root_widget();
+                let input = sender.input_sender().clone();
+                widget.connect_visible_notify(move |_| {
+                    let _ = input.send(BarInput::WidgetVisibilityChanged);
+                });
+                container.append(&widget);
+                controller
+            })
+            .collect()
     }
 
     /// Gaps on the outer side and the two ends of the bar, none on the side facing the windows.
