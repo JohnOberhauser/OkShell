@@ -1,4 +1,5 @@
 use crate::bars::bar_widgets::system_tray_item::SystemTrayItemModel;
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_common::dynamic_box::dynamic_box::{
     DynamicBoxFactory, DynamicBoxInit, DynamicBoxInput, DynamicBoxModel,
 };
@@ -18,6 +19,7 @@ pub(crate) struct SystemTrayModel {
     orientation: Orientation,
     reversed: bool,
     always_expanded: bool,
+    toggle: SlideToggle,
 }
 
 #[derive(Debug)]
@@ -47,49 +49,50 @@ impl Component for SystemTrayModel {
 
     view! {
         #[root]
-        #[name = "root"]
-        gtk::Box {
-            add_css_class: "system-tray-bar-widget",
-            set_visible: false,
-            set_hexpand: model.orientation == Orientation::Vertical,
-            set_vexpand: model.orientation == Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
+        gtk::Revealer {
+            #[name = "content"]
+            gtk::Box {
+                add_css_class: "system-tray-bar-widget",
+                set_hexpand: model.orientation == Orientation::Vertical,
+                set_vexpand: model.orientation == Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
 
-            #[name = "revealer"]
-            gtk::Revealer {
-                set_transition_type: match (model.orientation, model.reversed) {
-                    (Orientation::Vertical, false) => RevealerTransitionType::SlideDown,
-                    (Orientation::Vertical, true) => RevealerTransitionType::SlideUp,
-                    (_, false) => RevealerTransitionType::SlideRight,
-                    (_, true) => RevealerTransitionType::SlideLeft,
-                },
-                #[watch]
-                set_reveal_child: model.revealed,
+                #[name = "revealer"]
+                gtk::Revealer {
+                    set_transition_type: match (model.orientation, model.reversed) {
+                        (Orientation::Vertical, false) => RevealerTransitionType::SlideDown,
+                        (Orientation::Vertical, true) => RevealerTransitionType::SlideUp,
+                        (_, false) => RevealerTransitionType::SlideRight,
+                        (_, true) => RevealerTransitionType::SlideLeft,
+                    },
+                    #[watch]
+                    set_reveal_child: model.revealed,
 
-                #[name = "system_tray_box"]
-                gtk::Box {},
-            },
-
-            #[name = "button"]
-            gtk::Button {
-                set_css_classes: &["ok-button-surface", "ok-bar-widget"],
-                set_visible: !model.always_expanded,
-                set_hexpand: false,
-                set_vexpand: false,
-                connect_clicked[sender] => move |_| {
-                    sender.input(SystemTrayInput::Clicked);
+                    #[name = "system_tray_box"]
+                    gtk::Box {},
                 },
 
-                #[name="image"]
-                gtk::Image {
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_halign: gtk::Align::Center,
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("tray-symbolic"),
+                #[name = "button"]
+                gtk::Button {
+                    set_css_classes: &["ok-button-surface", "ok-bar-widget"],
+                    set_visible: !model.always_expanded,
+                    set_hexpand: false,
+                    set_vexpand: false,
+                    connect_clicked[sender] => move |_| {
+                        sender.input(SystemTrayInput::Clicked);
+                    },
+
+                    #[name="image"]
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("tray-symbolic"),
+                    }
                 }
-            }
+            },
         }
     }
 
@@ -141,17 +144,18 @@ impl Component for SystemTrayModel {
             orientation: params.orientation,
             reversed,
             always_expanded,
+            toggle: SlideToggle::new(&root, params.orientation),
         };
 
         let widgets = view_output!();
 
-        widgets.root.set_orientation(params.orientation);
+        widgets.content.set_orientation(params.orientation);
 
         // Items sit after the button by default; when reversed, move them
         // before it so they expand out the other side.
         if !reversed {
             widgets
-                .root
+                .content
                 .reorder_child_after(&widgets.revealer, Some(&widgets.button));
         }
 
@@ -177,14 +181,14 @@ impl Component for SystemTrayModel {
 
     fn update_cmd_with_view(
         &mut self,
-        widgets: &mut Self::Widgets,
+        _widgets: &mut Self::Widgets,
         message: Self::CommandOutput,
         _sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
             SystemTrayCommandOutput::ItemsChanged(items) => {
-                widgets.root.set_visible(!items.is_empty());
+                self.toggle.set_shown(!items.is_empty());
                 self.dynamic_box
                     .sender()
                     .send(DynamicBoxInput::SetItems(items))

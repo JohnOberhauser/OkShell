@@ -1,3 +1,4 @@
+use crate::common_widgets::slide_toggle::SlideToggle;
 use crate::menus::menu_widgets::screen_record::recording_service::{
     RecordingStateStoreFields, recording_state,
 };
@@ -8,10 +9,11 @@ use relm4::gtk::Orientation;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct RecordingIndicatorModel {
     orientation: Orientation,
     recording_handle: Option<RecordHandle>,
+    toggle: SlideToggle,
     _effects: EffectScope,
 }
 
@@ -40,32 +42,32 @@ impl Component for RecordingIndicatorModel {
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "recording-indicator-bar-widget",
-            set_hexpand: model.orientation == Orientation::Vertical,
-            set_vexpand: model.orientation == Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-            #[watch]
-            set_visible: model.recording_handle.is_some(),
+        gtk::Revealer {
+            gtk::Box {
+                add_css_class: "recording-indicator-bar-widget",
+                set_hexpand: model.orientation == Orientation::Vertical,
+                set_vexpand: model.orientation == Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
 
-            gtk::Button {
-                set_css_classes: &["ok-button-error", "ok-bar-widget"],
-                set_hexpand: false,
-                set_vexpand: false,
-                connect_clicked[sender] => move |_| {
-                    sender.input(RecordingIndicatorInput::StopClicked);
-                },
+                gtk::Button {
+                    set_css_classes: &["ok-button-error", "ok-bar-widget"],
+                    set_hexpand: false,
+                    set_vexpand: false,
+                    connect_clicked[sender] => move |_| {
+                        sender.input(RecordingIndicatorInput::StopClicked);
+                    },
 
-                #[name="image"]
-                gtk::Image {
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_halign: gtk::Align::Center,
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("record-symbolic"),
+                    #[name="image"]
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("record-symbolic"),
+                    }
                 }
-            }
+            },
         }
     }
 
@@ -87,9 +89,13 @@ impl Component for RecordingIndicatorModel {
 
         let recording_handle = recording_state.clone().handle().get_untracked();
 
+        let toggle = SlideToggle::new(&root, params.orientation);
+        toggle.set_shown(recording_handle.is_some());
+
         let model = RecordingIndicatorModel {
             orientation: params.orientation,
             recording_handle,
+            toggle,
             _effects: effects,
         };
 
@@ -113,6 +119,7 @@ impl Component for RecordingIndicatorModel {
             }
             RecordingIndicatorInput::RecordingHandleChanged(handle) => {
                 self.recording_handle = handle;
+                self.toggle.set_shown(self.recording_handle.is_some());
             }
         }
 

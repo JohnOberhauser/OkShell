@@ -1,3 +1,4 @@
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_i18n::t;
 use okshell_removable_disks::{
     RemovableVolume, mount_volume, open_in_file_manager, show_notification,
@@ -20,6 +21,7 @@ pub(crate) struct RemovableDisksModel {
     /// Object paths of volumes with a mount or unmount in progress.
     busy: HashSet<String>,
     menu: gio::Menu,
+    toggle: SlideToggle,
 }
 
 #[derive(Debug)]
@@ -57,24 +59,24 @@ impl Component for RemovableDisksModel {
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "removable-disks-bar-widget",
-            set_hexpand: model.orientation == Orientation::Vertical,
-            set_vexpand: model.orientation == Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-            #[watch]
-            set_visible: !model.volumes.is_empty(),
+        gtk::Revealer {
+            gtk::Box {
+                add_css_class: "removable-disks-bar-widget",
+                set_hexpand: model.orientation == Orientation::Vertical,
+                set_vexpand: model.orientation == Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
 
-            #[name = "menu_button"]
-            gtk::MenuButton {
-                set_css_classes: &["ok-button-surface", "ok-bar-widget"],
-                set_hexpand: false,
-                set_vexpand: false,
-                set_icon_name: "usb-symbolic",
-                set_always_show_arrow: false,
-                set_menu_model: Some(&model.menu),
-            }
+                #[name = "menu_button"]
+                gtk::MenuButton {
+                    set_css_classes: &["ok-button-surface", "ok-bar-widget"],
+                    set_hexpand: false,
+                    set_vexpand: false,
+                    set_icon_name: "usb-symbolic",
+                    set_always_show_arrow: false,
+                    set_menu_model: Some(&model.menu),
+                }
+            },
         }
     }
 
@@ -90,6 +92,7 @@ impl Component for RemovableDisksModel {
             volumes: Vec::new(),
             busy: HashSet::new(),
             menu: gio::Menu::new(),
+            toggle: SlideToggle::new(&root, params.orientation),
         };
 
         let widgets = view_output!();
@@ -169,6 +172,11 @@ impl Component for RemovableDisksModel {
                 self.busy
                     .retain(|path| volumes.iter().any(|v| &v.object_path == path));
                 self.volumes = volumes;
+                if self.volumes.is_empty() {
+                    // Don't leave an empty menu open while the button slides shut.
+                    widgets.menu_button.popdown();
+                }
+                self.toggle.set_shown(!self.volumes.is_empty());
             }
             RemovableDisksCommandOutput::Finished {
                 object_path,

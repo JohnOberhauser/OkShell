@@ -1,3 +1,4 @@
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_common::WatcherToken;
 use okshell_utils::network::{
     is_wireguard_connected, spawn_wireguard_tunnels_watcher, spawn_wireguard_watcher,
@@ -7,7 +8,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug)]
 pub(crate) struct VpnIndicatorModel {
-    visible: bool,
+    toggle: SlideToggle,
     wireguard_watcher_token: WatcherToken,
 }
 
@@ -17,7 +18,9 @@ pub(crate) enum VpnIndicatorInput {}
 #[derive(Debug)]
 pub(crate) enum VpnIndicatorOutput {}
 
-pub(crate) struct VpnIndicatorInit {}
+pub(crate) struct VpnIndicatorInit {
+    pub(crate) orientation: gtk::Orientation,
+}
 
 #[derive(Debug)]
 pub(crate) enum VpnIndicatorCommandOutput {
@@ -34,33 +37,33 @@ impl Component for VpnIndicatorModel {
 
     view! {
         #[root]
-        gtk::Box {
-            set_css_classes: &["ok-button-surface", "ok-bar-widget", "vpn-indicator-bar-widget"],
-            set_hexpand: false,
-            set_vexpand: false,
-            #[watch]
-            set_visible: model.visible,
+        gtk::Revealer {
+            gtk::Box {
+                set_css_classes: &["ok-button-surface", "ok-bar-widget", "vpn-indicator-bar-widget"],
+                set_hexpand: false,
+                set_vexpand: false,
 
-            #[name="image"]
-            gtk::Image {
-                set_hexpand: true,
-                set_vexpand: true,
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-                set_icon_name: Some("shield-check-symbolic"),
-            }
+                #[name="image"]
+                gtk::Image {
+                    set_hexpand: true,
+                    set_vexpand: true,
+                    set_halign: gtk::Align::Center,
+                    set_valign: gtk::Align::Center,
+                    set_icon_name: Some("shield-check-symbolic"),
+                }
+            },
         }
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         spawn_wireguard_watcher(&sender, || VpnIndicatorCommandOutput::WireguardChanged);
 
         let model = VpnIndicatorModel {
-            visible: false,
+            toggle: SlideToggle::new(&root, params.orientation),
             wireguard_watcher_token: WatcherToken::new(),
         };
 
@@ -88,7 +91,7 @@ impl Component for VpnIndicatorModel {
     ) {
         match message {
             VpnIndicatorCommandOutput::StateChanged => {
-                self.visible = is_wireguard_connected();
+                self.toggle.set_shown(is_wireguard_connected());
             }
             VpnIndicatorCommandOutput::WireguardChanged => {
                 let token = self.wireguard_watcher_token.reset();

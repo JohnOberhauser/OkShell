@@ -1,3 +1,4 @@
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_common::watch;
 use okshell_config::schema::bars::PrivacyConfig;
 use okshell_i18n::t;
@@ -9,7 +10,10 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 /// captured. Hidden when none are.
 pub(crate) struct PrivacyModel {
     config: PrivacyConfig,
+    /// What the icons show. Once nothing is captured anymore this keeps the last state, so the
+    /// icons are still there while the widget slides shut.
     state: PrivacyState,
+    toggle: SlideToggle,
 }
 
 #[derive(Debug)]
@@ -37,61 +41,61 @@ impl Component for PrivacyModel {
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "privacy-bar-widget",
-            set_orientation: params.orientation,
-            set_hexpand: params.orientation == gtk::Orientation::Vertical,
-            set_vexpand: params.orientation == gtk::Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-            #[watch]
-            set_visible: model.microphone() || model.camera() || model.screen(),
-
+        gtk::Revealer {
             gtk::Box {
-                set_css_classes: &["ok-button-error", "ok-bar-widget"],
-                #[watch]
-                set_visible: model.microphone(),
-                #[watch]
-                set_tooltip_text: Some(&microphone_tooltip(&model.state.microphone)),
+                add_css_class: "privacy-bar-widget",
+                set_orientation: params.orientation,
+                set_hexpand: params.orientation == gtk::Orientation::Vertical,
+                set_vexpand: params.orientation == gtk::Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
 
-                gtk::Image {
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_halign: gtk::Align::Center,
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("microphone-sensitivity-high-symbolic"),
+                gtk::Box {
+                    set_css_classes: &["ok-button-error", "ok-bar-widget"],
+                    #[watch]
+                    set_visible: model.microphone(),
+                    #[watch]
+                    set_tooltip_text: Some(&microphone_tooltip(&model.state.microphone)),
+
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("microphone-sensitivity-high-symbolic"),
+                    },
                 },
-            },
 
-            gtk::Box {
-                set_css_classes: &["ok-button-error", "ok-bar-widget"],
-                #[watch]
-                set_visible: model.camera(),
-                #[watch]
-                set_tooltip_text: Some(&camera_tooltip(&model.state.camera)),
+                gtk::Box {
+                    set_css_classes: &["ok-button-error", "ok-bar-widget"],
+                    #[watch]
+                    set_visible: model.camera(),
+                    #[watch]
+                    set_tooltip_text: Some(&camera_tooltip(&model.state.camera)),
 
-                gtk::Image {
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_halign: gtk::Align::Center,
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("camera-video-symbolic"),
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("camera-video-symbolic"),
+                    },
                 },
-            },
 
-            gtk::Box {
-                set_css_classes: &["ok-button-error", "ok-bar-widget"],
-                #[watch]
-                set_visible: model.screen(),
-                #[watch]
-                set_tooltip_text: Some(&screen_tooltip(&model.state.screen)),
+                gtk::Box {
+                    set_css_classes: &["ok-button-error", "ok-bar-widget"],
+                    #[watch]
+                    set_visible: model.screen(),
+                    #[watch]
+                    set_tooltip_text: Some(&screen_tooltip(&model.state.screen)),
 
-                gtk::Image {
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_halign: gtk::Align::Center,
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("screenshot-monitor-symbolic"),
+                    gtk::Image {
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: Some("screenshot-monitor-symbolic"),
+                    },
                 },
             },
         }
@@ -107,10 +111,12 @@ impl Component for PrivacyModel {
             let _ = out.send(PrivacyCommandOutput::StateChanged);
         });
 
-        let model = PrivacyModel {
+        let mut model = PrivacyModel {
             config: params.config,
             state: service.get(),
+            toggle: SlideToggle::new(&root, params.orientation),
         };
+        model.set_state(service.get());
 
         let widgets = view_output!();
 
@@ -124,12 +130,22 @@ impl Component for PrivacyModel {
         _root: &Self::Root,
     ) {
         match message {
-            PrivacyCommandOutput::StateChanged => self.state = privacy_service().get(),
+            PrivacyCommandOutput::StateChanged => self.set_state(privacy_service().get()),
         }
     }
 }
 
 impl PrivacyModel {
+    fn set_state(&mut self, state: PrivacyState) {
+        let shown = (self.config.microphone && state.microphone.active)
+            || (self.config.camera && state.camera.active)
+            || (self.config.screen && state.screen.active);
+        if shown {
+            self.state = state;
+        }
+        self.toggle.set_shown(shown);
+    }
+
     fn microphone(&self) -> bool {
         self.config.microphone && self.state.microphone.active
     }
