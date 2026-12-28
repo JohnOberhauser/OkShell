@@ -2,6 +2,35 @@
     background-color: transparent;
 }
 
+// Room for the rounded corners on the open sides of each notch.
+.frame-window:not(.frame-hidden) .bar.bar-sections {
+    &.bar-top,
+    &.bar-bottom {
+        > .start-container,
+        > .center-container {
+            padding-right: 8px;
+        }
+
+        > .center-container,
+        > .end-container {
+            padding-left: 8px;
+        }
+    }
+
+    &.bar-left,
+    &.bar-right {
+        > .start-container,
+        > .center-container {
+            padding-bottom: 8px;
+        }
+
+        > .center-container,
+        > .end-container {
+            padding-top: 8px;
+        }
+    }
+}
+
 .frame-spacer-window {
     background-color: #00000001;
 }

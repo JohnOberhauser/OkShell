@@ -17,6 +17,12 @@ pub struct FrameStyle {
     pub background_rgba: (f64, f64, f64, f64),
     pub border_rgba: (f64, f64, f64, f64),
     pub border_width: f64,
+    /// Thickness of a split bar between its notches.
+    pub edge_thickness: f64,
+    /// How far the top and bottom center menus are moved to line up with the
+    /// center notch.
+    pub top_menu_offset: f64,
+    pub bottom_menu_offset: f64,
     pub left_thickness: f64,
     pub right_thickness: f64,
     pub top_thickness: f64,
@@ -43,6 +49,9 @@ impl Default for FrameStyle {
             background_rgba: (0.0, 0.0, 0.0, 1.0),
             border_rgba: (1.0, 1.0, 1.0, 1.0),
             border_width: 2.0,
+            edge_thickness: 8.0,
+            top_menu_offset: 0.0,
+            bottom_menu_offset: 0.0,
             left_thickness: 50.0,
             right_thickness: 50.0,
             top_thickness: 50.0,
@@ -264,7 +273,7 @@ fn hole_rect(style: &FrameStyle, window_width: f64, window_height: f64) -> Rect 
     )
 }
 
-/// Horizontal center of the top and bottom center menus.
+/// Horizontal center of the top and bottom center menus, before their offsets.
 ///
 /// This has to match the layout in `Frame`: the top and bottom menus of each
 /// corner share a column that is as wide as the wider of the two, and the
@@ -292,10 +301,92 @@ struct BarSections {
     right: Option<Vec<Rect>>,
 }
 
+/// A range along the length of a bar.
+type Span = (f64, f64);
+
+/// The parts of a split bar that are as thick as the whole bar: the notches, and
+/// whatever a menu fills in behind itself.  The rest of the bar is a thin strip
+/// along the edge of the window.
+struct SplitBar {
+    edge: Edge,
+    thickness: f64,
+    notches: Vec<Span>,
+}
+
+impl SplitBar {
+    /// How much of the bar a menu covers while it opens.
+    ///
+    /// The menu grows out of the notch closest to its `anchor`.  It has its full
+    /// width once it is as deep as the bar is thick, so the notch widens along with
+    /// it instead of jumping to the menu's width.
+    fn grow(&self, menu: Span, anchor: f64, depth: f64) -> Span {
+        if depth >= self.thickness {
+            return menu;
+        }
+        let distance = |span: &Span| (span.0 - anchor).max(anchor - span.1).max(0.0);
+        let origin = self
+            .notches
+            .iter()
+            .map(|notch| (notch.0.max(menu.0), notch.1.min(menu.1)))
+            .filter(|notch| notch.0 < notch.1)
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            .unwrap_or((anchor, anchor));
+        let progress = (depth / self.thickness).max(0.0);
+        (
+            origin.0 + (menu.0 - origin.0) * progress,
+            origin.1 + (menu.1 - origin.1) * progress,
+        )
+    }
+
+    /// The part of the bar at `span`, reaching `depth` in from the window's edge.
+    fn rect(&self, span: Span, depth: f64, window_width: f64, window_height: f64) -> Rect {
+        let (start, end) = span;
+        let length = end - start;
+        match self.edge {
+            Edge::Bottom => Rect::new(start, window_height - depth, length, depth),
+            Edge::Left => Rect::new(0.0, start, depth, length),
+            Edge::Right => Rect::new(window_width - depth, start, depth, length),
+            _ => Rect::new(start, 0.0, length, depth),
+        }
+    }
+
+    fn solid_rects(mut self, style: &FrameStyle, width: f64, height: f64) -> Vec<Rect> {
+        let length = match self.edge {
+            Edge::Left | Edge::Right => height,
+            _ => width,
+        };
+        let strip = style.edge_thickness.clamp(0.0, self.thickness);
+        let mut rects = vec![self.rect((0.0, length), strip, width, height)];
+
+        self.notches.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut previous_end: Option<f64> = None;
+        for &(start, end) in &self.notches {
+            rects.push(self.rect((start, end), self.thickness, width, height));
+
+            // A gap without room for its rounded corners gets shallower the narrower
+            // it is, so it closes smoothly instead of becoming a sliver.
+            let room = style.border_radius * 2.0;
+            if let Some(previous_end) = previous_end
+                && start > previous_end
+                && start - previous_end < room
+            {
+                let closed = 1.0 - (start - previous_end) / room;
+                let depth = strip + (self.thickness - strip) * closed;
+                rects.push(self.rect((previous_end, start), depth, width, height));
+            }
+            previous_end = Some(previous_end.map_or(end, |previous| previous.max(end)));
+        }
+        rects
+    }
+}
+
 /// Every solid part of the frame.
 ///
 /// Solid bars are always included, even when they have no thickness, because
 /// the border is still drawn along that edge of the window.
+///
+/// When the frame isn't drawn this is only used for the input region, and the
+/// sections of a split bar are islands with nothing between them.
 fn solid_rects(
     style: &FrameStyle,
     sections: BarSections,
@@ -303,7 +394,6 @@ fn solid_rects(
     window_height: f64,
 ) -> Vec<Rect> {
     let hole = hole_rect(style, window_width, window_height);
-    let hole_height = hole.bottom - hole.top;
 
     // The side menus sit between their bar and the hole.  The expanders are the
     // empty space above and below them.
@@ -312,83 +402,209 @@ fn solid_rects(
     let left_bar_width = (hole.left - left_menu_width).max(0.0);
     let right_bar_x = (hole.right + right_menu_width).min(window_width);
 
-    let bars = [
-        (sections.top, Rect::new(0.0, 0.0, window_width, hole.top)),
-        (
-            sections.bottom,
-            Rect::new(0.0, hole.bottom, window_width, window_height - hole.bottom),
-        ),
-        (
-            sections.left,
-            Rect::new(0.0, hole.top, left_bar_width, hole_height),
-        ),
-        (
-            sections.right,
-            Rect::new(
-                right_bar_x,
-                hole.top,
-                window_width - right_bar_x,
-                hole_height,
-            ),
-        ),
-    ];
-    let mut rects: Vec<Rect> = bars
-        .into_iter()
-        .flat_map(|(sections, bar)| sections.unwrap_or_else(|| vec![bar]))
-        .collect();
+    // The side bars are laid out between the top and bottom bars.  Within the frame
+    // they continue into the corners, which a split top or bottom bar leaves open.
+    let side_ends = if style.draw_frame {
+        (0.0, window_height)
+    } else {
+        (hole.top, hole.bottom)
+    };
 
-    let center = center_menu_x(style, &hole);
-    let (top_width, top_height) = style.top_revealer_size;
-    let (bottom_width, bottom_height) = style.bottom_revealer_size;
-    let (top_left_width, top_left_height) = style.top_left_revealer_size;
-    let (top_right_width, top_right_height) = style.top_right_revealer_size;
-    let (bottom_left_width, bottom_left_height) = style.bottom_left_revealer_size;
-    let (bottom_right_width, bottom_right_height) = style.bottom_right_revealer_size;
+    let mut rects = Vec::new();
+    let mut split_bar = |edge: Edge, sections: Option<Vec<Rect>>, bar: Rect| {
+        let Some(sections) = sections else {
+            rects.push(bar);
+            return None;
+        };
+        if !style.draw_frame {
+            rects.extend(sections);
+            return None;
+        }
+        let is_side = matches!(edge, Edge::Left | Edge::Right);
+        let notches = sections
+            .iter()
+            .map(|section| {
+                if !is_side {
+                    return (section.left, section.right);
+                }
+                let start = if section.top <= hole.top + 0.5 {
+                    side_ends.0
+                } else {
+                    section.top
+                };
+                let end = if section.bottom >= hole.bottom - 0.5 {
+                    side_ends.1
+                } else {
+                    section.bottom
+                };
+                (start, end)
+            })
+            .collect();
+        let thickness = if is_side {
+            bar.right - bar.left
+        } else {
+            bar.bottom - bar.top
+        };
+        Some(SplitBar {
+            edge,
+            thickness,
+            notches,
+        })
+    };
 
-    let menus = [
-        // Left and right
+    let side_height = side_ends.1 - side_ends.0;
+    let mut top_bar = split_bar(
+        Edge::Top,
+        sections.top,
+        Rect::new(0.0, 0.0, window_width, hole.top),
+    );
+    let mut bottom_bar = split_bar(
+        Edge::Bottom,
+        sections.bottom,
+        Rect::new(0.0, hole.bottom, window_width, window_height - hole.bottom),
+    );
+    let mut left_bar = split_bar(
+        Edge::Left,
+        sections.left,
+        Rect::new(0.0, side_ends.0, left_bar_width, side_height),
+    );
+    let mut right_bar = split_bar(
+        Edge::Right,
+        sections.right,
         Rect::new(
+            right_bar_x,
+            side_ends.0,
+            window_width - right_bar_x,
+            side_height,
+        ),
+    );
+
+    // Left and right menus.  Where one reaches the top or bottom bar, it continues
+    // through to the window's edge.
+    for (bar, x, width, top_space, bottom_space) in [
+        (
+            &mut left_bar,
             hole.left - left_menu_width,
-            hole.top + style.left_top_expander_height,
             left_menu_width,
-            hole_height - style.left_top_expander_height - style.left_bottom_expander_height,
+            style.left_top_expander_height,
+            style.left_bottom_expander_height,
         ),
-        Rect::new(
+        (
+            &mut right_bar,
             hole.right,
-            hole.top + style.right_top_expander_height,
             right_menu_width,
-            hole_height - style.right_top_expander_height - style.right_bottom_expander_height,
+            style.right_top_expander_height,
+            style.right_bottom_expander_height,
         ),
-        // Top and bottom
-        Rect::new(center - top_width / 2.0, hole.top, top_width, top_height),
-        Rect::new(
-            center - bottom_width / 2.0,
-            hole.bottom - bottom_height,
-            bottom_width,
-            bottom_height,
+    ] {
+        let (mut top, mut bottom) = (hole.top + top_space, hole.bottom - bottom_space);
+        if width <= 0.0 || bottom <= top {
+            continue;
+        }
+        let (at_top, at_bottom) = (top_space <= 0.0, bottom_space <= 0.0);
+        if at_top {
+            top = side_ends.0;
+        }
+        if at_bottom {
+            bottom = side_ends.1;
+        }
+        let mut span = (top, bottom);
+        if let Some(bar) = bar {
+            let anchor = match (at_top, at_bottom) {
+                (true, false) => top,
+                (false, true) => bottom,
+                _ => (top + bottom) / 2.0,
+            };
+            span = bar.grow(span, anchor, width);
+            bar.notches.push(span);
+        }
+        rects.push(Rect::new(x, span.0, width, span.1 - span.0));
+    }
+
+    // Top and bottom menus
+    for (bar, size, offset, is_top) in [
+        (
+            &mut top_bar,
+            style.top_revealer_size,
+            style.top_menu_offset,
+            true,
         ),
-        // Corners
-        Rect::new(hole.left, hole.top, top_left_width, top_left_height),
-        Rect::new(
-            hole.right - top_right_width,
-            hole.top,
-            top_right_width,
-            top_right_height,
+        (
+            &mut bottom_bar,
+            style.bottom_revealer_size,
+            style.bottom_menu_offset,
+            false,
         ),
-        Rect::new(
-            hole.left,
-            hole.bottom - bottom_left_height,
-            bottom_left_width,
-            bottom_left_height,
-        ),
-        Rect::new(
-            hole.right - bottom_right_width,
-            hole.bottom - bottom_right_height,
-            bottom_right_width,
-            bottom_right_height,
-        ),
-    ];
-    rects.extend(menus.into_iter().filter(|menu| !menu.is_empty()));
+    ] {
+        let (width, height) = size;
+        if width <= 0.0 || height <= 0.0 {
+            continue;
+        }
+        let center = center_menu_x(style, &hole) + offset;
+        let mut span = (center - width / 2.0, center + width / 2.0);
+        if let Some(bar) = bar {
+            span = bar.grow(span, center, height);
+            bar.notches.push(span);
+        }
+        let y = if is_top {
+            hole.top
+        } else {
+            hole.bottom - height
+        };
+        rects.push(Rect::new(span.0, y, span.1 - span.0, height));
+    }
+
+    // Corner menus.  These grow in both directions by themselves.
+    for (size, is_left, is_top) in [
+        (style.top_left_revealer_size, true, true),
+        (style.top_right_revealer_size, false, true),
+        (style.bottom_left_revealer_size, true, false),
+        (style.bottom_right_revealer_size, false, false),
+    ] {
+        let (width, height) = size;
+        if width <= 0.0 || height <= 0.0 {
+            continue;
+        }
+        let x = if is_left {
+            hole.left
+        } else {
+            hole.right - width
+        };
+        let y = if is_top {
+            hole.top
+        } else {
+            hole.bottom - height
+        };
+        rects.push(Rect::new(x, y, width, height));
+
+        let bar = if is_top {
+            &mut top_bar
+        } else {
+            &mut bottom_bar
+        };
+        if let Some(bar) = bar {
+            bar.notches.push((x, x + width));
+        }
+        let bar = if is_left {
+            &mut left_bar
+        } else {
+            &mut right_bar
+        };
+        if let Some(bar) = bar {
+            bar.notches.push(if is_top {
+                (side_ends.0, y + height)
+            } else {
+                (y, side_ends.1)
+            });
+        }
+    }
+
+    for bar in [top_bar, bottom_bar, left_bar, right_bar]
+        .into_iter()
+        .flatten()
+    {
+        rects.extend(bar.solid_rects(style, window_width, window_height));
+    }
     rects
 }
 
@@ -664,18 +880,58 @@ fn trace_rounded_polygon(cr: &Context, vertices: &[(f64, f64)], max_radius: f64)
     cr.close_path();
 }
 
+/// Paint the frame's background and the border around the hole.
+fn paint_frame(cr: &Context, style: &FrameStyle, solids: &[Rect], width: f64, height: f64) {
+    let hole = hole_rect(style, width, height);
+    let border_radius = style.border_radius.clamp(
+        0.0,
+        (hole.right - hole.left).min(hole.bottom - hole.top) / 2.0,
+    );
+    let polygons = trace_open_area(solids, width, height);
+
+    // 1) Paint full background
+    cr.set_operator(Operator::Over);
+    let (bg_r, bg_g, bg_b, bg_a) = style.background_rgba;
+    cr.set_source_rgba(bg_r, bg_g, bg_b, bg_a);
+    cr.rectangle(0.0, 0.0, width, height);
+    let _ = cr.fill();
+
+    // 2) Clear the hole
+    cr.set_operator(Operator::Clear);
+    trace_hole(cr, &polygons, border_radius);
+    let _ = cr.fill();
+
+    // 3) Border
+    let (border_r, border_g, border_b, border_a) = style.border_rgba;
+    if style.border_width > 0.0 && border_a > 0.0 {
+        cr.set_operator(Operator::Over);
+        trace_hole(cr, &polygons, border_radius);
+        cr.clip();
+        trace_hole(cr, &polygons, border_radius);
+        cr.set_source_rgba(border_r, border_g, border_b, border_a);
+        cr.set_line_width(style.border_width * 2.0);
+        cr.set_line_join(LineJoin::Round);
+        cr.set_line_cap(LineCap::Round);
+        let _ = cr.stroke();
+        cr.reset_clip();
+    }
+}
+
 // --- Subclass internals ---
 
 mod imp {
     use super::*;
+
+    type SectionWidgets = [glib::WeakRef<gtk::Widget>; 3];
 
     #[derive(Debug, Default)]
     pub struct FrameDrawWidget {
         pub(super) style: RefCell<FrameStyle>,
         pub(super) resolved_style: RefCell<Option<FrameStyle>>,
         pub(super) css_hash: Cell<u64>,
-        /// The section widgets of each bar that is split up.
-        pub(super) bar_sections: RefCell<HashMap<Edge, [glib::WeakRef<gtk::Widget>; 3]>>,
+        /// The section widgets of each bar that is split up, and whether the space
+        /// between them lets input through.
+        pub(super) bar_sections: RefCell<HashMap<Edge, (SectionWidgets, bool)>>,
     }
 
     #[object_subclass]
@@ -739,49 +995,18 @@ mod imp {
 
             let style = self.get_resolved_style();
 
-            let solids = solid_rects(&style, self.bar_sections(), total_width, total_height);
+            let solids = solid_rects(&style, self.bar_sections(false), total_width, total_height);
 
             if style.draw_frame {
-                let hole = hole_rect(&style, total_width, total_height);
-                let border_radius = style.border_radius.clamp(
-                    0.0,
-                    (hole.right - hole.left).min(hole.bottom - hole.top) / 2.0,
-                );
-                let polygons = trace_open_area(&solids, total_width, total_height);
-
                 let bounds =
                     gtk::graphene::Rect::new(0.0, 0.0, total_width as f32, total_height as f32);
                 let cr = snapshot.append_cairo(&bounds);
-
-                // 1) Paint full background
-                cr.set_operator(Operator::Over);
-                let (bg_r, bg_g, bg_b, bg_a) = style.background_rgba;
-                cr.set_source_rgba(bg_r, bg_g, bg_b, bg_a);
-                cr.rectangle(0.0, 0.0, total_width, total_height);
-                let _ = cr.fill();
-
-                // 2) Clear the hole
-                cr.set_operator(Operator::Clear);
-                trace_hole(&cr, &polygons, border_radius);
-                let _ = cr.fill();
-
-                // 3) Border
-                let (border_r, border_g, border_b, border_a) = style.border_rgba;
-                if style.border_width > 0.0 && border_a > 0.0 {
-                    cr.set_operator(Operator::Over);
-                    trace_hole(&cr, &polygons, border_radius);
-                    cr.clip();
-                    trace_hole(&cr, &polygons, border_radius);
-                    cr.set_source_rgba(border_r, border_g, border_b, border_a);
-                    cr.set_line_width(style.border_width * 2.0);
-                    cr.set_line_join(LineJoin::Round);
-                    cr.set_line_cap(LineCap::Round);
-                    let _ = cr.stroke();
-                    cr.reset_clip();
-                }
+                paint_frame(&cr, &style, &solids, total_width, total_height);
             }
 
-            self.update_input_region(&solids, style.border_width);
+            let input_solids =
+                solid_rects(&style, self.bar_sections(true), total_width, total_height);
+            self.update_input_region(&input_solids, style.border_width);
         }
     }
 
@@ -813,11 +1038,17 @@ mod imp {
         }
 
         /// Where the sections are right now.  Hidden ones are left out.
-        fn bar_sections(&self) -> BarSections {
+        ///
+        /// With `for_input`, bars that don't let input through count as solid.
+        fn bar_sections(&self, for_input: bool) -> BarSections {
             let widget = self.obj();
             let sections = self.bar_sections.borrow();
             let rects = |edge: Edge| {
-                sections.get(&edge).map(|sections| {
+                let (sections, open_gaps) = sections.get(&edge)?;
+                if for_input && !open_gaps {
+                    return None;
+                }
+                Some(
                     sections
                         .iter()
                         .filter_map(|section| section.upgrade())
@@ -832,8 +1063,8 @@ mod imp {
                             )
                         })
                         .filter(|rect| !rect.is_empty())
-                        .collect()
-                })
+                        .collect(),
+                )
             };
             BarSections {
                 top: rects(Edge::Top),
@@ -902,10 +1133,20 @@ impl FrameDrawWidget {
     }
 
     /// Split a bar up into its section widgets, or make it solid again with `None`.
-    pub fn set_bar_sections(&self, edge: Edge, sections: Option<[gtk::Widget; 3]>) {
+    ///
+    /// `open_gaps` is whether the space between the sections lets input through.
+    pub fn set_bar_sections(
+        &self,
+        edge: Edge,
+        sections: Option<[gtk::Widget; 3]>,
+        open_gaps: bool,
+    ) {
         let mut bars = self.imp().bar_sections.borrow_mut();
         match sections {
-            Some(sections) => bars.insert(edge, sections.map(|section| section.downgrade())),
+            Some(sections) => bars.insert(
+                edge,
+                (sections.map(|section| section.downgrade()), open_gaps),
+            ),
             None => bars.remove(&edge),
         };
         drop(bars);
@@ -1099,6 +1340,95 @@ mod tests {
         // The other bars are still solid.
         assert!(covered(100.0, 500.0));
         assert!(covered(1000.0, 970.0));
+    }
+
+    fn covered(solids: &[Rect], x: f64, y: f64) -> bool {
+        solids.iter().any(|r| r.contains(x, y))
+    }
+
+    /// 40px top bar with notches at the left end and in the center.
+    fn notched_top() -> BarSections {
+        BarSections {
+            top: Some(vec![
+                Rect::new(0.0, 0.0, 200.0, 40.0),
+                Rect::new(900.0, 0.0, 200.0, 40.0),
+            ]),
+            ..Default::default()
+        }
+    }
+
+    /// The center notch widens with the menu until it has the menu's full width.
+    #[test]
+    fn notch_grows_into_menu() {
+        let solids = |height: f64| {
+            let style = FrameStyle {
+                top_revealer_size: (600.0, height),
+                ..base_style()
+            };
+            solid_rects(&style, notched_top(), WINDOW.0, WINDOW.1)
+        };
+        // Halfway from the notch's 900..1100 to the menu's 700..1300 is 800..1200.
+        let half = solids(20.0);
+        for y in [20.0, 50.0] {
+            assert!(covered(&half, 801.0, y) && covered(&half, 1199.0, y));
+            assert!(!covered(&half, 799.0, y) && !covered(&half, 1201.0, y));
+        }
+        let open = solids(400.0);
+        for y in [20.0, 300.0] {
+            assert!(covered(&open, 701.0, y) && covered(&open, 1299.0, y));
+            assert!(!covered(&open, 699.0, y) && !covered(&open, 1301.0, y));
+        }
+    }
+
+    /// Opening any menu must not leave a hole in the bars behind it.
+    #[test]
+    fn menus_fill_split_bars_behind_them() {
+        let sections = || BarSections {
+            top: Some(vec![]),
+            bottom: Some(vec![]),
+            left: Some(vec![]),
+            right: Some(vec![]),
+        };
+        let corner = FrameStyle {
+            top_left_revealer_size: (300.0, 200.0),
+            ..base_style()
+        };
+        let solids = solid_rects(&corner, sections(), WINDOW.0, WINDOW.1);
+        assert!(covered(&solids, 600.0, 20.0));
+        assert!(covered(&solids, 250.0, 150.0));
+        assert!(!covered(&solids, 250.0, 300.0));
+
+        // A full-height side menu reaches both ends.
+        let side = FrameStyle {
+            left_expander_width: 400.0,
+            ..base_style()
+        };
+        let solids = solid_rects(&side, sections(), WINDOW.0, WINDOW.1);
+        for y in [20.0, 500.0, 980.0] {
+            assert!(covered(&solids, 50.0, y) && covered(&solids, 300.0, y));
+        }
+    }
+
+    /// Gaps too narrow for two rounded corners are filled in, the narrower the more.
+    #[test]
+    fn narrow_gaps_close_gradually() {
+        let depth_at_gap = |gap: f64| {
+            let sections = BarSections {
+                top: Some(vec![
+                    Rect::new(600.0, 0.0, 200.0, 40.0),
+                    Rect::new(800.0 + gap, 0.0, 200.0, 40.0),
+                ]),
+                ..Default::default()
+            };
+            solid_rects(&base_style(), sections, WINDOW.0, WINDOW.1)
+                .iter()
+                .filter(|r| r.contains(800.0 + gap / 2.0, 1.0))
+                .map(|r| r.bottom)
+                .fold(0.0, f64::max)
+        };
+        assert_eq!(depth_at_gap(100.0), 8.0);
+        assert_eq!(depth_at_gap(24.0), 24.0);
+        assert!(depth_at_gap(1.0) > 39.0);
     }
 
     #[test]

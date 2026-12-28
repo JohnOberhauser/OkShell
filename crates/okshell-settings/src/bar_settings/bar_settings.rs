@@ -17,6 +17,7 @@ pub(crate) struct BarSettingsModel {
     enable_frame: bool,
     outer_gap: i32,
     inner_gap: i32,
+    edge_thickness: i32,
     chips: FactoryVecDeque<MonitorChipModel>,
     available_monitors: Vec<String>,
     selected_monitors: Vec<String>,
@@ -34,8 +35,10 @@ pub(crate) enum BarSettingsInput {
     EnableFrameChanged(bool),
     OuterGapChanged(i32),
     InnerGapChanged(i32),
+    EdgeThicknessChanged(i32),
     OuterGapEffect(i32),
     InnerGapEffect(i32),
+    EdgeThicknessEffect(i32),
     AddMonitor(String),
     RemoveMonitor(DynamicIndex),
     AvailableMonitorsChanged(Vec<String>),
@@ -209,6 +212,46 @@ impl Component for BarSettingsModel {
                                 add_css_class: "settings-row",
                                 set_orientation: gtk::Orientation::Horizontal,
                                 set_spacing: 16,
+                                #[watch]
+                                set_sensitive: model.enable_frame,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_hexpand: true,
+                                    set_valign: gtk::Align::Center,
+
+                                    gtk::Label {
+                                        set_css_classes: &["label-medium", "settings-row-title"],
+                                        set_label: &t!("bar-edge-thickness"),
+                                        set_halign: gtk::Align::Start,
+                                    },
+                                    gtk::Label {
+                                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                                        set_label: &t!("bar-edge-thickness-description"),
+                                        set_halign: gtk::Align::Start,
+                                        set_xalign: 0.0,
+                                        set_wrap: true,
+                                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                                    },
+                                },
+
+                                gtk::SpinButton {
+                                    set_valign: gtk::Align::Center,
+                                    set_range: (0.0, 100.0),
+                                    set_increments: (1.0, 4.0),
+                                    #[watch]
+                                    #[block_signal(edge_thickness_handler)]
+                                    set_value: model.edge_thickness as f64,
+                                    connect_value_changed[sender] => move |s| {
+                                        sender.input(BarSettingsInput::EdgeThicknessChanged(s.value() as i32));
+                                    } @edge_thickness_handler,
+                                },
+                            },
+
+                            gtk::Box {
+                                add_css_class: "settings-row",
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_spacing: 16,
 
                                 gtk::Box {
                                     set_orientation: gtk::Orientation::Vertical,
@@ -304,6 +347,17 @@ impl Component for BarSettingsModel {
 
         let sender_clone = sender.clone();
         effects.push(move |_| {
+            let thickness = config_manager()
+                .config()
+                .bars()
+                .frame()
+                .edge_thickness()
+                .get();
+            sender_clone.input(BarSettingsInput::EdgeThicknessEffect(thickness));
+        });
+
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
             let config = config_manager().config();
             let monitors = config.bars().frame().monitor_filter().get();
             sender_clone.input(BarSettingsInput::SelectedMonitorsChanged(monitors));
@@ -336,6 +390,7 @@ impl Component for BarSettingsModel {
             enable_frame: false,
             outer_gap: 0,
             inner_gap: 0,
+            edge_thickness: 0,
             chips,
             available_monitors: Vec::new(),
             selected_monitors: Vec::new(),
@@ -415,11 +470,20 @@ impl Component for BarSettingsModel {
                     config.bars.frame.inner_gap = gap;
                 });
             }
+            BarSettingsInput::EdgeThicknessChanged(thickness) => {
+                self.edge_thickness = thickness;
+                config_manager().update_config(|config| {
+                    config.bars.frame.edge_thickness = thickness;
+                });
+            }
             BarSettingsInput::OuterGapEffect(gap) => {
                 self.outer_gap = gap;
             }
             BarSettingsInput::InnerGapEffect(gap) => {
                 self.inner_gap = gap;
+            }
+            BarSettingsInput::EdgeThicknessEffect(thickness) => {
+                self.edge_thickness = thickness;
             }
             BarSettingsInput::AddMonitor(name) => {
                 if !self.selected_monitors.contains(&name) {

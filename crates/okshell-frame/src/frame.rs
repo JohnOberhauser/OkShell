@@ -78,6 +78,11 @@ pub struct Frame {
     media_menu: Controller<MenuModel>,
     screenshare_menu: Controller<MenuModel>,
     bar_visibility: BarVisibility,
+    draw_frame: bool,
+    top_split: bool,
+    bottom_split: bool,
+    left_bar_width: i32,
+    right_bar_width: i32,
     _effects: EffectScope,
 }
 
@@ -113,7 +118,13 @@ pub enum FrameInput {
     BarRevealAll(bool),
     BarHideAll(bool),
     BarVisibilityChanged(Edge, bool),
-    BarOpenGapsChanged(Edge, bool),
+    BarSectionsChanged {
+        edge: Edge,
+        split: bool,
+        open_gaps: bool,
+    },
+    BarWidthChanged(Edge, i32),
+    SetEdgeThickness(i32),
 }
 
 #[derive(Debug)]
@@ -569,6 +580,14 @@ impl Component for Frame {
         let sender_clone = sender.clone();
         effects.push(move |_| {
             let config = config.clone();
+            let thickness = config.bars().frame().edge_thickness().get();
+            sender_clone.input(FrameInput::SetEdgeThickness(thickness));
+        });
+
+        let config = base_config.clone();
+        let sender_clone = sender.clone();
+        effects.push(move |_| {
+            let config = config.clone();
             let expansion_type = config.menus().left_menu_expansion_type().get();
             sender_clone.input(FrameInput::SetLeftMenuExpansionType(expansion_type));
         });
@@ -695,12 +714,17 @@ impl Component for Frame {
             media_menu,
             screenshare_menu,
             bar_visibility: BarVisibility::default(),
+            draw_frame: untracked_config.bars.frame.enable_frame,
+            top_split: false,
+            bottom_split: false,
+            left_bar_width: 0,
+            right_bar_width: 0,
             _effects: effects,
         };
 
         let widgets = view_output!();
 
-        model.attach_resize_listeners(&widgets);
+        model.attach_resize_listeners(&widgets, &sender);
 
         ComponentParts { model, widgets }
     }
@@ -714,6 +738,7 @@ impl Component for Frame {
     ) {
         match message {
             FrameInput::SetDrawFrame(draw_frame) => {
+                self.draw_frame = draw_frame;
                 widgets
                     .frame_draw_widget
                     .update_style(|s| s.draw_frame = draw_frame);
@@ -722,6 +747,7 @@ impl Component for Frame {
                 } else {
                     root.add_css_class("frame-hidden");
                 }
+                self.align_center_menus(widgets);
             }
             FrameInput::QueueFrameRedraw => {
                 widgets.frame_draw_widget.queue_draw();
@@ -1021,13 +1047,38 @@ impl Component for Frame {
                         .emit(FrameSpacerInput::SetRevealed(false));
                 }
             }
-            FrameInput::BarOpenGapsChanged(edge, open) => {
-                let sections = if open {
+            FrameInput::SetEdgeThickness(thickness) => {
+                widgets
+                    .frame_draw_widget
+                    .update_style(|s| s.edge_thickness = thickness.max(0) as f64);
+            }
+            FrameInput::BarSectionsChanged {
+                edge,
+                split,
+                open_gaps,
+            } => {
+                let sections = if split {
                     self.bar(edge).map(Self::bar_sections)
                 } else {
                     None
                 };
-                widgets.frame_draw_widget.set_bar_sections(edge, sections);
+                widgets
+                    .frame_draw_widget
+                    .set_bar_sections(edge, sections, open_gaps);
+                match edge {
+                    Edge::Top => self.top_split = split,
+                    Edge::Bottom => self.bottom_split = split,
+                    _ => {}
+                }
+                self.align_center_menus(widgets);
+            }
+            FrameInput::BarWidthChanged(edge, width) => {
+                if edge == Edge::Left {
+                    self.left_bar_width = width;
+                } else {
+                    self.right_bar_width = width;
+                }
+                self.align_center_menus(widgets);
             }
             FrameInput::BarVisibilityChanged(edge, visible) => {
                 match edge {
@@ -1047,6 +1098,34 @@ impl Component for Frame {
 }
 
 impl Frame {
+    /// Line the top and bottom center menus up with the center notch.
+    ///
+    /// The menus are centered between the side bars, but the notch is centered on the screen, so
+    /// side bars of different widths would leave them out of line.
+    fn align_center_menus(&self, widgets: &FrameWidgets) {
+        let offset = |split: bool| {
+            if split && self.draw_frame {
+                self.right_bar_width - self.left_bar_width
+            } else {
+                0
+            }
+        };
+        // A margin on one side moves the centered menu by half of it.
+        let align = |container: &BoxWithResize, difference: i32| {
+            container.set_margin_start(difference.max(0));
+            container.set_margin_end((-difference).max(0));
+        };
+        let top = offset(self.top_split);
+        let bottom = offset(self.bottom_split);
+        align(&widgets.top_revealer_container, top);
+        align(&widgets.bottom_revealer_container, bottom);
+        // The drawing has to match the layout.
+        widgets.frame_draw_widget.update_style(|s| {
+            s.top_menu_offset = top as f64 / 2.0;
+            s.bottom_menu_offset = bottom as f64 / 2.0;
+        });
+    }
+
     fn bar(&self, edge: Edge) -> Option<&Controller<BarModel>> {
         match edge {
             Edge::Top => Some(&self.top_bar),
@@ -1227,8 +1306,8 @@ impl Frame {
 
     // Can't use sender for this.  Must queue redraw in the callback.  Otherwise, there is a slight
     // delay and the frame isn't draw immediately.
-    fn attach_resize_listeners(&self, widgets: &FrameWidgets) {
-        // The sections can change size without the bar itself changing.
+    fn attach_resize_listeners(&self, widgets: &FrameWidgets, sender: &ComponentSender<Self>) {
+        // The sections can change size, appear or disappear without the bar itself changing.
         for bar in [
             &self.top_bar,
             &self.bottom_bar,
@@ -1241,6 +1320,10 @@ impl Frame {
                     frame_widget.queue_draw();
                     None
                 });
+                let frame_widget = widgets.frame_draw_widget.clone();
+                section.connect_map(move |_| frame_widget.queue_draw());
+                let frame_widget = widgets.frame_draw_widget.clone();
+                section.connect_unmap(move |_| frame_widget.queue_draw());
             }
         }
 
@@ -1277,11 +1360,13 @@ impl Frame {
             },
         );
         let left_sender = self.left_spacer.sender().clone();
+        let frame_sender = sender.input_sender().clone();
         widgets
             .left_bar_container
             .connect_local("resized", false, move |values| {
                 let width = values[1].get::<i32>().expect("width i32");
                 let _ = left_sender.send(FrameSpacerInput::WidthUpdated(width));
+                let _ = frame_sender.send(FrameInput::BarWidthChanged(Edge::Left, width));
                 None
             });
 
@@ -1296,11 +1381,13 @@ impl Frame {
             },
         );
         let right_sender = self.right_spacer.sender().clone();
+        let frame_sender = sender.input_sender().clone();
         widgets
             .right_bar_container
             .connect_local("resized", false, move |values| {
                 let width = values[1].get::<i32>().expect("width i32");
                 let _ = right_sender.send(FrameSpacerInput::WidthUpdated(width));
+                let _ = frame_sender.send(FrameInput::BarWidthChanged(Edge::Right, width));
                 None
             });
 
@@ -1537,7 +1624,11 @@ impl Frame {
                 BarOutput::VisibilityChanged(visible) => {
                     FrameInput::BarVisibilityChanged(edge, visible)
                 }
-                BarOutput::OpenGapsChanged(open) => FrameInput::BarOpenGapsChanged(edge, open),
+                BarOutput::SectionsChanged { split, open_gaps } => FrameInput::BarSectionsChanged {
+                    edge,
+                    split,
+                    open_gaps,
+                },
             })
     }
 

@@ -99,7 +99,8 @@ pub(crate) struct BarModel {
     hover_strip_width: i32,
     hover_strip_height: i32,
     reported_visible: Option<bool>,
-    reported_open_gaps: bool,
+    /// Whether the bar is split, and whether its gaps are open.
+    reported_sections: (bool, bool),
     _effects: EffectScope,
 }
 
@@ -141,9 +142,13 @@ pub(crate) enum BarOutput {
     CloseMenu,
     /// The bar started or stopped showing (has content and is revealed).
     VisibilityChanged(bool),
-    /// Whether the space between the bar's sections should let input through to
-    /// whatever is behind it.
-    OpenGapsChanged(bool),
+    SectionsChanged {
+        /// The bar is split up into its sections.
+        split: bool,
+        /// The space between the sections should let input through to whatever is
+        /// behind it.
+        open_gaps: bool,
+    },
 }
 
 pub(crate) struct BarInit {
@@ -192,7 +197,7 @@ impl Component for BarModel {
                 gtk::CenterBox {
                     set_css_classes: &["bar", model.css_class.as_str()],
                     #[watch]
-                    set_class_active: ("bar-sections", model.has_islands()),
+                    set_class_active: ("bar-sections", model.is_split()),
                     #[watch]
                     set_visible: !model.is_empty(),
                     #[watch]
@@ -508,7 +513,7 @@ impl Component for BarModel {
             hover_strip_width,
             hover_strip_height,
             reported_visible: None,
-            reported_open_gaps: false,
+            reported_sections: (false, false),
             _effects: effects,
         };
 
@@ -596,11 +601,12 @@ impl Component for BarModel {
         }
 
         // A bar that is only shown while hovered keeps its gaps closed. Otherwise the pointer
-        // would leave the bar on its way to an island, and the bar would hide.
-        let open_gaps = self.has_islands() && self.revealed;
-        if self.reported_open_gaps != open_gaps {
-            self.reported_open_gaps = open_gaps;
-            let _ = sender.output(BarOutput::OpenGapsChanged(open_gaps));
+        // would leave the bar on its way to a section, and the bar would hide.
+        let split = self.is_split();
+        let open_gaps = split && self.revealed;
+        if self.reported_sections != (split, open_gaps) {
+            self.reported_sections = (split, open_gaps);
+            let _ = sender.output(BarOutput::SectionsChanged { split, open_gaps });
         }
 
         self.update_sections(widgets);
@@ -633,26 +639,26 @@ impl BarModel {
             && self.min_height == 0
     }
 
-    /// Each section is drawn as its own card instead of the whole bar.
-    fn has_islands(&self) -> bool {
-        self.floating && self.style == BarStyle::Sections
+    /// Each section is drawn separately: as a notch in the frame, or as an island without it.
+    fn is_split(&self) -> bool {
+        self.style == BarStyle::Sections
     }
 
     fn update_sections(&self, widgets: &BarModelWidgets) {
-        let islands = self.has_islands();
+        let split = self.is_split();
 
-        // An island without anything to show would be an empty card.
+        // A section without anything to show would be an empty island or notch.
         for section in [
             &widgets.start_container,
             &widgets.center_container,
             &widgets.end_container,
         ] {
-            section.set_visible(!islands || has_visible_content(section));
+            section.set_visible(!split || has_visible_content(section));
         }
 
-        // Keeps the islands apart when the bar is full. The margins are the same on both sides,
+        // Keeps the islands apart when the bar is full. Notches just merge. The margins are the same on both sides,
         // so the center island stays centered.
-        let gap = if islands { self.gap } else { 0 };
+        let gap = if split && self.floating { self.gap } else { 0 };
         let center = &widgets.center_container;
         if self.orientation == Orientation::Horizontal {
             center.set_margin_start(gap);

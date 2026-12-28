@@ -13,6 +13,9 @@ pub struct Frame {
     /// Space in pixels between the bars and the menus. Only used when the
     /// frame isn't drawn.
     pub inner_gap: i32,
+    /// Thickness in pixels of the frame between the notches of a bar with the
+    /// Sections style. Only used when the frame is drawn.
+    pub edge_thickness: i32,
 }
 
 impl Default for Frame {
@@ -22,6 +25,7 @@ impl Default for Frame {
             monitor_filter: vec![],
             outer_gap: 8,
             inner_gap: 8,
+            edge_thickness: 8,
         }
     }
 }
