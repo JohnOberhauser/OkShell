@@ -1,4 +1,5 @@
 use crate::bars::click_actions::connect_click_actions;
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_common::rotated_bin::{RotatedBin, Rotation};
 use okshell_config::schema::bars::{MediaClickAction, MediaInfoConfig, VerticalTextDirection};
 use okshell_utils::launch::run_shell_command;
@@ -20,10 +21,14 @@ pub(crate) struct MediaInfoModel {
     show_artist: bool,
     title: Marquee,
     artist: Marquee,
+    toggle: SlideToggle,
 }
 
 #[derive(Debug)]
-pub(crate) enum MediaInfoInput {}
+pub(crate) enum MediaInfoInput {
+    /// The widget has finished sliding shut.
+    Closed,
+}
 
 #[derive(Debug)]
 pub(crate) enum MediaInfoOutput {
@@ -49,21 +54,21 @@ impl Component for MediaInfoModel {
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "media-info-bar-widget",
-            set_hexpand: orientation == gtk::Orientation::Vertical,
-            set_vexpand: orientation == gtk::Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-            #[watch]
-            set_visible: model.player.is_some(),
+        gtk::Revealer {
+            gtk::Box {
+                add_css_class: "media-info-bar-widget",
+                set_hexpand: orientation == gtk::Orientation::Vertical,
+                set_vexpand: orientation == gtk::Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
 
-            #[name="button"]
-            gtk::Button {
-                set_css_classes: &["ok-button-surface", "ok-bar-widget"],
+                #[name="button"]
+                gtk::Button {
+                    set_css_classes: &["ok-button-surface", "ok-bar-widget"],
 
-                #[local_ref]
-                bin -> RotatedBin {},
+                    #[local_ref]
+                    bin -> RotatedBin {},
+                },
             },
         }
     }
@@ -123,11 +128,20 @@ impl Component for MediaInfoModel {
 
         spawn_active_player_watcher(&sender, false, MediaInfoCommandOutput::Player);
 
+        let toggle = SlideToggle::new(&root, orientation);
+        let input = sender.input_sender().clone();
+        root.connect_visible_notify(move |root| {
+            if !root.get_visible() {
+                let _ = input.send(MediaInfoInput::Closed);
+            }
+        });
+
         let model = MediaInfoModel {
             player: None,
             show_artist: config.show_artist,
             title,
             artist,
+            toggle,
         };
 
         let widgets = view_output!();
@@ -154,6 +168,17 @@ impl Component for MediaInfoModel {
         ComponentParts { model, widgets }
     }
 
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+        match message {
+            // Long text would keep scrolling while hidden.
+            MediaInfoInput::Closed => {
+                if self.player.is_none() {
+                    self.set_text("", "");
+                }
+            }
+        }
+    }
+
     fn update_cmd_with_view(
         &mut self,
         widgets: &mut Self::Widgets,
@@ -165,6 +190,7 @@ impl Component for MediaInfoModel {
             MediaInfoCommandOutput::Player(ActivePlayerEvent::ActivePlayerChanged(player)) => {
                 self.player = player;
                 self.read_metadata();
+                self.toggle.set_shown(self.player.is_some());
             }
             MediaInfoCommandOutput::Player(ActivePlayerEvent::Player(event)) => match event {
                 PlayerEvent::MetadataChanged => self.read_metadata(),
@@ -181,24 +207,26 @@ impl Component for MediaInfoModel {
 
 impl MediaInfoModel {
     fn read_metadata(&mut self) {
-        let (title, artist) = match &self.player {
-            Some(player) => {
-                let title = player.metadata.title.get();
-                // Some players leave the title empty between tracks or for
-                // streams; show which player it is rather than nothing.
-                let title = if title.trim().is_empty() {
-                    player.identity.get()
-                } else {
-                    title
-                };
-                (title, player.metadata.artist.get())
-            }
-            None => (String::new(), String::new()),
+        // Without a player the old text stays, so it's still there while the widget slides shut.
+        let Some(player) = &self.player else {
+            return;
         };
+        let title = player.metadata.title.get();
+        // Some players leave the title empty between tracks or for
+        // streams; show which player it is rather than nothing.
+        let title = if title.trim().is_empty() {
+            player.identity.get()
+        } else {
+            title
+        };
+        let artist = player.metadata.artist.get();
+        self.set_text(&title, &artist);
+    }
 
+    fn set_text(&self, title: &str, artist: &str) {
         // Changed text starts over from the beginning; unchanged text keeps going.
-        self.title.set_text(&title);
-        self.artist.set_text(&artist);
+        self.title.set_text(title);
+        self.artist.set_text(artist);
         self.artist
             .widget()
             .set_visible(self.show_artist && !artist.trim().is_empty());

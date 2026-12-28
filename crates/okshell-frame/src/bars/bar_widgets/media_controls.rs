@@ -1,3 +1,4 @@
+use crate::common_widgets::slide_toggle::SlideToggle;
 use okshell_config::schema::bars::{MediaControlButton, MediaControlsConfig};
 use okshell_utils::media::{
     ActivePlayerEvent, PlayerEvent, loop_icon, next_loop_mode, next_playback_state,
@@ -16,6 +17,7 @@ pub(crate) struct MediaControlsModel {
     playback_state: PlaybackState,
     shuffle_mode: ShuffleMode,
     loop_mode: LoopMode,
+    toggle: SlideToggle,
 }
 
 struct ControlButton {
@@ -51,15 +53,16 @@ impl Component for MediaControlsModel {
 
     view! {
         #[root]
-        gtk::Box {
-            add_css_class: "media-controls-bar-widget",
-            set_orientation: orientation,
-            set_hexpand: orientation == gtk::Orientation::Vertical,
-            set_vexpand: orientation == gtk::Orientation::Horizontal,
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-            #[watch]
-            set_visible: model.player.is_some(),
+        gtk::Revealer {
+            #[name = "button_box"]
+            gtk::Box {
+                add_css_class: "media-controls-bar-widget",
+                set_orientation: orientation,
+                set_hexpand: orientation == gtk::Orientation::Vertical,
+                set_vexpand: orientation == gtk::Orientation::Horizontal,
+                set_halign: gtk::Align::Center,
+                set_valign: gtk::Align::Center,
+            },
         }
     }
 
@@ -93,7 +96,6 @@ impl Component for MediaControlsModel {
                     .build();
                 let input = sender.input_sender().clone();
                 button.connect_clicked(move |_| input.emit(MediaControlsInput::Clicked(kind)));
-                root.append(&button);
                 ControlButton {
                     kind,
                     button,
@@ -110,10 +112,15 @@ impl Component for MediaControlsModel {
             playback_state: PlaybackState::Stopped,
             shuffle_mode: ShuffleMode::Unsupported,
             loop_mode: LoopMode::Unsupported,
+            toggle: SlideToggle::new(&root, orientation),
         };
         model.refresh_buttons();
 
         let widgets = view_output!();
+
+        for control in &model.buttons {
+            widgets.button_box.append(&control.button);
+        }
 
         ComponentParts { model, widgets }
     }
@@ -143,6 +150,7 @@ impl Component for MediaControlsModel {
             MediaControlsCommandOutput::Player(ActivePlayerEvent::ActivePlayerChanged(player)) => {
                 self.player = player;
                 self.read_state();
+                self.toggle.set_shown(self.player.is_some());
             }
             MediaControlsCommandOutput::Player(ActivePlayerEvent::Player(event)) => match event {
                 // Not watched, but nothing to do if it ever arrives.
@@ -153,7 +161,10 @@ impl Component for MediaControlsModel {
                 | PlayerEvent::CapabilitiesChanged => self.read_state(),
             },
         }
-        self.refresh_buttons();
+        // Without a player the buttons keep their look while the widget slides shut.
+        if self.player.is_some() {
+            self.refresh_buttons();
+        }
         self.update_view(widgets, sender);
     }
 }

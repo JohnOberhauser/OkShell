@@ -480,14 +480,7 @@ impl Component for BarModel {
         let sender_clone = sender.clone();
         let bar_type = params.bar_type;
         effects.push(move |_| {
-            let bars = config_manager().config().bars();
-            let style = match bar_type {
-                BarType::Top => bars.top_bar().style().get(),
-                BarType::Bottom => bars.bottom_bar().style().get(),
-                BarType::Left => bars.left_bar().style().get(),
-                BarType::Right => bars.right_bar().style().get(),
-            };
-            sender_clone.input(BarInput::SetStyle(style));
+            sender_clone.input(BarInput::SetStyle(bar_style(bar_type)));
         });
 
         let model = BarModel {
@@ -611,6 +604,17 @@ impl Component for BarModel {
 
         self.update_sections(widgets);
         self.update_view(widgets, sender);
+    }
+}
+
+/// The configured style of a bar. Tracked, so effects rerun when it changes.
+pub(crate) fn bar_style(bar_type: BarType) -> BarStyle {
+    let bars = config_manager().config().bars();
+    match bar_type {
+        BarType::Top => bars.top_bar().style().get(),
+        BarType::Bottom => bars.bottom_bar().style().get(),
+        BarType::Left => bars.left_bar().style().get(),
+        BarType::Right => bars.right_bar().style().get(),
     }
 }
 
@@ -800,6 +804,7 @@ impl BarModel {
                 CavaModel::builder()
                     .launch(CavaInit {
                         orientation,
+                        bar_type,
                         config: config.clone(),
                     })
                     .detach(),

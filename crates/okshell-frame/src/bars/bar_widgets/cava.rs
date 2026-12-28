@@ -1,10 +1,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
+use crate::bars::bar::{BarType, bar_style};
+use crate::common_widgets::slide_toggle::SlideToggle;
 use futures::StreamExt;
-use okshell_config::schema::bars::{CavaConfig, CavaStyle};
+use okshell_common::scoped_effects::EffectScope;
+use okshell_config::schema::bars::{BarStyle, CavaConfig, CavaStyle};
 use relm4::gtk::prelude::*;
-use relm4::gtk::{cairo, gdk};
+use relm4::gtk::{cairo, gdk, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use tracing::{error, warn};
 use wayle_cava::{CavaService, InputMethod};
@@ -23,10 +27,48 @@ const DEFAULT_STROKE_WIDTH: f64 = 1.0;
 /// full amplitude. At the center line it is fully transparent.
 const CENTER_FADE: f64 = 0.35;
 
+/// How long it has to be silent before the widget hides, so it stays put between
+/// tracks.
+const HIDE_DELAY: Duration = Duration::from_secs(3);
+
 /// Settings not exposed in `CavaConfig`.
 const FRAMERATE: u32 = 30;
 const INPUT: InputMethod = InputMethod::PipeWire;
 const SOURCE: &str = "auto";
+
+/// Tracks whether there is sound, or there was within the last `HIDE_DELAY`.
+#[derive(Debug, Default)]
+struct Activity {
+    active: bool,
+    /// Identifies the running silence timeout, if any.
+    timeout: Option<u64>,
+    last_timeout: u64,
+}
+
+impl Activity {
+    /// Returns the id of a timeout to start, when it just became silent.
+    fn on_frame(&mut self, silent: bool) -> Option<u64> {
+        if !silent {
+            self.active = true;
+            self.timeout = None;
+            return None;
+        }
+        if !self.active || self.timeout.is_some() {
+            return None;
+        }
+        self.last_timeout += 1;
+        self.timeout = Some(self.last_timeout);
+        self.timeout
+    }
+
+    /// Timeouts that sound has interrupted are ignored.
+    fn on_timeout(&mut self, id: u64) {
+        if self.timeout == Some(id) {
+            self.timeout = None;
+            self.active = false;
+        }
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct CavaModel {
@@ -44,6 +86,12 @@ pub(crate) struct CavaModel {
     /// Whether the last frame had NaN or infinite values, so a run of bad
     /// frames is only logged once.
     bad_frame: bool,
+    activity: Activity,
+    /// Hide while silent. Only on bars with the Sections style, where the empty
+    /// space would stand out.
+    hide_when_silent: bool,
+    toggle: SlideToggle,
+    _effects: EffectScope,
 }
 
 #[derive(Debug, Clone)]
@@ -54,7 +102,10 @@ struct CavaBar {
 }
 
 #[derive(Debug)]
-pub(crate) enum CavaInput {}
+pub(crate) enum CavaInput {
+    SetHideWhenSilent(bool),
+    SilenceTimeout(u64),
+}
 
 #[derive(Debug)]
 pub(crate) enum CavaOutput {}
@@ -63,6 +114,7 @@ pub(crate) struct CavaInit {
     /// Orientation of the stack of bars. Horizontal lays the bars side by side
     /// and they grow vertically; vertical stacks them and they grow horizontally.
     pub(crate) orientation: gtk::Orientation,
+    pub(crate) bar_type: BarType,
     pub(crate) config: CavaConfig,
 }
 
@@ -80,40 +132,44 @@ impl Component for CavaModel {
 
     view! {
         #[root]
-        #[name = "root"]
-        gtk::Box {
-            set_css_classes: &["cava-bar-widget", "ok-bar-widget"],
+        gtk::Revealer {
             set_hexpand: false,
             set_vexpand: false,
 
-            // The bar's `.ok-bar-widget > *` padding lands on this box,
-            // not on each individual bar.
-            #[name = "bars"]
             gtk::Box {
-                add_css_class: "cava-bars",
-                set_orientation: model.orientation,
-                set_spacing: BAR_SPACING,
-                set_hexpand: true,
-                set_vexpand: true,
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-            },
+                set_css_classes: &["cava-bar-widget", "ok-bar-widget"],
+                set_hexpand: false,
+                set_vexpand: false,
 
-            #[name = "wave"]
-            gtk::DrawingArea {
-                add_css_class: "cava-waveform",
-                set_hexpand: true,
-                set_vexpand: true,
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-            },
+                // The bar's `.ok-bar-widget > *` padding lands on this box,
+                // not on each individual bar.
+                #[name = "bars"]
+                gtk::Box {
+                    add_css_class: "cava-bars",
+                    set_orientation: model.orientation,
+                    set_spacing: BAR_SPACING,
+                    set_hexpand: true,
+                    set_vexpand: true,
+                    set_halign: gtk::Align::Center,
+                    set_valign: gtk::Align::Center,
+                },
 
-            // Never shown. Exists so `--border-width` can be read back as a real
-            // computed border width; GTK has no API for custom properties.
-            #[name = "wave_stroke"]
-            gtk::Box {
-                add_css_class: "cava-waveform-stroke",
-                set_visible: false,
+                #[name = "wave"]
+                gtk::DrawingArea {
+                    add_css_class: "cava-waveform",
+                    set_hexpand: true,
+                    set_vexpand: true,
+                    set_halign: gtk::Align::Center,
+                    set_valign: gtk::Align::Center,
+                },
+
+                // Never shown. Exists so `--border-width` can be read back as a real
+                // computed border width; GTK has no API for custom properties.
+                #[name = "wave_stroke"]
+                gtk::Box {
+                    add_css_class: "cava-waveform-stroke",
+                    set_visible: false,
+                },
             },
         }
     }
@@ -124,6 +180,16 @@ impl Component for CavaModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let config = params.config;
+
+        let mut effects = EffectScope::new();
+        let sender_clone = sender.clone();
+        let bar_type = params.bar_type;
+        effects.push(move |_| {
+            let hide = bar_style(bar_type) == BarStyle::Sections;
+            sender_clone.input(CavaInput::SetHideWhenSilent(hide));
+        });
+
+        let toggle = SlideToggle::new(&root, params.orientation);
 
         let model = CavaModel {
             bar_width: config.bar_width as i32,
@@ -136,6 +202,10 @@ impl Component for CavaModel {
             wave_values: Rc::default(),
             fill_waveform: config.fill_waveform,
             bad_frame: false,
+            activity: Activity::default(),
+            hide_when_silent: true,
+            toggle,
+            _effects: effects,
         };
 
         let widgets = view_output!();
@@ -207,11 +277,19 @@ impl Component for CavaModel {
         ComponentParts { model, widgets }
     }
 
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+        match message {
+            CavaInput::SetHideWhenSilent(hide) => self.hide_when_silent = hide,
+            CavaInput::SilenceTimeout(id) => self.activity.on_timeout(id),
+        }
+        self.update_shown();
+    }
+
     fn update_cmd_with_view(
         &mut self,
         widgets: &mut Self::Widgets,
         message: Self::CommandOutput,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
@@ -223,6 +301,15 @@ impl Component for CavaModel {
                 self.bad_frame = bad_frame;
 
                 self.set_values(widgets, &values);
+
+                let silent = values.iter().all(|v| *v <= SILENCE_THRESHOLD);
+                if let Some(id) = self.activity.on_frame(silent) {
+                    let input = sender.input_sender().clone();
+                    glib::timeout_add_local_once(HIDE_DELAY, move || {
+                        let _ = input.send(CavaInput::SilenceTimeout(id));
+                    });
+                }
+                self.update_shown();
             }
         }
     }
@@ -414,6 +501,11 @@ fn smooth_through(cr: &cairo::Context, points: &[(f64, f64)]) {
 }
 
 impl CavaModel {
+    fn update_shown(&self) {
+        self.toggle
+            .set_shown(!self.hide_when_silent || self.activity.active);
+    }
+
     /// Bars move perpendicular to the direction they're stacked in.
     fn bar_orientation(&self) -> gtk::Orientation {
         match self.orientation {
@@ -540,6 +632,27 @@ impl CavaModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hides_only_after_uninterrupted_silence() {
+        let mut activity = Activity::default();
+        // Nothing to hide before the first sound.
+        assert_eq!(activity.on_frame(true), None);
+
+        activity.on_frame(false);
+        assert!(activity.active);
+        let first = activity.on_frame(true).unwrap();
+        // One timeout for the whole silence, not one per frame.
+        assert_eq!(activity.on_frame(true), None);
+
+        // Sound came back, so the first timeout doesn't count anymore.
+        activity.on_frame(false);
+        let second = activity.on_frame(true).unwrap();
+        activity.on_timeout(first);
+        assert!(activity.active);
+        activity.on_timeout(second);
+        assert!(!activity.active);
+    }
 
     #[test]
     fn non_finite_values_become_silence() {
