@@ -210,121 +210,57 @@ fn hash_str(s: &str) -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// Polygon-based hole path algorithm
+// Frame geometry
 // ---------------------------------------------------------------------------
 //
-// The hole is described as a polygon of (x, y) vertices in clockwise order.
-// `build_hole_polygons` collects all the vertices based on which features
-// are active.  `trace_rounded_polygon` then traces the path with rounded
-// corners, automatically determining convex vs concave at each vertex.
+// The frame is described as a list of solid rectangles: the bars along the
+// window's edges and the menus attached to them.  They may touch or overlap in
+// any way.  `trace_open_area` merges them and returns the outline of whatever
+// they leave uncovered (the "hole" the windows show through), and
+// `trace_rounded_polygon` draws that outline with rounded corners.
 //
-// Understanding the layout:
-//
-//   left_thickness includes the left bar + left revealer (menu) width.
-//   right_thickness includes the right bar + right revealer width.
-//   top_thickness / bottom_thickness include the top/bottom bar heights.
-//
-//   The inner hole rectangle is:
-//     hole_x = left_thickness,  hole_y = top_thickness
-//     hole_width  = total_w - left_thickness - right_thickness
-//     hole_height = total_h - top_thickness - bottom_thickness
-//
-//   left_expander_width / right_expander_width: the width of the side
-//   menus (revealers).  These are already accounted for in left/right
-//   thickness.  The expander HEIGHTS represent empty space (no menu
-//   content) above/below the menu within that revealer area.  These
-//   empty regions are "negative space" — the hole extends leftward
-//   into them.
-//
-//   So the left side has two notches extending LEFT from the hole edge:
-//     Top-left notch:  from hole_y to hole_y + left_top_expander_height,
-//                      width = left_expander_width, going left from hole_x
-//     Bottom-left notch: from hole_y + hole_height - left_bottom_expander_height
-//                         to hole_y + hole_height,
-//                         width = left_expander_width, going left from hole_x
-//
-//   Same pattern mirrored for the right side (extending right from hole_x + hole_width).
-//
-//   Revealers (top, bottom, top_left, top_right, bottom_left, bottom_right)
-//   create inward notches that poke INTO the hole from the top/bottom edges.
-//   The frame is painted over these areas.  Corner revealers are anchored
-//   flush with the hole's left/right edge.
-//
-//   A corner revealer that is at least as tall as the expander next to it
-//   seals that expander off from the hole.  The expander is then its own
-//   separate polygon.
+// So to add something to the frame, add its rectangle to `solid_rects`.  The
+// outline and the input region both follow from it.
 
 type Point = (f64, f64);
 
-/// One corner of the hole, along with the menus that touch it.
-struct HoleCorner {
-    /// The corner of the main hole rectangle.
-    x: f64,
-    y: f64,
-    /// Horizontal direction pointing out of the hole (-1 = left, 1 = right).
-    outward_x: f64,
-    /// Vertical direction pointing into the hole (1 = down, -1 = up).
-    inward_y: f64,
-    /// Size of the corner menu, which is painted over the hole.
-    revealer: (f64, f64),
-    /// Size of the empty space between this corner and the side menu, which
-    /// extends the hole outward.
-    expander: (f64, f64),
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Rect {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
 }
 
-impl HoleCorner {
-    /// Outline of this corner, ordered from the horizontal (top/bottom) edge
-    /// to the vertical (left/right) edge.
-    ///
-    /// When the corner menu is at least as tall as the expander, it seals the
-    /// expander off from the main hole.  The expander can't be part of the main
-    /// outline then, so it is pushed to `pockets` as its own polygon.
-    fn trace(&self, pockets: &mut Vec<Vec<Point>>) -> Vec<Point> {
-        let (revealer_width, revealer_height) = self.revealer;
-        let (expander_width, expander_height) = self.expander;
-        let has_revealer = revealer_width > 0.0 && revealer_height > 0.0;
-        let has_expander = expander_width > 0.0 && expander_height > 0.0;
-
-        let inner_x = self.x - self.outward_x * revealer_width;
-        let outer_x = self.x + self.outward_x * expander_width;
-        let revealer_y = self.y + self.inward_y * revealer_height;
-        let expander_y = self.y + self.inward_y * expander_height;
-
-        let corner = (self.x, self.y);
-        let expander_detour = [
-            (outer_x, self.y),
-            (outer_x, expander_y),
-            (self.x, expander_y),
-        ];
-
-        let mut points = Vec::with_capacity(7);
-        if has_revealer {
-            points.extend([
-                (inner_x, self.y),
-                (inner_x, revealer_y),
-                (self.x, revealer_y),
-            ]);
+impl Rect {
+    fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self {
+            left: x,
+            top: y,
+            right: x + width,
+            bottom: y + height,
         }
-
-        if !has_expander {
-            if !has_revealer {
-                points.push(corner);
-            }
-        } else if !has_revealer {
-            points.extend(expander_detour);
-        } else if expander_height > revealer_height {
-            // The expander is still reachable below the corner menu: go back up
-            // the menu's outer side and around the expander.
-            points.push(corner);
-            points.extend(expander_detour);
-        } else {
-            let mut pocket = vec![corner];
-            pocket.extend(expander_detour);
-            pockets.push(pocket);
-        }
-
-        points
     }
+
+    fn is_empty(&self) -> bool {
+        self.right <= self.left || self.bottom <= self.top
+    }
+
+    fn contains(&self, x: f64, y: f64) -> bool {
+        self.left < x && x < self.right && self.top < y && y < self.bottom
+    }
+}
+
+/// The area between the bars and the side menus' columns.
+///
+/// `left_thickness` / `right_thickness` include the side menu next to the bar.
+fn hole_rect(style: &FrameStyle, window_width: f64, window_height: f64) -> Rect {
+    Rect::new(
+        style.left_thickness,
+        style.top_thickness,
+        (window_width - style.left_thickness - style.right_thickness).max(0.0),
+        (window_height - style.top_thickness - style.bottom_thickness).max(0.0),
+    )
 }
 
 /// Horizontal center of the top and bottom center menus.
@@ -334,7 +270,7 @@ impl HoleCorner {
 /// center menus are centered in what's left over.  So a bottom corner menu also
 /// shifts the top menu, and vice versa.  That is visible while switching between
 /// them, when one is closing as the other opens.
-fn center_menu_x(style: &FrameStyle, hole_x: f64, hole_width: f64) -> f64 {
+fn center_menu_x(style: &FrameStyle, hole: &Rect) -> f64 {
     let left_column = style
         .top_left_revealer_size
         .0
@@ -343,104 +279,201 @@ fn center_menu_x(style: &FrameStyle, hole_x: f64, hole_width: f64) -> f64 {
         .top_right_revealer_size
         .0
         .max(style.bottom_right_revealer_size.0);
-    hole_x + (left_column + hole_width - right_column) / 2.0
+    (hole.left + left_column + hole.right - right_column) / 2.0
 }
 
-/// Build the polygons that make up the hole.
+/// Every solid part of the frame.
 ///
-/// The first is the main hole, in clockwise order.  Any others are expander
-/// areas that a corner menu has cut off from it.
-fn build_hole_polygons(
-    style: &FrameStyle,
-    hole_x: f64,
-    hole_y: f64,
-    hole_width: f64,
-    hole_height: f64,
-) -> Vec<Vec<Point>> {
-    let hole_right = hole_x + hole_width;
-    let hole_bottom = hole_y + hole_height;
+/// The four bars are always included, even when they have no thickness, because
+/// the border is still drawn along that edge of the window.
+fn solid_rects(style: &FrameStyle, window_width: f64, window_height: f64) -> Vec<Rect> {
+    let hole = hole_rect(style, window_width, window_height);
+    let hole_height = hole.bottom - hole.top;
 
-    let mut pockets = Vec::new();
+    // The side menus sit between their bar and the hole.  The expanders are the
+    // empty space above and below them.
+    let left_menu_width = style.left_expander_width;
+    let right_menu_width = style.right_expander_width;
+    let left_bar_width = (hole.left - left_menu_width).max(0.0);
+    let right_bar_x = (hole.right + right_menu_width).min(window_width);
 
-    let mut top_left = HoleCorner {
-        x: hole_x,
-        y: hole_y,
-        outward_x: -1.0,
-        inward_y: 1.0,
-        revealer: style.top_left_revealer_size,
-        expander: (style.left_expander_width, style.left_top_expander_height),
-    }
-    .trace(&mut pockets);
-    let top_right = HoleCorner {
-        x: hole_right,
-        y: hole_y,
-        outward_x: 1.0,
-        inward_y: 1.0,
-        revealer: style.top_right_revealer_size,
-        expander: (style.right_expander_width, style.right_top_expander_height),
-    }
-    .trace(&mut pockets);
-    let mut bottom_right = HoleCorner {
-        x: hole_right,
-        y: hole_bottom,
-        outward_x: 1.0,
-        inward_y: -1.0,
-        revealer: style.bottom_right_revealer_size,
-        expander: (
-            style.right_expander_width,
-            style.right_bottom_expander_height,
+    let mut rects = vec![
+        Rect::new(0.0, 0.0, window_width, hole.top),
+        Rect::new(0.0, hole.bottom, window_width, window_height - hole.bottom),
+        Rect::new(0.0, hole.top, left_bar_width, hole_height),
+        Rect::new(
+            right_bar_x,
+            hole.top,
+            window_width - right_bar_x,
+            hole_height,
         ),
-    }
-    .trace(&mut pockets);
-    let bottom_left = HoleCorner {
-        x: hole_x,
-        y: hole_bottom,
-        outward_x: -1.0,
-        inward_y: -1.0,
-        revealer: style.bottom_left_revealer_size,
-        expander: (style.left_expander_width, style.left_bottom_expander_height),
-    }
-    .trace(&mut pockets);
+    ];
 
-    // Walking clockwise, these two corners are entered from their vertical edge.
-    top_left.reverse();
-    bottom_right.reverse();
-
-    let mut outline = top_left;
-
-    let center = center_menu_x(style, hole_x, hole_width);
-
-    // Center top revealer: inward notch centered between the corner columns.
+    let center = center_menu_x(style, &hole);
     let (top_width, top_height) = style.top_revealer_size;
-    if top_width > 0.0 && top_height > 0.0 {
-        let (left, right) = (center - top_width / 2.0, center + top_width / 2.0);
-        outline.extend([
-            (left, hole_y),
-            (left, hole_y + top_height),
-            (right, hole_y + top_height),
-            (right, hole_y),
-        ]);
-    }
-
-    outline.extend(top_right);
-    outline.extend(bottom_right);
-
-    // Center bottom revealer: same centering as the top.
     let (bottom_width, bottom_height) = style.bottom_revealer_size;
-    if bottom_width > 0.0 && bottom_height > 0.0 {
-        let (left, right) = (center - bottom_width / 2.0, center + bottom_width / 2.0);
-        outline.extend([
-            (right, hole_bottom),
-            (right, hole_bottom - bottom_height),
-            (left, hole_bottom - bottom_height),
-            (left, hole_bottom),
-        ]);
+    let (top_left_width, top_left_height) = style.top_left_revealer_size;
+    let (top_right_width, top_right_height) = style.top_right_revealer_size;
+    let (bottom_left_width, bottom_left_height) = style.bottom_left_revealer_size;
+    let (bottom_right_width, bottom_right_height) = style.bottom_right_revealer_size;
+
+    let menus = [
+        // Left and right
+        Rect::new(
+            hole.left - left_menu_width,
+            hole.top + style.left_top_expander_height,
+            left_menu_width,
+            hole_height - style.left_top_expander_height - style.left_bottom_expander_height,
+        ),
+        Rect::new(
+            hole.right,
+            hole.top + style.right_top_expander_height,
+            right_menu_width,
+            hole_height - style.right_top_expander_height - style.right_bottom_expander_height,
+        ),
+        // Top and bottom
+        Rect::new(center - top_width / 2.0, hole.top, top_width, top_height),
+        Rect::new(
+            center - bottom_width / 2.0,
+            hole.bottom - bottom_height,
+            bottom_width,
+            bottom_height,
+        ),
+        // Corners
+        Rect::new(hole.left, hole.top, top_left_width, top_left_height),
+        Rect::new(
+            hole.right - top_right_width,
+            hole.top,
+            top_right_width,
+            top_right_height,
+        ),
+        Rect::new(
+            hole.left,
+            hole.bottom - bottom_left_height,
+            bottom_left_width,
+            bottom_left_height,
+        ),
+        Rect::new(
+            hole.right - bottom_right_width,
+            hole.bottom - bottom_right_height,
+            bottom_right_width,
+            bottom_right_height,
+        ),
+    ];
+    rects.extend(menus.into_iter().filter(|menu| !menu.is_empty()));
+    rects
+}
+
+/// Sorted, distinct grid lines within `0..=max`.
+fn grid_lines(values: impl Iterator<Item = f64>, max: f64) -> Vec<f64> {
+    let mut lines: Vec<f64> = values
+        .map(|v| v.clamp(0.0, max))
+        .chain([0.0, max])
+        .collect();
+    lines.sort_by(f64::total_cmp);
+    lines.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    lines
+}
+
+/// Outline the parts of the window that aren't covered by any of `solids`.
+///
+/// Every separate area gets its own polygon, in clockwise order.  A solid that
+/// floats inside an area becomes a counterclockwise polygon, so filling them all
+/// with the nonzero winding rule leaves it out.
+///
+/// The rectangles' edges split the window into a grid where every cell is either
+/// fully solid or fully open.  The outline is made of the cell sides that
+/// separate the two, walked with the open side on the right.
+fn trace_open_area(solids: &[Rect], window_width: f64, window_height: f64) -> Vec<Vec<Point>> {
+    // Directions are numbered clockwise, so adding 1 is a right turn.
+    const RIGHT: usize = 0;
+    const DOWN: usize = 1;
+    const LEFT: usize = 2;
+    const UP: usize = 3;
+
+    let xs = grid_lines(solids.iter().flat_map(|r| [r.left, r.right]), window_width);
+    let ys = grid_lines(solids.iter().flat_map(|r| [r.top, r.bottom]), window_height);
+    let columns = xs.len() - 1;
+    let rows = ys.len() - 1;
+
+    let mut open = vec![false; columns * rows];
+    for row in 0..rows {
+        for column in 0..columns {
+            let x = (xs[column] + xs[column + 1]) / 2.0;
+            let y = (ys[row] + ys[row + 1]) / 2.0;
+            open[row * columns + column] = !solids.iter().any(|r| r.contains(x, y));
+        }
+    }
+    // Everything outside of the window counts as solid.
+    let is_open = |column: Option<usize>, row: Option<usize>| match (column, row) {
+        (Some(column), Some(row)) if column < columns && row < rows => open[row * columns + column],
+        _ => false,
+    };
+
+    // For each grid point, the directions in which an outline leaves it.
+    let stride = columns + 1;
+    let mut edges = vec![[false; 4]; stride * (rows + 1)];
+    for row in 0..rows {
+        for column in 0..columns {
+            if !is_open(Some(column), Some(row)) {
+                continue;
+            }
+            let top_left = row * stride + column;
+            let bottom_left = top_left + stride;
+            if !is_open(Some(column), row.checked_sub(1)) {
+                edges[top_left][RIGHT] = true;
+            }
+            if !is_open(Some(column + 1), Some(row)) {
+                edges[top_left + 1][DOWN] = true;
+            }
+            if !is_open(Some(column), Some(row + 1)) {
+                edges[bottom_left + 1][LEFT] = true;
+            }
+            if !is_open(column.checked_sub(1), Some(row)) {
+                edges[bottom_left][UP] = true;
+            }
+        }
     }
 
-    outline.extend(bottom_left);
+    let mut polygons = Vec::new();
+    for start in 0..edges.len() {
+        for start_direction in [RIGHT, DOWN, LEFT, UP] {
+            if !edges[start][start_direction] {
+                continue;
+            }
 
-    let mut polygons = vec![outline];
-    polygons.append(&mut pockets);
+            let mut polygon = Vec::new();
+            let mut point = start;
+            let mut direction = start_direction;
+            loop {
+                point = match direction {
+                    RIGHT => point + 1,
+                    DOWN => point + stride,
+                    LEFT => point - 1,
+                    _ => point - stride,
+                };
+
+                // Two open areas can touch at just a corner.  Preferring the right
+                // turn stays in the current one, which keeps them separate.
+                let next = [direction + 1, direction, direction + 3]
+                    .map(|d| d % 4)
+                    .into_iter()
+                    .find(|d| edges[point][*d])
+                    .expect("outlines are closed");
+                if next != direction {
+                    polygon.push((xs[point % stride], ys[point / stride]));
+                }
+
+                // The start edge is removed last, so this always gets back to it.
+                edges[point][next] = false;
+                if point == start && next == start_direction {
+                    break;
+                }
+                direction = next;
+            }
+            polygons.push(polygon);
+        }
+    }
     polygons
 }
 
@@ -676,23 +709,16 @@ mod imp {
 
             let style = self.get_resolved_style();
 
-            let total_top_thickness = style.top_thickness;
-            let total_bottom_thickness = style.bottom_thickness;
-            let total_left_thickness = style.left_thickness;
-            let total_right_thickness = style.right_thickness;
-
-            let hole_x = total_left_thickness;
-            let hole_y = total_top_thickness;
-            let hole_width = (total_width - total_left_thickness - total_right_thickness).max(0.0);
-            let hole_height =
-                (total_height - total_top_thickness - total_bottom_thickness).max(0.0);
-            let border_radius = style
-                .border_radius
-                .clamp(0.0, hole_width.min(hole_height) / 2.0);
-
-            let polygons = build_hole_polygons(&style, hole_x, hole_y, hole_width, hole_height);
+            let solids = solid_rects(&style, total_width, total_height);
 
             if style.draw_frame {
+                let hole = hole_rect(&style, total_width, total_height);
+                let border_radius = style.border_radius.clamp(
+                    0.0,
+                    (hole.right - hole.left).min(hole.bottom - hole.top) / 2.0,
+                );
+                let polygons = trace_open_area(&solids, total_width, total_height);
+
                 let bounds =
                     gtk::graphene::Rect::new(0.0, 0.0, total_width as f32, total_height as f32);
                 let cr = snapshot.append_cairo(&bounds);
@@ -725,15 +751,7 @@ mod imp {
                 }
             }
 
-            self.update_input_region(
-                &style,
-                total_width as i32,
-                total_height as i32,
-                hole_x,
-                hole_y,
-                hole_width,
-                hole_height,
-            );
+            self.update_input_region(&solids, style.border_width);
         }
     }
 
@@ -764,172 +782,35 @@ mod imp {
             *self.resolved_style.borrow_mut() = None;
         }
 
-        fn update_input_region(
-            &self,
-            style: &FrameStyle,
-            window_width: i32,
-            window_height: i32,
-            hole_x: f64,
-            hole_y: f64,
-            hole_width: f64,
-            hole_height: f64,
-        ) {
+        /// Take input on the frame (including its border) and let everything else
+        /// through to the windows behind it.
+        fn update_input_region(&self, solids: &[Rect], border_width: f64) {
             let widget = self.obj();
 
-            let Some(native) = widget.native() else {
-                return;
-            };
-            let Some(surface) = native.surface() else {
+            let Some(surface) = widget.native().and_then(|native| native.surface()) else {
                 return;
             };
 
-            let hole_left = hole_x.floor().max(0.0) as i32;
-            let hole_top = hole_y.floor().max(0.0) as i32;
-            let hole_right = (hole_x + hole_width).ceil().min(window_width as f64) as i32;
-            let hole_bottom = (hole_y + hole_height).ceil().min(window_height as f64) as i32;
-
+            let window = RectangleInt::new(0, 0, widget.width(), widget.height());
             let region = Region::create();
-            region
-                .union_rectangle(&RectangleInt::new(0, 0, window_width, window_height))
-                .expect("region union");
-
-            let border_width = style.border_width.ceil() as i32;
-            let border_width_f = style.border_width;
-
-            // Subtract main hole (inset by border_width so the border stays in the input region)
-            region
-                .subtract_rectangle(&RectangleInt::new(
-                    hole_left + border_width,
-                    hole_top + border_width,
-                    (hole_right - hole_left - border_width * 2).max(0),
-                    (hole_bottom - hole_top - border_width * 2).max(0),
-                ))
-                .expect("region subtract hole");
-
-            let left_expander_width = style.left_expander_width.ceil() as i32;
-            let right_expander_width = style.right_expander_width.ceil() as i32;
-
-            // Subtract side expander negative-space areas (inset by border_width)
-            // Left top expander: shrink width from the right (hole edge) by border_width
-            subtract_rect(
-                &region,
-                hole_left - left_expander_width,
-                hole_top,
-                (left_expander_width - border_width).max(0),
-                style.left_top_expander_height.ceil() as i32,
-            );
-            // Left bottom expander
-            subtract_rect(
-                &region,
-                hole_left - left_expander_width,
-                hole_bottom - style.left_bottom_expander_height.ceil() as i32,
-                (left_expander_width - border_width).max(0),
-                style.left_bottom_expander_height.ceil() as i32,
-            );
-            // Right top expander: shift x rightward by border_width, shrink width
-            subtract_rect(
-                &region,
-                hole_right + border_width,
-                hole_top,
-                (right_expander_width - border_width).max(0),
-                style.right_top_expander_height.ceil() as i32,
-            );
-            // Right bottom expander
-            subtract_rect(
-                &region,
-                hole_right + border_width,
-                hole_bottom - style.right_bottom_expander_height.ceil() as i32,
-                (right_expander_width - border_width).max(0),
-                style.right_bottom_expander_height.ceil() as i32,
-            );
-
-            // Union back inward revealer notches so frame captures input there.
-            // Expand each notch by border_width on sides that touch the hole edge
-            // so the border strip is also covered.
-            let (top_revealer_width, top_revealer_height) = style.top_revealer_size;
-            let (bottom_revealer_width, bottom_revealer_height) = style.bottom_revealer_size;
-            let (top_left_revealer_width, top_left_revealer_height) = style.top_left_revealer_size;
-            let (top_right_revealer_width, top_right_revealer_height) =
-                style.top_right_revealer_size;
-            let (bottom_left_revealer_width, bottom_left_revealer_height) =
-                style.bottom_left_revealer_size;
-            let (bottom_right_revealer_width, bottom_right_revealer_height) =
-                style.bottom_right_revealer_size;
-
-            let center = center_menu_x(style, hole_x, hole_width);
-
-            // Center top revealer: touches top hole edge, expand upward
-            union_inward_notch(
-                &region,
-                center - top_revealer_width / 2.0,
-                hole_y - border_width_f,
-                top_revealer_width,
-                top_revealer_height + border_width_f,
-            );
-
-            // Center bottom revealer: touches bottom hole edge, expand downward
-            union_inward_notch(
-                &region,
-                center - bottom_revealer_width / 2.0,
-                hole_y + hole_height - bottom_revealer_height,
-                bottom_revealer_width,
-                bottom_revealer_height + border_width_f,
-            );
-
-            // Top-left corner revealer: touches top and left hole edges
-            union_inward_notch(
-                &region,
-                hole_x - border_width_f,
-                hole_y - border_width_f,
-                top_left_revealer_width + border_width_f,
-                top_left_revealer_height + border_width_f,
-            );
-
-            // Top-right corner revealer: touches top and right hole edges
-            union_inward_notch(
-                &region,
-                hole_x + hole_width - top_right_revealer_width,
-                hole_y - border_width_f,
-                top_right_revealer_width + border_width_f,
-                top_right_revealer_height + border_width_f,
-            );
-
-            // Bottom-left corner revealer: touches bottom and left hole edges
-            union_inward_notch(
-                &region,
-                hole_x - border_width_f,
-                hole_y + hole_height - bottom_left_revealer_height,
-                bottom_left_revealer_width + border_width_f,
-                bottom_left_revealer_height + border_width_f,
-            );
-
-            // Bottom-right corner revealer: touches bottom and right hole edges
-            union_inward_notch(
-                &region,
-                hole_x + hole_width - bottom_right_revealer_width,
-                hole_y + hole_height - bottom_right_revealer_height,
-                bottom_right_revealer_width + border_width_f,
-                bottom_right_revealer_height + border_width_f,
-            );
+            for solid in solids {
+                // The border is drawn just outside of the solid parts.
+                let left = (solid.left - border_width).floor() as i32;
+                let top = (solid.top - border_width).floor() as i32;
+                let right = (solid.right + border_width).ceil() as i32;
+                let bottom = (solid.bottom + border_width).ceil() as i32;
+                if right > left && bottom > top {
+                    let _ = region.union_rectangle(&RectangleInt::new(
+                        left,
+                        top,
+                        right - left,
+                        bottom - top,
+                    ));
+                }
+            }
+            let _ = region.intersect_rectangle(&window);
 
             surface.set_input_region(Some(&region));
-        }
-    }
-
-    fn subtract_rect(region: &Region, x: i32, y: i32, width: i32, height: i32) {
-        if width > 0 && height > 0 {
-            let _ = region.subtract_rectangle(&RectangleInt::new(x, y, width, height));
-        }
-    }
-
-    fn union_inward_notch(region: &Region, x: f64, y: f64, width: f64, height: f64) {
-        if width > 0.0 && height > 0.0 {
-            let _ = region.union_rectangle(&RectangleInt::new(
-                x.floor() as i32,
-                y.floor() as i32,
-                width.ceil() as i32,
-                height.ceil() as i32,
-            ));
         }
     }
 }
@@ -996,7 +877,22 @@ impl Default for FrameDrawWidget {
 mod tests {
     use super::*;
 
-    const HOLE: (f64, f64, f64, f64) = (500.0, 40.0, 1000.0, 900.0);
+    const WINDOW: (f64, f64) = (2000.0, 1000.0);
+
+    /// The hole is 1000x900 at (500, 40).
+    fn base_style() -> FrameStyle {
+        FrameStyle {
+            left_thickness: 500.0,
+            right_thickness: 500.0,
+            top_thickness: 40.0,
+            bottom_thickness: 60.0,
+            ..Default::default()
+        }
+    }
+
+    fn outline(style: &FrameStyle) -> Vec<Vec<Point>> {
+        trace_open_area(&solid_rects(style, WINDOW.0, WINDOW.1), WINDOW.0, WINDOW.1)
+    }
 
     /// Shoelace area.
     fn area(polygon: &[Point]) -> f64 {
@@ -1014,17 +910,16 @@ mod tests {
     /// A bottom corner menu takes up its whole column, so it shifts the top menu too.
     #[test]
     fn top_menu_is_centered_beside_bottom_corner_menu() {
-        let (x, y, w, h) = HOLE;
         let style = FrameStyle {
             top_revealer_size: (400.0, 60.0),
             bottom_right_revealer_size: (300.0, 200.0),
-            ..Default::default()
+            ..base_style()
         };
-        let polygons = build_hole_polygons(&style, x, y, w, h);
+        let polygons = outline(&style);
 
         // The 700px left of the bottom right menu span 500..1200.
-        assert!(polygons[0].contains(&(650.0, y + 60.0)));
-        assert!(polygons[0].contains(&(1050.0, y + 60.0)));
+        assert!(polygons[0].contains(&(650.0, 100.0)));
+        assert!(polygons[0].contains(&(1050.0, 100.0)));
     }
 
     /// For every mix of corner menu and expander sizes, the outline must stay
@@ -1032,7 +927,6 @@ mod tests {
     /// the hole plus the expanders minus the menus.
     #[test]
     fn hole_is_rectilinear_for_all_menu_combinations() {
-        let (x, y, w, h) = HOLE;
         // None, shorter than, equal to and taller than the 200px expander.
         let revealers = [(0.0, 0.0), (300.0, 80.0), (300.0, 200.0), (300.0, 350.0)];
         let expanders = [0.0, 200.0];
@@ -1056,9 +950,9 @@ mod tests {
                                 right_top_expander_height: top,
                                 left_bottom_expander_height: bottom,
                                 right_bottom_expander_height: bottom,
-                                ..Default::default()
+                                ..base_style()
                             };
-                            let polygons = build_hole_polygons(&style, x, y, w, h);
+                            let polygons = outline(&style);
 
                             for polygon in &polygons {
                                 for (j, a) in polygon.iter().enumerate() {
@@ -1071,8 +965,8 @@ mod tests {
                             }
 
                             let menus: f64 = (0..4).map(|c| revealer(c).0 * revealer(c).1).sum();
-                            let expected =
-                                w * h - menus - 2.0 * 6000.0 + (left + right) * (top + bottom);
+                            let expected = 1000.0 * 900.0 - menus - 2.0 * 6000.0
+                                + (left + right) * (top + bottom);
                             let actual: f64 = polygons.iter().map(|p| area(p)).sum();
                             assert!(
                                 (actual - expected).abs() < 1e-6,
@@ -1083,5 +977,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Areas that only touch at a corner are separate, so each gets its own
+    /// rounded corners there.
+    #[test]
+    fn areas_touching_at_a_corner_stay_separate() {
+        let solids = [
+            Rect::new(0.0, 0.0, 50.0, 50.0),
+            Rect::new(50.0, 50.0, 50.0, 50.0),
+        ];
+        let polygons = trace_open_area(&solids, 100.0, 100.0);
+        assert_eq!(polygons.len(), 2);
+        assert!(polygons.iter().all(|p| p.len() == 4 && area(p) == 2500.0));
+    }
+
+    /// Overlapping solids merge, and a floating one is cut out of the hole.
+    #[test]
+    fn solids_merge_and_can_float() {
+        let solids = [
+            Rect::new(20.0, 20.0, 30.0, 30.0),
+            Rect::new(40.0, 20.0, 30.0, 30.0),
+        ];
+        let polygons = trace_open_area(&solids, 100.0, 100.0);
+        assert_eq!(polygons.len(), 2);
+        assert_eq!(area(&polygons[0]), 10000.0);
+        assert_eq!(area(&polygons[1]), 1500.0);
+    }
+
+    #[test]
+    fn fully_covered_window_has_no_outline() {
+        assert!(trace_open_area(&[Rect::new(0.0, 0.0, 100.0, 100.0)], 100.0, 100.0).is_empty());
     }
 }
