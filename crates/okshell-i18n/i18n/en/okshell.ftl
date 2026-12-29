@@ -871,13 +871,15 @@ sysinfo-battery-minutes = { $minutes }m
 
 ## Privacy bar widget
 
-# $names lists apps, or for the screen, what is captured.
+# $names lists apps, or in privacy-tooltip-screen-names, what is captured.
 privacy-tooltip-microphone = Microphone in use
 privacy-tooltip-microphone-names = Microphone in use: { $names }
 privacy-tooltip-camera = Camera in use
 privacy-tooltip-camera-names = Camera in use: { $names }
 privacy-tooltip-screen = Screen is being captured
 privacy-tooltip-screen-names = Being captured: { $names }
+# Shown on a second line, below what is captured.
+privacy-tooltip-screen-shared-with = Shared with: { $names }
 
 ## System info bar widget tooltips
 

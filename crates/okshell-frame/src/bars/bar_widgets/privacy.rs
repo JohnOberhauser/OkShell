@@ -182,12 +182,20 @@ fn camera_tooltip(usage: &SensorUsage) -> String {
 }
 
 fn screen_tooltip(usage: &SensorUsage) -> String {
-    if usage.names.is_empty() {
+    let captured = if usage.captured.is_empty() {
         t!("privacy-tooltip-screen")
     } else {
         t!(
             "privacy-tooltip-screen-names",
-            names = usage.names.join(", ")
+            names = usage.captured.join(", ")
         )
+    };
+    if usage.names.is_empty() {
+        return captured;
     }
+    let shared_with = t!(
+        "privacy-tooltip-screen-shared-with",
+        names = usage.names.join(", ")
+    );
+    format!("{captured}\n{shared_with}")
 }

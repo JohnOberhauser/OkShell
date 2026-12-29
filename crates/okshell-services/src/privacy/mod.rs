@@ -4,6 +4,7 @@
 mod camera;
 mod microphone;
 mod screen;
+mod viewers;
 
 use crate::compositor::CompositorService;
 use std::path::Path;
@@ -23,19 +24,34 @@ pub struct PrivacyState {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SensorUsage {
     pub active: bool,
-    /// Who is using it, sorted and without duplicates. For the screen this is
-    /// what is being captured, since the compositor doesn't say by whom. Can be empty
-    /// while active, when the name isn't known.
+    /// Who is using it, sorted and without duplicates. Can be empty while
+    /// active, when the name isn't known.
     pub names: Vec<String>,
+    /// For the screen, the outputs and windows being captured. Like `names`,
+    /// this can be empty while active.
+    pub captured: Vec<String>,
 }
 
 impl SensorUsage {
     fn new(active: bool, names: impl IntoIterator<Item = String>) -> Self {
-        let mut names: Vec<String> = names.into_iter().filter(|n| !n.is_empty()).collect();
-        names.sort();
-        names.dedup();
-        Self { active, names }
+        Self {
+            active,
+            names: tidy(names),
+            captured: Vec::new(),
+        }
     }
+
+    fn capturing(mut self, captured: impl IntoIterator<Item = String>) -> Self {
+        self.captured = tidy(captured);
+        self
+    }
+}
+
+fn tidy(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut names: Vec<String> = names.into_iter().filter(|n| !n.is_empty()).collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 pub struct PrivacyService {

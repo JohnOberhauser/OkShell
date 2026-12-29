@@ -186,6 +186,7 @@ The clock tools menu widget has world clocks, alarms, a timer, a stopwatch and a
 ### Privacy Indicator
 
 The privacy bar widget shows when the microphone or camera is in use, or the screen is being captured, and which apps are doing it.
+Programs that capture the screen without PipeWire, such as `wf-recorder`, aren't named.
 On Sway and Umbriel, it can't show when the screen is being shared.
 
 ### Lock Screen

@@ -85,6 +85,7 @@ rustPlatform.buildRustPackage rec {
     libnotify # notify-send
     matugen
     networkmanager
+    pipewire # pw-dump
     power-profiles-daemon
     pulseaudio # pactl
     upower
