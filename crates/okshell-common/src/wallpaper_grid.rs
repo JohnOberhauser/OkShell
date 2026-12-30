@@ -1,8 +1,9 @@
-//! Thumbnail grid of the images in a folder. Clicking a thumbnail sends
+//! Thumbnail grid of the images and videos in a folder. Clicking a thumbnail sends
 //! `WallpaperGridOutput::Clicked(path)`; the parent decides what to do with it.
 //! Used by the wallpaper menu and the wallpaper settings page.
 
 use okshell_i18n::t;
+use okshell_image::video::{is_video_file, thumbnail};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -22,15 +23,20 @@ fn is_image_file(path: &Path) -> bool {
         })
 }
 
-/// The images directly in `dir`, sorted by path. Empty if it can't be read.
-pub fn image_files(dir: &Path) -> Vec<PathBuf> {
+/// Whether `path` can be used as a wallpaper, going by its extension.
+fn is_wallpaper_file(path: &Path) -> bool {
+    is_image_file(path) || is_video_file(path)
+}
+
+/// The images and videos directly in `dir`, sorted by path. Empty if it can't be read.
+pub fn wallpaper_files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| is_image_file(path))
+        .filter(|path| is_wallpaper_file(path))
         .collect();
     files.sort();
     files
@@ -213,6 +219,12 @@ impl Component for WallpaperGridModel {
             glib::spawn_future_local(async move {
                 let decode_path = path_str.clone();
                 let result = gio::spawn_blocking(move || {
+                    if is_video_file(Path::new(&decode_path)) {
+                        let image = thumbnail(Path::new(&decode_path), thumbnail_height as u32)?;
+                        let (width, height) = (image.width() as i32, image.height() as i32);
+                        let bytes = glib::Bytes::from_owned(image.into_raw());
+                        return Some((bytes, width, height, width * 3, false));
+                    }
                     let pixbuf = gdk_pixbuf::Pixbuf::from_file_at_scale(
                         &decode_path,
                         -1,
@@ -310,7 +322,7 @@ impl Component for WallpaperGridModel {
                 });
             }
             WallpaperGridInput::FileAdded(path) => {
-                if is_image_file(&path) {
+                if is_wallpaper_file(&path) {
                     // Also sent when a file was overwritten. Adding it again
                     // then loads the new image.
                     self.remove_file(&path);
@@ -364,7 +376,7 @@ impl WallpaperGridModel {
 
         let dir = gio::File::for_path(path);
 
-        self.files = image_files(path);
+        self.files = wallpaper_files(path);
 
         if let Ok(monitor) =
             dir.monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)

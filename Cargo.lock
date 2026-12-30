@@ -3340,6 +3340,7 @@ dependencies = [
  "anyhow",
  "dirs",
  "gtk4-layer-shell",
+ "libc",
  "okshell-bluetooth",
  "okshell-cache",
  "okshell-common",

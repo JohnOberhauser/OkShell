@@ -80,7 +80,7 @@ rustPlatform.buildRustPackage rec {
   # binary's PATH keeps the package self-contained on NixOS, where these
   # aren't available globally by default.
   runtimeDeps = [
-    ffmpeg # GIF recordings
+    ffmpeg # GIF recordings, animated wallpapers
     hyprland
     libnotify # notify-send
     matugen

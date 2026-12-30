@@ -26,7 +26,24 @@ fn tokio_rt() -> &'static Runtime {
     TOKIO_RT.get_or_init(|| Runtime::new().expect("tokio runtime"))
 }
 
+/// Makes sure that memory used for large images goes back to the system once it's
+/// freed.
+///
+/// glibc does this for allocations above a certain size, but raises that size up to
+/// 32 MB when such an allocation is freed. After that, decoded wallpapers count as
+/// small, and each thread that decoded one can keep that much memory around. Setting
+/// the size turns off this adjustment.
+fn return_freed_images_to_system() {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: only changes a setting of the allocator, before there are other threads.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 1024 * 1024);
+    }
+}
+
 pub fn run() -> Result<(), Box<dyn Error>> {
+    return_freed_images_to_system();
+
     let start = std::time::Instant::now();
     info!("Welcome to OkShell!");
 

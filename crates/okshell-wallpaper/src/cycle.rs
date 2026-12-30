@@ -5,7 +5,7 @@
 //! doesn't stay running. Changing the cycle settings starts a new interval.
 
 use okshell_cache::wallpaper::{set_wallpaper, wallpaper_changed_at, wallpaper_path};
-use okshell_common::wallpaper_grid::image_files;
+use okshell_common::wallpaper_grid::wallpaper_files;
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::config::ConfigStoreFields;
 use okshell_config::schema::wallpaper::{CycleOrder, WallpaperStoreFields};
@@ -83,7 +83,7 @@ fn remaining(last: SystemTime, now: SystemTime, period: Duration) -> Duration {
 fn change_wallpaper() {
     let wallpaper = || config_manager().config().wallpaper();
     let dir = wallpaper().wallpaper_dir().get_untracked();
-    let files = image_files(Path::new(&dir));
+    let files = wallpaper_files(Path::new(&dir));
     if files.is_empty() {
         warn!("no wallpapers to cycle through in {dir:?}");
         return;

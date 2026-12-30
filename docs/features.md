@@ -146,6 +146,11 @@ On screen display for volume and brightness.
 OkShell manages wallpaper for you.
 If your color scheme is set to `Wallpaper`, your theme will change when you change your wallpaper. This needs [Matugen](/matugen).
 
+Wallpapers can be animated: besides images, you can use GIFs and videos (`mp4`, `m4v`, `mkv`, `webm`, `mov` and `avi`).
+They play in a loop without sound, and pause while no monitor shows them. The lockscreen and the `Wallpaper` color scheme use the first frame.
+Videos are played from where they are, so keep the file in place. If it's gone, the first frame stays as the wallpaper.
+With the theme filter on, OkShell first saves a tinted copy of the video, and shows the first frame until that's done. Copies are kept in `~/.cache/okshell/filtered_wallpapers`, up to 2 GB in total.
+
 OkShell can also cycle through the wallpapers in your wallpaper folder, in order or at random.
 Set the time between wallpapers in the wallpaper settings, and turn cycling on or off there or in the wallpaper menu.
 

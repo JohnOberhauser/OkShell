@@ -95,6 +95,27 @@ fn theme_clut(theme: &Themes) -> Option<Cow<'static, [u8]>> {
     }
 }
 
+/// The Hald CLUT for `theme` as RGB pixels, [`HALD8_DIM`] on each side, with
+/// `strength` already applied: at 0.0 it leaves colors as they are.
+///
+/// Returns `None` if the theme has no CLUT (see [`has_clut`]).
+pub fn theme_hald_clut(theme: &Themes, strength: f64) -> Option<Vec<u8>> {
+    let mut clut = theme_clut(theme)?.into_owned();
+    if strength < 1.0 {
+        blend_buffers(&mut clut, &identity_clut(), strength);
+    }
+    Some(clut)
+}
+
+/// The Hald CLUT that changes nothing. Red varies fastest, then green, then blue.
+fn identity_clut() -> Vec<u8> {
+    let steps = u32::from(HALD_LEVEL).pow(2);
+    (0..steps.pow(3))
+        .flat_map(|i| [i % steps, i / steps % steps, i / steps.pow(2)])
+        .map(|step| (step as f64 * 255.0 / (steps - 1) as f64).round() as u8)
+        .collect()
+}
+
 struct CachedClut {
     palette: Vec<[u8; 3]>,
     clut: Vec<u8>,
@@ -193,7 +214,7 @@ fn embedded_clut(theme: &Themes) -> Option<&'static [u8]> {
 pub const HALD_LEVEL: u8 = 8;
 
 /// Image dimensions for a level-8 Hald CLUT (8^3 = 512).
-const HALD8_DIM: u32 = 512;
+pub const HALD8_DIM: u32 = 512;
 
 /// Result of a successful palette remap operation.
 pub struct RemapResult {
@@ -447,6 +468,27 @@ mod tests {
         assert_eq!(result.buf.len(), 3 * 2 * 4);
         assert_ne!(result.buf[..3], [255, 0, 255]);
         assert_eq!(result.buf[3], 255);
+    }
+
+    #[test]
+    fn clut_strength_works_like_the_filter_strength() {
+        let theme = Themes::CatppuccinMocha;
+        assert!(theme_hald_clut(&Themes::Default, 1.0).is_none());
+        assert!(theme_hald_clut(&theme, 1.0).unwrap() == embedded_clut(&theme).unwrap());
+
+        let original = RgbaImage::from_fn(16, 16, |x, y| {
+            image::Rgba([x as u8 * 17, y as u8 * 17, (x * y) as u8, 255])
+        });
+        for strength in [0.0, 0.5] {
+            let clut = load_clut(Cow::Owned(theme_hald_clut(&theme, strength).unwrap()));
+            let mut actual = original.clone();
+            correct_image(&mut actual, &clut);
+            let full = load_clut(theme_clut(&theme).unwrap());
+            let expected = recolor(original.clone(), &full, strength, 1.0, None);
+            for (a, e) in actual.as_raw().iter().zip(expected.as_raw()) {
+                assert!(a.abs_diff(*e) <= 6, "{a} should be about {e}");
+            }
+        }
     }
 
     #[test]

@@ -1,7 +1,8 @@
-use gtk4::prelude::Cast;
+use crate::video_paintable::VideoPaintable;
+use gtk4::prelude::{Cast, IsA};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use okshell_cache::wallpaper::{
-    WallpaperStateStoreFields, current_wallpaper_texture, wallpaper_store,
+    WallpaperStateStoreFields, current_wallpaper_texture, current_wallpaper_video, wallpaper_store,
 };
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
@@ -121,10 +122,16 @@ impl Component for WallpaperModel {
                 let name = format!("wallpaper-{revision}");
                 let stack = &widgets.stack;
 
-                let widget = make_wallpaper_widget(&texture, gtk_content_fit(&self.content_fit));
-                let old_child = stack.visible_child();
+                let fit = gtk_content_fit(&self.content_fit);
+                let widget = match current_wallpaper_video() {
+                    Some(video) => {
+                        make_wallpaper_widget(&VideoPaintable::shared(&video, &texture), fit)
+                    }
+                    None => make_wallpaper_widget(&texture, fit),
+                };
+                remove_hidden_children(stack);
                 stack.add_named(&widget, Some(&name));
-                transition_stack(stack, &name, old_child);
+                transition_stack(stack, widget);
             }
             WallpaperInput::ContentFitChanged(content_fit) => {
                 self.content_fit = content_fit;
@@ -141,28 +148,52 @@ impl Component for WallpaperModel {
     }
 }
 
-fn transition_stack(stack: &gtk::Stack, new_name: &str, old_child: Option<gtk::Widget>) {
-    let stack_clone = stack.clone();
-    let new_name = new_name.to_string();
-    glib::idle_add_local_once(move || {
-        stack_clone.set_visible_child_name(&new_name);
-
-        if let Some(old) = old_child {
-            let stack_clone2 = stack_clone.clone();
-            glib::timeout_add_local_once(
-                std::time::Duration::from_millis(TRANSITION_DURATION_MS as u64 + 50),
-                move || {
-                    if old.parent().as_ref() == Some(stack_clone2.upcast_ref()) {
-                        stack_clone2.remove(&old);
-                    }
-                },
-            );
+/// Removes wallpapers that were replaced before they were shown, or that are still
+/// fading out. Otherwise, they add up while wallpapers change faster than they fade,
+/// and each animated one keeps an `ffmpeg` process running.
+fn remove_hidden_children(stack: &gtk::Stack) {
+    let visible = stack.visible_child();
+    let mut child = stack.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if Some(&widget) != visible.as_ref() {
+            stack.remove(&widget);
         }
+    }
+}
+
+/// Fades to `new_child`, then removes all the other children.
+fn transition_stack(stack: &gtk::Stack, new_child: gtk::Widget) {
+    let stack = stack.clone();
+    glib::idle_add_local_once(move || {
+        // The wallpaper may have been cleared in the meantime.
+        if new_child.parent().as_ref() != Some(stack.upcast_ref()) {
+            return;
+        }
+        stack.set_visible_child(&new_child);
+
+        glib::timeout_add_local_once(
+            std::time::Duration::from_millis(TRANSITION_DURATION_MS as u64 + 50),
+            move || {
+                // Only the latest wallpaper cleans up. It removes every other child
+                // and not just the one before it, because when wallpapers change
+                // quickly, some are replaced before they are ever visible.
+                if stack.last_child().as_ref() != Some(&new_child) {
+                    return;
+                }
+                while let Some(old) = new_child.prev_sibling() {
+                    stack.remove(&old);
+                }
+            },
+        );
     });
 }
 
-fn make_wallpaper_widget(texture: &gdk::Texture, content_fit: gtk::ContentFit) -> gtk::Widget {
-    let picture = gtk::Picture::for_paintable(texture);
+fn make_wallpaper_widget(
+    paintable: &impl IsA<gdk::Paintable>,
+    content_fit: gtk::ContentFit,
+) -> gtk::Widget {
+    let picture = gtk::Picture::for_paintable(paintable);
     picture.set_hexpand(true);
     picture.set_vexpand(true);
     picture.set_content_fit(content_fit);
