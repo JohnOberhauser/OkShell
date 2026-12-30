@@ -5,7 +5,7 @@ use std::{
 };
 
 use notify::{Config as NotifyConfig, Event, RecommendedWatcher, RecursiveMode, Watcher};
-use reactive_graph::prelude::ReadUntracked;
+use reactive_graph::prelude::{GetUntracked, ReadUntracked};
 use reactive_stores::{ArcStore, Patch};
 use tracing::{error, info};
 
@@ -180,8 +180,9 @@ impl ConfigManager {
         let mut updated = self.config.read_untracked().clone();
         f(&mut updated);
 
-        // Determine which file owns this layer.
-        let active = self.active_profile.read_untracked();
+        // Determine which file owns this layer. This is a copy because a store silently
+        // ignores changes while something is reading it.
+        let active = self.active_profile.get_untracked();
         let layer_path = match active.as_deref() {
             Some(name) => profile_path(name),
             None => default_config_path(),
@@ -201,10 +202,9 @@ impl ConfigManager {
     }
 
     pub fn reload_config(&self) {
-        let active = self.active_profile.read_untracked();
-        let active = active.as_deref();
+        let active = self.active_profile.get_untracked();
 
-        match load_effective_config(active) {
+        match load_effective_config(active.as_deref()) {
             Ok(new_cfg) => {
                 self.config.patch(new_cfg);
                 info!("Config reloaded");

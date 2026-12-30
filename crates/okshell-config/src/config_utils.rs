@@ -13,7 +13,7 @@ use reactive_stores::{ArcStore, Patch};
 
 use crate::paths::{active_profile_cache_path, profile_path, profiles_dir};
 use crate::schema::config::Config;
-use reactive_graph::prelude::ReadUntracked;
+use reactive_graph::prelude::GetUntracked;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -103,9 +103,9 @@ pub(crate) fn watch_config_loop(
         }
         if pending && last_event_at.elapsed() >= Duration::from_millis(DEBOUNCE_MS) {
             pending = false;
-            let active = active_profile.read_untracked();
-            let active = active.as_deref();
-            match load_effective_config(active) {
+            // A copy, because switching profiles would silently fail while this is read.
+            let active = active_profile.get_untracked();
+            match load_effective_config(active.as_deref()) {
                 Ok(new_cfg) => {
                     config.patch(new_cfg);
                     available_profiles.patch(list_available_profiles());
