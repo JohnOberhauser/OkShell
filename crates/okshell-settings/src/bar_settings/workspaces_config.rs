@@ -14,6 +14,7 @@ pub struct WorkspacesConfigModel {
 pub enum WorkspacesConfigInput {
     FontSelected(Option<String>),
     UseLettersChanged(bool),
+    AllMonitorsChanged(bool),
 }
 
 #[derive(Debug)]
@@ -117,6 +118,41 @@ impl Component for WorkspacesConfigModel {
                     },
                 },
             },
+
+            gtk::Box {
+                add_css_class: "settings-row",
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 16,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_hexpand: true,
+                    set_valign: gtk::Align::Center,
+
+                    gtk::Label {
+                        set_css_classes: &["label-medium", "settings-row-title"],
+                        set_label: &t!("bar-workspaces-all-monitors"),
+                        set_halign: gtk::Align::Start,
+                    },
+                    gtk::Label {
+                        set_css_classes: &["label-small", "settings-row-subtitle"],
+                        set_label: &t!("bar-workspaces-all-monitors-description"),
+                        set_halign: gtk::Align::Start,
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                    },
+                },
+
+                gtk::Switch {
+                    set_valign: gtk::Align::Center,
+                    // Set before connecting so init doesn't emit a change.
+                    set_active: model.config.all_monitors,
+                    connect_active_notify[sender] => move |s| {
+                        sender.input(WorkspacesConfigInput::AllMonitorsChanged(s.is_active()));
+                    },
+                },
+            },
         }
     }
 
@@ -158,6 +194,9 @@ impl Component for WorkspacesConfigModel {
             }
             WorkspacesConfigInput::UseLettersChanged(use_letters) => {
                 self.config.use_letters = use_letters;
+            }
+            WorkspacesConfigInput::AllMonitorsChanged(all_monitors) => {
+                self.config.all_monitors = all_monitors;
             }
         }
         let _ = sender.output(WorkspacesConfigOutput::Changed(self.config.clone()));

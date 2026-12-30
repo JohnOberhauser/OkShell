@@ -882,6 +882,7 @@ impl BarModel {
                 WorkspacesModel::builder()
                     .launch(WorkspacesInit {
                         orientation,
+                        monitor,
                         config: config.clone(),
                     })
                     .detach(),

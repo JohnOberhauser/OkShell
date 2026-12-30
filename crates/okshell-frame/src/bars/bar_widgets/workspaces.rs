@@ -11,7 +11,7 @@ use okshell_config::schema::bars::WorkspacesConfig;
 use okshell_services::compositor::{CompositorEvent, Workspace, WorkspaceId};
 use okshell_services::compositor_service;
 use okshell_utils::hover_scroll::attach_hover_scroll;
-use relm4::gtk::{Orientation, RevealerTransitionType};
+use relm4::gtk::{Orientation, RevealerTransitionType, gdk};
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk,
     gtk::prelude::*,
@@ -48,6 +48,8 @@ pub enum WsRowKey {
 pub(crate) struct WorkspacesModel {
     dynamic_box: Controller<DynamicBoxModel<WsRow, WsRowKey>>,
     orientation: Orientation,
+    /// Connector name of the only output to show workspaces of. `None` shows them all.
+    only_output: Option<String>,
     /// The buttons being shown, in order.
     slots: Vec<Slot>,
     /// The workspaces that were being shown on an output at the last refresh.
@@ -64,6 +66,7 @@ pub(crate) enum WorkspacesOutput {}
 
 pub(crate) struct WorkspacesInit {
     pub(crate) orientation: Orientation,
+    pub(crate) monitor: gdk::Monitor,
     pub(crate) config: WorkspacesConfig,
 }
 
@@ -102,6 +105,12 @@ impl Component for WorkspacesModel {
             Orientation::Vertical
         } else {
             Orientation::Horizontal
+        };
+
+        let only_output = if params.config.all_monitors {
+            None
+        } else {
+            params.monitor.connector().map(|c| c.to_string())
         };
 
         let factory = DynamicBoxFactory::<WsRow, WsRowKey> {
@@ -174,6 +183,7 @@ impl Component for WorkspacesModel {
         let mut model = WorkspacesModel {
             dynamic_box: dynamic,
             orientation: params.orientation,
+            only_output,
             slots: Vec::new(),
             active: HashSet::new(),
             left: HashSet::new(),
@@ -259,7 +269,10 @@ impl WorkspacesModel {
         // One that was just left and is about to close goes now rather than when the
         // compositor gets to it, so that it leaves together with the new one arriving.
         workspaces.retain(|w| {
-            !w.special && w.output.is_some() && !(w.closes_when_left && self.left.contains(&w.id))
+            !w.special
+                && w.output.is_some()
+                && (self.only_output.is_none() || w.output == self.only_output)
+                && !(w.closes_when_left && self.left.contains(&w.id))
         });
         workspaces.sort_by(Workspace::display_order);
 

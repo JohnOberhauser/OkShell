@@ -322,6 +322,8 @@ bar-workspaces-font = Font
 bar-workspaces-font-description = Show workspace numbers or letters in this font. (none) shows icons.
 bar-workspaces-use-letters = Use letters
 bar-workspaces-use-letters-description = Show a, b, c… instead of 1, 2, 3…
+bar-workspaces-all-monitors = Show all monitors
+bar-workspaces-all-monitors-description = Include workspaces on other monitors, separated by a divider
 
 ## Bar page: quick settings widget
 
