@@ -7,7 +7,7 @@ It detects which portal started it, so the command is the same everywhere.
 | Can share   | Hyprland | niri | Sway | Umbriel |
 | ----------- | -------- | ---- | ---- | ------- |
 | A monitor   | Yes      | Yes  | Yes  | Yes     |
-| A window    | Yes      | No   | Yes  | Yes     |
+| A window    | Yes      | Yes  | Yes  | Yes     |
 | An area     | Yes      | No   | No   | Yes     |
 | A workspace | Yes      | No   | No   | No      |
 
@@ -59,7 +59,6 @@ To use OkShell's, switch to [`xdg-desktop-portal-wlr`](https://github.com/emersi
 ::: warning
 This changes how screen sharing works on niri:
 
-- Only monitors can be shared on niri 26.04. Sharing windows needs a protocol that later versions of niri add.
 - Rules with `block-out-from "screencast"` don't hide windows from this portal. Use `block-out-from "screen-capture"` for anything that has to stay private.
 - niri's dynamic cast target isn't available.
 
