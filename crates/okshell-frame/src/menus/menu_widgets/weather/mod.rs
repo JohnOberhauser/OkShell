@@ -2,7 +2,7 @@ mod current;
 mod daily;
 mod daily_graph;
 mod daily_item;
-mod graph_common;
+pub(crate) mod graph_common;
 mod hourly;
 mod hourly_graph;
 mod hourly_item;

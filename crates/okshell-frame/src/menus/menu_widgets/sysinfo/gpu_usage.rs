@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use okshell_config::schema::menus::UsageMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::{format_used_of_total, spawn_gpu_watcher};
@@ -8,6 +9,7 @@ use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use wayle_sysinfo::types::GpuData;
 
+use super::history_graph::{LineColor, percent_graph, top_margin};
 use super::level_anim::{LevelAnim, percent_of};
 
 // ---------------------------------------------------------------------------
@@ -16,6 +18,7 @@ use super::level_anim::{LevelAnim, percent_of};
 
 #[derive(Debug)]
 pub(crate) struct GpuUsageModel {
+    config: UsageMenuWidgetConfig,
     gpus: FactoryVecDeque<GpuItemModel>,
 }
 
@@ -25,7 +28,9 @@ pub(crate) enum GpuUsageInput {}
 #[derive(Debug)]
 pub(crate) enum GpuUsageOutput {}
 
-pub(crate) struct GpuUsageInit {}
+pub(crate) struct GpuUsageInit {
+    pub(crate) config: UsageMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum GpuUsageCommandOutput {
@@ -80,7 +85,7 @@ impl Component for GpuUsageModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -90,7 +95,10 @@ impl Component for GpuUsageModel {
             .launch(gtk::Box::default())
             .detach();
 
-        let mut model = GpuUsageModel { gpus };
+        let mut model = GpuUsageModel {
+            config: params.config,
+            gpus,
+        };
 
         // Fill the list right away instead of waiting for the first update.
         model.refresh();
@@ -133,7 +141,7 @@ impl GpuUsageModel {
             let mut guard = self.gpus.guard();
             guard.clear();
             for gpu in gpus {
-                guard.push_back(gpu);
+                guard.push_back((gpu, self.config.clone()));
             }
         }
     }
@@ -147,6 +155,10 @@ impl GpuUsageModel {
 #[derive(Debug)]
 pub(crate) struct GpuItemModel {
     id: String,
+    config: UsageMenuWidgetConfig,
+    graph: gtk::DrawingArea,
+    /// Whether the GPU reports its usage, so there is something to graph.
+    has_usage: bool,
     load_bar: Rc<LevelAnim>,
     memory_bar: Rc<LevelAnim>,
     name_label: String,
@@ -164,7 +176,7 @@ pub(crate) enum GpuItemInput {
 
 #[relm4::factory(pub(crate))]
 impl FactoryComponent for GpuItemModel {
-    type Init = GpuData;
+    type Init = (GpuData, UsageMenuWidgetConfig);
     type Input = GpuItemInput;
     type Output = ();
     type CommandOutput = ();
@@ -191,6 +203,7 @@ impl FactoryComponent for GpuItemModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_hexpand: true,
                 set_homogeneous: true,
+                set_visible: self.config.show_details,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -235,6 +248,7 @@ impl FactoryComponent for GpuItemModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_hexpand: true,
                 set_homogeneous: true,
+                set_visible: self.config.show_details,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -278,6 +292,7 @@ impl FactoryComponent for GpuItemModel {
             #[local_ref]
             load_bar -> gtk::LevelBar {
                 add_css_class: "gpu-load-bar",
+                set_visible: self.config.show_bars,
             },
 
             gtk::Box {
@@ -285,9 +300,11 @@ impl FactoryComponent for GpuItemModel {
                 set_hexpand: true,
                 set_spacing: 4,
                 #[watch]
-                set_visible: !self.memory_label.is_empty(),
+                set_visible: !self.memory_label.is_empty()
+                    && (self.config.show_details || self.config.show_bars),
 
                 gtk::Box {
+                    set_visible: self.config.show_details,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_hexpand: true,
 
@@ -307,14 +324,35 @@ impl FactoryComponent for GpuItemModel {
                 #[local_ref]
                 memory_bar -> gtk::LevelBar {
                     add_css_class: "gpu-memory-bar",
+                    set_visible: self.config.show_bars,
                 },
+            },
+
+            #[local_ref]
+            graph -> gtk::DrawingArea {
+                set_margin_top: top_margin(self.config.show_bars),
+                #[watch]
+                set_visible: self.config.show_graph && self.has_usage,
             },
         }
     }
 
-    fn init_model(gpu: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
+    fn init_model(
+        (gpu, config): Self::Init,
+        _index: &DynamicIndex,
+        _sender: FactorySender<Self>,
+    ) -> Self {
+        let id = gpu.id.clone();
+        let graph = percent_graph(LineColor::Primary, config.graph_height, move || {
+            sys_info_service()
+                .gpu_history
+                .filter_map(|gpus| gpus.iter().find(|gpu| gpu.id == id)?.usage_percent)
+        });
         let mut model = Self {
             id: gpu.id.clone(),
+            config,
+            graph,
+            has_usage: false,
             load_bar: LevelAnim::new(),
             memory_bar: LevelAnim::new(),
             name_label: String::new(),
@@ -337,6 +375,7 @@ impl FactoryComponent for GpuItemModel {
     ) -> Self::Widgets {
         let load_bar = self.load_bar.widget();
         let memory_bar = self.memory_bar.widget();
+        let graph = &self.graph;
         let widgets = view_output!();
         widgets
     }
@@ -354,6 +393,7 @@ impl GpuItemModel {
             value.map(format).unwrap_or_default()
         }
 
+        self.has_usage = gpu.asleep || gpu.usage_percent.is_some();
         self.name_label = gpu.name.clone();
         self.usage_label = if gpu.asleep {
             t!("sysinfo-gpu-asleep").to_string()

@@ -29,3 +29,27 @@ pub struct GpuData {
     /// Power draw in watts.
     pub power_watts: Option<f32>,
 }
+
+/// One GPU's usage at some point in time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GpuUsageSample {
+    /// PCI address, same as [`GpuData::id`].
+    pub id: String,
+
+    /// Usage percentage (0.0 - 100.0). Zero while the GPU is asleep, `None` if it
+    /// doesn't report its usage.
+    pub usage_percent: Option<f32>,
+}
+
+impl From<&GpuData> for GpuUsageSample {
+    fn from(gpu: &GpuData) -> Self {
+        Self {
+            id: gpu.id.clone(),
+            usage_percent: if gpu.asleep {
+                Some(0.0)
+            } else {
+                gpu.usage_percent
+            },
+        }
+    }
+}

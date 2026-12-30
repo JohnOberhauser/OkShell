@@ -1,13 +1,14 @@
 //! Network throughput, shared by the bar and menu usage widgets.
 
 use okshell_services::sys_info_service;
-use std::path::Path;
 
 /// Rates at or below this (bytes per second) count as idle.
 const MIN_RATE: f64 = 1_000.0;
 const BYTES_PER_SEC_PER_MBPS: f64 = 125_000.0;
 
-/// Traffic summed over the physical interfaces.
+/// Traffic summed over the physical interfaces. Skipping the rest (loopback,
+/// bridges, veths, tunnels) keeps out local traffic and avoids counting VPN
+/// traffic twice.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NetworkUsage {
     /// Bytes per second.
@@ -26,7 +27,7 @@ impl NetworkUsage {
             .network
             .get()
             .iter()
-            .filter(|net| is_physical(&net.interface))
+            .filter(|net| net.physical)
             .fold(Self::default(), |sum, net| Self {
                 download_rate: sum.download_rate + net.rx_bytes_per_sec,
                 upload_rate: sum.upload_rate + net.tx_bytes_per_sec,
@@ -34,16 +35,6 @@ impl NetworkUsage {
                 uploaded: sum.uploaded + net.tx_bytes,
             })
     }
-}
-
-/// Only interfaces backed by hardware have a `device` link. Skipping the rest
-/// (loopback, bridges, veths, tunnels) keeps out local traffic and avoids
-/// counting VPN traffic twice.
-fn is_physical(interface: &str) -> bool {
-    Path::new("/sys/class/net")
-        .join(interface)
-        .join("device")
-        .exists()
 }
 
 /// Where `rate` (bytes per second) sits between idle and `max_speed_mbps` on a

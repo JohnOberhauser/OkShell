@@ -16,7 +16,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, warn};
 use wayle_core::Property;
 
-use crate::types::GpuData;
+use crate::{
+    history::History,
+    types::{GpuData, GpuUsageSample},
+};
 
 /// How long a GPU that could power down is left alone. Drivers do that after being
 /// idle for some seconds, and reading a GPU counts as using it.
@@ -28,6 +31,7 @@ const PCI_IDS_PATHS: &[&str] = &["usr/share/hwdata/pci.ids", "usr/share/misc/pci
 pub(crate) fn spawn(
     token: CancellationToken,
     gpus: Property<Vec<GpuData>>,
+    history: History<Vec<GpuUsageSample>>,
     poll_interval: Duration,
 ) {
     tokio::spawn(async move {
@@ -62,6 +66,8 @@ pub(crate) fn spawn(
             match read.await {
                 Ok((returned, data)) => {
                     reader = returned;
+                    let usage = data.iter().map(GpuUsageSample::from).collect();
+                    history.record(Instant::now(), usage);
                     gpus.set(data);
                 }
                 Err(err) => {

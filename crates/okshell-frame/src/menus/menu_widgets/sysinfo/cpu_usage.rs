@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use okshell_config::schema::menus::UsageMenuWidgetConfig;
 use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::spawn_cpu_watcher;
@@ -8,12 +9,15 @@ use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use super::history_graph::{LineColor, percent_graph, top_margin};
+
 const CHART_HEIGHT: i32 = 60;
 const BAR_SPACING: i32 = 4;
 const ANIM_DURATION_US: f64 = 400_000.0; // 400ms
 
 #[derive(Debug, Clone)]
 pub(crate) struct CpuUsageModel {
+    config: UsageMenuWidgetConfig,
     bars: Rc<BarsAnim>,
     temp_label: String,
     usage_percent_label: String,
@@ -27,7 +31,9 @@ pub(crate) enum CpuUsageInput {}
 #[derive(Debug)]
 pub(crate) enum CpuUsageOutput {}
 
-pub(crate) struct CpuUsageInit {}
+pub(crate) struct CpuUsageInit {
+    pub(crate) config: UsageMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum CpuUsageCommandOutput {
@@ -86,6 +92,7 @@ impl Component for CpuUsageModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_hexpand: true,
                 set_homogeneous: true,
+                set_visible: model.config.show_details,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -126,6 +133,7 @@ impl Component for CpuUsageModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_hexpand: true,
                 set_homogeneous: true,
+                set_visible: model.config.show_details,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -165,24 +173,32 @@ impl Component for CpuUsageModel {
             #[name = "chart"]
             gtk::Box {
                 add_css_class: "cpu-core-bars",
+                set_visible: model.config.show_bars,
                 set_orientation: gtk::Orientation::Horizontal,
                 set_homogeneous: true,
                 set_hexpand: true,
                 set_valign: gtk::Align::Center,
                 set_spacing: BAR_SPACING,
                 set_height_request: CHART_HEIGHT,
-            }
+            },
+
+            #[local_ref]
+            graph -> gtk::DrawingArea {
+                set_margin_top: top_margin(model.config.show_bars),
+                set_visible: model.config.show_graph,
+            },
         }
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         spawn_cpu_watcher(&sender, || CpuUsageCommandOutput::CpuStateChanged);
 
         let model = CpuUsageModel {
+            config: params.config,
             bars: Rc::new(BarsAnim::default()),
             temp_label: String::new(),
             usage_percent_label: String::new(),
@@ -190,6 +206,11 @@ impl Component for CpuUsageModel {
             max_frequency_label: String::new(),
         };
 
+        let graph = &percent_graph(LineColor::Primary, model.config.graph_height, || {
+            sys_info_service()
+                .cpu_history
+                .filter_map(|usage| Some(*usage))
+        });
         let widgets = view_output!();
 
         // Build the bars and fill them right away instead of waiting for the first update.

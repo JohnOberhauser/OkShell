@@ -7,6 +7,7 @@ mod network;
 mod power_profiles;
 mod quick_actions;
 mod spacer;
+mod usage;
 
 pub use audio_input::*;
 pub use audio_output::*;
@@ -17,12 +18,12 @@ pub use network::*;
 pub use power_profiles::*;
 pub use quick_actions::*;
 pub use spacer::*;
+pub use usage::*;
 
 use reactive_stores::Store;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::schema::bars::NetworkUsageConfig;
 use crate::schema::common::{impl_patch_field, widget_enum};
 
 widget_enum! {
@@ -39,15 +40,15 @@ widget_enum! {
         Clock => "menu-widget-clock",
         ClockTools(ClockToolsConfig) => "menu-widget-clock-tools",
         Container(ContainerConfig) => "menu-widget-container",
-        CpuUsage => "menu-widget-cpu-usage",
+        CpuUsage(UsageMenuWidgetConfig) => "menu-widget-cpu-usage",
         Date => "menu-widget-date",
         DiskUsage => "menu-widget-disk-usage",
         Divider => "menu-widget-divider",
-        GpuUsage => "menu-widget-gpu-usage",
+        GpuUsage(UsageMenuWidgetConfig) => "menu-widget-gpu-usage",
         MediaPlayer => "menu-widget-media-player",
-        MemoryUsage => "menu-widget-memory-usage",
+        MemoryUsage(UsageMenuWidgetConfig) => "menu-widget-memory-usage",
         Network(NetworkMenuWidgetConfig) => "menu-widget-network",
-        NetworkUsage(NetworkUsageConfig) => "menu-widget-network-usage",
+        NetworkUsage(NetworkUsageMenuWidgetConfig) => "menu-widget-network-usage",
         Notifications => "menu-widget-notifications",
         PowerProfiles(PowerProfilesMenuWidgetConfig) => "menu-widget-power-profiles",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",

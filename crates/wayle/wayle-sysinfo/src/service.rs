@@ -6,8 +6,9 @@ use wayle_core::Property;
 
 use crate::{
     builder::SysinfoServiceBuilder,
+    history::History,
     polling,
-    types::{CpuData, DiskData, GpuData, MemoryData, NetworkData},
+    types::{CpuData, DiskData, GpuData, GpuUsageSample, MemoryData, NetworkData, NetworkRates},
 };
 
 /// System information service for monitoring CPU, memory, disk, network, and GPUs.
@@ -42,6 +43,18 @@ pub struct SysinfoService {
 
     /// Metrics for each AMD and NVIDIA GPU.
     pub gpus: Property<Vec<GpuData>>,
+
+    /// Recent CPU usage percentages (0.0 - 100.0).
+    pub cpu_history: History<f32>,
+
+    /// Recent memory usage percentages (0.0 - 100.0).
+    pub memory_history: History<f32>,
+
+    /// Recent traffic rates.
+    pub network_history: History<NetworkRates>,
+
+    /// Recent usage of each GPU.
+    pub gpu_history: History<Vec<GpuUsageSample>>,
 }
 
 impl SysinfoService {
@@ -79,7 +92,13 @@ impl SysinfoService {
         let new_token = self.cancellation_token.child_token();
         if let Ok(mut guard) = self.cpu_token.write() {
             guard.cancel();
-            polling::cpu::spawn(new_token.clone(), self.cpu.clone(), interval, sensor);
+            polling::cpu::spawn(
+                new_token.clone(),
+                self.cpu.clone(),
+                self.cpu_history.clone(),
+                interval,
+                sensor,
+            );
             *guard = new_token;
         }
     }
@@ -92,7 +111,12 @@ impl SysinfoService {
         let new_token = self.cancellation_token.child_token();
         if let Ok(mut guard) = self.memory_token.write() {
             guard.cancel();
-            polling::memory::spawn(new_token.clone(), self.memory.clone(), interval);
+            polling::memory::spawn(
+                new_token.clone(),
+                self.memory.clone(),
+                self.memory_history.clone(),
+                interval,
+            );
             *guard = new_token;
         }
     }
@@ -118,7 +142,12 @@ impl SysinfoService {
         let new_token = self.cancellation_token.child_token();
         if let Ok(mut guard) = self.network_token.write() {
             guard.cancel();
-            polling::network::spawn(new_token.clone(), self.network.clone(), interval);
+            polling::network::spawn(
+                new_token.clone(),
+                self.network.clone(),
+                self.network_history.clone(),
+                interval,
+            );
             *guard = new_token;
         }
     }
@@ -131,7 +160,12 @@ impl SysinfoService {
         let new_token = self.cancellation_token.child_token();
         if let Ok(mut guard) = self.gpu_token.write() {
             guard.cancel();
-            polling::gpu::spawn(new_token.clone(), self.gpus.clone(), interval);
+            polling::gpu::spawn(
+                new_token.clone(),
+                self.gpus.clone(),
+                self.gpu_history.clone(),
+                interval,
+            );
             *guard = new_token;
         }
     }

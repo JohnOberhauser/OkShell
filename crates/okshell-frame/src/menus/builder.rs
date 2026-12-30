@@ -130,7 +130,13 @@ pub fn build_widget(
                 })
                 .detach(),
         ),
-        MenuWidget::CpuUsage => Box::new(CpuUsageModel::builder().launch(CpuUsageInit {}).detach()),
+        MenuWidget::CpuUsage(config) => Box::new(
+            CpuUsageModel::builder()
+                .launch(CpuUsageInit {
+                    config: config.clone(),
+                })
+                .detach(),
+        ),
         MenuWidget::Date => Box::new(DateModel::builder().launch(DateInit {}).detach()),
         MenuWidget::DiskUsage => {
             Box::new(DiskUsageModel::builder().launch(DiskUsageInit {}).detach())
@@ -140,15 +146,23 @@ pub fn build_widget(
                 .launch(DividerMenuWidgetInit { orientation })
                 .detach(),
         ),
-        MenuWidget::GpuUsage => Box::new(GpuUsageModel::builder().launch(GpuUsageInit {}).detach()),
+        MenuWidget::GpuUsage(config) => Box::new(
+            GpuUsageModel::builder()
+                .launch(GpuUsageInit {
+                    config: config.clone(),
+                })
+                .detach(),
+        ),
         MenuWidget::MediaPlayer => Box::new(
             MediaPlayersModel::builder()
                 .launch(MediaPlayersInit {})
                 .detach(),
         ),
-        MenuWidget::MemoryUsage => Box::new(
+        MenuWidget::MemoryUsage(config) => Box::new(
             MemoryUsageModel::builder()
-                .launch(MemoryUsageInit {})
+                .launch(MemoryUsageInit {
+                    config: config.clone(),
+                })
                 .detach(),
         ),
         MenuWidget::Network(config) => Box::new(

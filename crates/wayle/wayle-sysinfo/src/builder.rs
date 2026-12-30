@@ -5,6 +5,7 @@ use tracing::instrument;
 use wayle_core::Property;
 
 use crate::{
+    history::History,
     polling,
     service::SysinfoService,
     types::{CpuData, DiskData, GpuData, MemoryData, NetworkData},
@@ -89,6 +90,11 @@ impl SysinfoServiceBuilder {
         let network = Property::new(Vec::<NetworkData>::new());
         let gpus = Property::new(Vec::<GpuData>::new());
 
+        let cpu_history = History::default();
+        let memory_history = History::default();
+        let network_history = History::default();
+        let gpu_history = History::default();
+
         let tokens = polling::spawn_polling_tasks(
             &cancellation_token,
             &cpu,
@@ -96,6 +102,10 @@ impl SysinfoServiceBuilder {
             &disks,
             &network,
             &gpus,
+            &cpu_history,
+            &memory_history,
+            &network_history,
+            &gpu_history,
             self.cpu_interval,
             self.memory_interval,
             self.disk_interval,
@@ -118,6 +128,10 @@ impl SysinfoServiceBuilder {
             disks,
             network,
             gpus,
+            cpu_history,
+            memory_history,
+            network_history,
+            gpu_history,
         }
     }
 }

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sysinfo::System;
 use tokio::time::interval;
@@ -6,11 +6,12 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use wayle_core::Property;
 
-use crate::types::MemoryData;
+use crate::{history::History, types::MemoryData};
 
 pub(crate) fn spawn(
     token: CancellationToken,
     memory: Property<MemoryData>,
+    history: History<f32>,
     poll_interval: Duration,
 ) {
     tokio::spawn(async move {
@@ -59,6 +60,7 @@ pub(crate) fn spawn(
                 0.0
             };
 
+            history.record(Instant::now(), usage_percent);
             memory.set(MemoryData {
                 total_bytes: total,
                 used_bytes: used,

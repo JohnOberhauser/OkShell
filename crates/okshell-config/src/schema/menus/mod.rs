@@ -10,7 +10,6 @@ use reactive_stores::{Patch, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::schema::bars::NetworkUsageConfig;
 use crate::schema::common::{Orientation, Position};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
@@ -167,11 +166,11 @@ impl Default for Menus {
             system_info_menu: Menu {
                 position: Position::Right,
                 widgets: vec![
-                    MenuWidget::CpuUsage,
-                    MenuWidget::MemoryUsage,
-                    MenuWidget::GpuUsage,
+                    MenuWidget::CpuUsage(UsageMenuWidgetConfig::default()),
+                    MenuWidget::MemoryUsage(UsageMenuWidgetConfig::default()),
+                    MenuWidget::GpuUsage(UsageMenuWidgetConfig::default()),
                     MenuWidget::DiskUsage,
-                    MenuWidget::NetworkUsage(NetworkUsageConfig::default()),
+                    MenuWidget::NetworkUsage(NetworkUsageMenuWidgetConfig::default()),
                 ],
                 minimum_width: 410,
                 spacing: 20,

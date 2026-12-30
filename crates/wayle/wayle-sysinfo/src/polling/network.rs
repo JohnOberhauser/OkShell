@@ -1,4 +1,8 @@
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::HashMap,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use sysinfo::Networks;
 use tokio::time::interval;
@@ -6,11 +10,15 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use wayle_core::Property;
 
-use crate::types::NetworkData;
+use crate::{
+    history::History,
+    types::{NetworkData, NetworkRates},
+};
 
 pub(crate) fn spawn(
     token: CancellationToken,
     network: Property<Vec<NetworkData>>,
+    history: History<NetworkRates>,
     poll_interval: Duration,
 ) {
     let interval_secs = poll_interval.as_secs_f64();
@@ -68,6 +76,7 @@ pub(crate) fn spawn(
                     prev_tx.insert(name.clone(), tx);
 
                     NetworkData {
+                        physical: is_physical(&name),
                         interface: name,
                         rx_bytes: rx,
                         tx_bytes: tx,
@@ -77,6 +86,7 @@ pub(crate) fn spawn(
                 })
                 .collect();
 
+            history.record(Instant::now(), NetworkRates::sum(&data));
             network.set(data);
 
             tokio::select! {
@@ -88,4 +98,12 @@ pub(crate) fn spawn(
             }
         }
     });
+}
+
+/// Only interfaces backed by hardware have a `device` link.
+fn is_physical(interface: &str) -> bool {
+    Path::new("/sys/class/net")
+        .join(interface)
+        .join("device")
+        .exists()
 }

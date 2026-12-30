@@ -428,6 +428,14 @@ menus-container-vertical = Vertical
 menus-spacer-size = Size
 menus-always-expanded = Always expanded
 menus-always-expanded-description = Always show the full list and hide the expand button
+menus-usage-details = Details
+menus-usage-details-description = Show the current values as text
+menus-usage-bars = Bars
+menus-usage-bars-description = Show the current usage as bars
+menus-usage-graph = Graph
+menus-usage-graph-description = Show a graph of the last few minutes
+menus-usage-graph-height = Graph height
+menus-usage-graph-height-description = Height of the graph in pixels, not counting its labels
 
 ## Menus page: quick actions widget
 
@@ -845,6 +853,8 @@ sysinfo-gpu-asleep = Asleep
 sysinfo-network = Network
 sysinfo-download = Download:
 sysinfo-upload = Upload:
+# Below the network graph, followed by the highest download and upload speed in the graph.
+sysinfo-graph-peak = Peak:
 sysinfo-battery = Battery
 sysinfo-battery-charge = Charge:
 sysinfo-battery-status = Status:

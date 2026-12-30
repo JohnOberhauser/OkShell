@@ -1,9 +1,6 @@
 //! Opens the config page for menu widgets that have settings. Containers hold
 //! their own widget list, so this recurses as deep as the config nests.
 
-use crate::bar_settings::network_usage_config::{
-    NetworkUsageConfigModel, NetworkUsageConfigOutput,
-};
 use crate::menu_settings::always_expanded::{
     AlwaysExpandedConfigModel, AlwaysExpandedConfigOutput,
 };
@@ -13,10 +10,12 @@ use crate::menu_settings::container::{
 };
 use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickActionListOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
+use crate::menu_settings::usage::{UsageConfigInit, UsageConfigModel, UsageConfigOutput};
 use crate::settings_navigator::{PageId, SettingsNavigator};
 use okshell_config::schema::menus::{
     AudioInputMenuWidgetConfig, AudioOutputMenuWidgetConfig, BluetoothMenuWidgetConfig, MenuWidget,
-    NetworkMenuWidgetConfig, PowerProfilesMenuWidgetConfig, QuickActionsConfig, SpacerConfig,
+    NetworkMenuWidgetConfig, NetworkUsageMenuWidgetConfig, PowerProfilesMenuWidgetConfig,
+    QuickActionsConfig, SpacerConfig,
 };
 use okshell_i18n::t;
 use relm4::{Component, Sender};
@@ -29,6 +28,9 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::Spacer(_)
             | MenuWidget::QuickActions(_)
             | MenuWidget::Network(_)
+            | MenuWidget::CpuUsage(_)
+            | MenuWidget::MemoryUsage(_)
+            | MenuWidget::GpuUsage(_)
             | MenuWidget::NetworkUsage(_)
             | MenuWidget::Bluetooth(_)
             | MenuWidget::AudioOutput(_)
@@ -161,13 +163,61 @@ pub(crate) fn open_config_page<M: 'static>(
                     }
                 }),
         ),
+        MenuWidget::CpuUsage(parts) => navigator.push_controller(
+            title,
+            subtitle,
+            UsageConfigModel::builder()
+                .launch(UsageConfigInit {
+                    config: NetworkUsageMenuWidgetConfig {
+                        parts: parts.clone(),
+                        ..Default::default()
+                    },
+                    has_network_settings: false,
+                })
+                .forward(sender, move |output| match output {
+                    UsageConfigOutput::Changed(c) => on_change(MenuWidget::CpuUsage(c.parts)),
+                }),
+        ),
+        MenuWidget::MemoryUsage(parts) => navigator.push_controller(
+            title,
+            subtitle,
+            UsageConfigModel::builder()
+                .launch(UsageConfigInit {
+                    config: NetworkUsageMenuWidgetConfig {
+                        parts: parts.clone(),
+                        ..Default::default()
+                    },
+                    has_network_settings: false,
+                })
+                .forward(sender, move |output| match output {
+                    UsageConfigOutput::Changed(c) => on_change(MenuWidget::MemoryUsage(c.parts)),
+                }),
+        ),
+        MenuWidget::GpuUsage(parts) => navigator.push_controller(
+            title,
+            subtitle,
+            UsageConfigModel::builder()
+                .launch(UsageConfigInit {
+                    config: NetworkUsageMenuWidgetConfig {
+                        parts: parts.clone(),
+                        ..Default::default()
+                    },
+                    has_network_settings: false,
+                })
+                .forward(sender, move |output| match output {
+                    UsageConfigOutput::Changed(c) => on_change(MenuWidget::GpuUsage(c.parts)),
+                }),
+        ),
         MenuWidget::NetworkUsage(config) => navigator.push_controller(
             title,
             subtitle,
-            NetworkUsageConfigModel::builder()
-                .launch(config.clone())
+            UsageConfigModel::builder()
+                .launch(UsageConfigInit {
+                    config: config.clone(),
+                    has_network_settings: true,
+                })
                 .forward(sender, move |output| match output {
-                    NetworkUsageConfigOutput::Changed(c) => on_change(MenuWidget::NetworkUsage(c)),
+                    UsageConfigOutput::Changed(c) => on_change(MenuWidget::NetworkUsage(c)),
                 }),
         ),
         _ => return None,

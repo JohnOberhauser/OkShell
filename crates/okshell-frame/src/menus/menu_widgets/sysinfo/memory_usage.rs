@@ -1,17 +1,20 @@
 use std::rc::Rc;
 
+use okshell_config::schema::menus::UsageMenuWidgetConfig;
+use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::spawn_memory_watcher;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-use super::level_anim::{LevelAnim, percent_of}; // adjust path
+use super::history_graph::{LineColor, percent_graph, top_margin};
+use super::level_anim::{LevelAnim, percent_of};
 
 const BYTES_PER_GB: f64 = 1024.0 * 1024.0 * 1024.0;
-use okshell_i18n::t;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MemoryUsageModel {
+    config: UsageMenuWidgetConfig,
     used_bar: Rc<LevelAnim>,
     total_label: String,
     used_label: String,
@@ -24,7 +27,9 @@ pub(crate) enum MemoryUsageInput {}
 #[derive(Debug)]
 pub(crate) enum MemoryUsageOutput {}
 
-pub(crate) struct MemoryUsageInit {}
+pub(crate) struct MemoryUsageInit {
+    pub(crate) config: UsageMenuWidgetConfig,
+}
 
 #[derive(Debug)]
 pub(crate) enum MemoryUsageCommandOutput {
@@ -67,6 +72,7 @@ impl Component for MemoryUsageModel {
             },
 
             gtk::Box {
+                set_visible: model.config.show_details,
                 set_orientation: gtk::Orientation::Horizontal,
                 set_hexpand: true,
 
@@ -84,11 +90,13 @@ impl Component for MemoryUsageModel {
             },
 
             gtk::Box {
+                set_visible: model.config.show_details || model.config.show_bars,
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
                 set_spacing: 4,
 
                 gtk::Box {
+                    set_visible: model.config.show_details,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_hexpand: true,
 
@@ -125,19 +133,27 @@ impl Component for MemoryUsageModel {
                 #[local_ref]
                 used_bar -> gtk::LevelBar {
                     add_css_class: "memory-used-bar",
+                    set_visible: model.config.show_bars,
                 },
+            },
+
+            #[local_ref]
+            graph -> gtk::DrawingArea {
+                set_margin_top: top_margin(model.config.show_bars),
+                set_visible: model.config.show_graph,
             },
         }
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         spawn_memory_watcher(&sender, || MemoryUsageCommandOutput::MemoryStateChanged);
 
         let mut model = MemoryUsageModel {
+            config: params.config,
             used_bar: LevelAnim::new(),
             total_label: String::new(),
             used_label: String::new(),
@@ -148,6 +164,11 @@ impl Component for MemoryUsageModel {
         model.refresh();
 
         let used_bar = model.used_bar.widget();
+        let graph = &percent_graph(LineColor::Secondary, model.config.graph_height, || {
+            sys_info_service()
+                .memory_history
+                .filter_map(|usage| Some(*usage))
+        });
         let widgets = view_output!();
 
         ComponentParts { model, widgets }

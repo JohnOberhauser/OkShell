@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sysinfo::{Components, System};
 use tokio::time::interval;
@@ -6,7 +6,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use wayle_core::Property;
 
-use crate::types::{CoreData, CpuData};
+use crate::{
+    history::History,
+    types::{CoreData, CpuData},
+};
 
 const CPU_TEMP_PATTERNS: &[&str] = &[
     "tctl",       // AMD Ryzen primary temp
@@ -41,6 +44,7 @@ fn find_cpu_temperature(components: &Components, sensor: &str) -> Option<f32> {
 pub(crate) fn spawn(
     token: CancellationToken,
     cpu: Property<CpuData>,
+    history: History<f32>,
     poll_interval: Duration,
     temp_sensor: String,
 ) {
@@ -110,8 +114,10 @@ pub(crate) fn spawn(
                 .as_ref()
                 .and_then(|components| find_cpu_temperature(components, &temp_sensor));
 
+            let usage_percent = system.global_cpu_usage();
+            history.record(Instant::now(), usage_percent);
             cpu.set(CpuData {
-                usage_percent: system.global_cpu_usage(),
+                usage_percent,
                 avg_frequency_mhz: avg_freq,
                 max_frequency_mhz: max_freq,
                 busiest_core_freq_mhz: busiest_freq,

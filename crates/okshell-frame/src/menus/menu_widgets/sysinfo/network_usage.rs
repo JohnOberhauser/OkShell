@@ -1,16 +1,18 @@
 use std::rc::Rc;
 
-use okshell_config::schema::bars::NetworkUsageConfig;
+use okshell_config::schema::menus::{NetworkUsageMenuWidgetConfig, UsageMenuWidgetConfig};
 use okshell_i18n::t;
 use okshell_utils::network_usage::{NetworkUsage, format_bytes, format_rate, rate_percent};
 use okshell_utils::sys_info::spawn_network_usage_watcher;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use super::history_graph::{network_graph, top_margin};
 use super::level_anim::LevelAnim;
 
 #[derive(Debug, Clone)]
 pub(crate) struct NetworkUsageModel {
+    parts: UsageMenuWidgetConfig,
     /// Mbit/s at which a bar is full.
     max_speed_mbps: u32,
     download_bar: Rc<LevelAnim>,
@@ -28,7 +30,7 @@ pub(crate) enum NetworkUsageInput {}
 pub(crate) enum NetworkUsageOutput {}
 
 pub(crate) struct NetworkUsageInit {
-    pub(crate) config: NetworkUsageConfig,
+    pub(crate) config: NetworkUsageMenuWidgetConfig,
 }
 
 #[derive(Debug)]
@@ -72,11 +74,13 @@ impl Component for NetworkUsageModel {
             },
 
             gtk::Box {
+                set_visible: model.parts.show_details || model.parts.show_bars,
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
                 set_spacing: 4,
 
                 gtk::Box {
+                    set_visible: model.parts.show_details,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_hexpand: true,
 
@@ -113,15 +117,18 @@ impl Component for NetworkUsageModel {
                 #[local_ref]
                 download_bar -> gtk::LevelBar {
                     add_css_class: "network-download-bar",
+                    set_visible: model.parts.show_bars,
                 },
             },
 
             gtk::Box {
+                set_visible: model.parts.show_details || model.parts.show_bars,
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
                 set_spacing: 4,
 
                 gtk::Box {
+                    set_visible: model.parts.show_details,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_hexpand: true,
 
@@ -157,7 +164,14 @@ impl Component for NetworkUsageModel {
                 #[local_ref]
                 upload_bar -> gtk::LevelBar {
                     add_css_class: "network-upload-bar",
+                    set_visible: model.parts.show_bars,
                 },
+            },
+
+            #[local_ref]
+            graph -> gtk::Box {
+                set_margin_top: top_margin(model.parts.show_bars),
+                set_visible: model.parts.show_graph,
             },
         }
     }
@@ -170,7 +184,8 @@ impl Component for NetworkUsageModel {
         spawn_network_usage_watcher(&sender, || NetworkUsageCommandOutput::UsageChanged);
 
         let mut model = NetworkUsageModel {
-            max_speed_mbps: params.config.max_speed_mbps,
+            max_speed_mbps: params.config.usage.max_speed_mbps,
+            parts: params.config.parts,
             download_bar: LevelAnim::new(),
             upload_bar: LevelAnim::new(),
             download_label: String::new(),
@@ -184,6 +199,7 @@ impl Component for NetworkUsageModel {
 
         let download_bar = model.download_bar.widget();
         let upload_bar = model.upload_bar.widget();
+        let graph = &network_graph(model.parts.graph_height);
         let widgets = view_output!();
 
         ComponentParts { model, widgets }

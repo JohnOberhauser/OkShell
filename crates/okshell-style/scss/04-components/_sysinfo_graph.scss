@@ -1,0 +1,16 @@
+.usage-graph {
+    font-size: var(--font-sm);
+}
+
+.usage-graph-download {
+    font-size: var(--font-sm);
+    font-weight: bold;
+    color: var(--primary);
+}
+
+.usage-graph-upload {
+    font-size: var(--font-sm);
+    font-weight: bold;
+    color: var(--tertiary);
+    margin-left: 8px;
+}

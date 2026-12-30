@@ -6,6 +6,6 @@ mod network;
 
 pub use cpu::{CoreData, CpuData};
 pub use disk::DiskData;
-pub use gpu::GpuData;
+pub use gpu::{GpuData, GpuUsageSample};
 pub use memory::MemoryData;
-pub use network::NetworkData;
+pub use network::{NetworkData, NetworkRates};

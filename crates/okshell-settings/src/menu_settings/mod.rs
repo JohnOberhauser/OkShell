@@ -9,5 +9,6 @@ mod menu_widget_list;
 mod quick_actions_list;
 pub(crate) mod spacer;
 mod timezones;
+mod usage;
 mod world_clock_list;
 mod world_clock_row;
