@@ -639,6 +639,7 @@ fn to_workspace(workspace: &WorkspaceEntry) -> Workspace {
         // The scratchpad isn't listed as a workspace.
         special: false,
         layout: Some(workspace.layout.clone()),
+        closes_when_left: false,
     }
 }
 

@@ -410,6 +410,7 @@ mod tests {
             output: Some(output.into()),
             special: false,
             layout: None,
+            closes_when_left: false,
         };
         let mut workspaces = [
             workspace("DP-2", Some(1), "1"),

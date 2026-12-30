@@ -71,6 +71,9 @@ pub struct Workspace {
     /// Name of the tiling layout. `None` if the compositor doesn't have
     /// layouts, see [`Capabilities::layouts`].
     pub layout: Option<String>,
+    /// Empty, and will be closed by the compositor once it isn't being shown. Only set
+    /// on compositors that report the closing separately from the switch away.
+    pub closes_when_left: bool,
 }
 
 impl Workspace {

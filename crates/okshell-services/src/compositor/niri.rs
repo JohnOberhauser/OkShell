@@ -382,6 +382,7 @@ fn to_workspace(workspace: &niri_ipc::Workspace) -> Workspace {
         output: workspace.output.clone(),
         special: false,
         layout: None,
+        closes_when_left: false,
     }
 }
 

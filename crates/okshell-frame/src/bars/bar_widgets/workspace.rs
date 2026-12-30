@@ -1,5 +1,5 @@
 use okshell_config::schema::bars::WorkspacesConfig;
-use okshell_services::compositor::{Workspace, WorkspaceId};
+use okshell_services::compositor::Workspace;
 use okshell_services::compositor_service;
 use relm4::gtk::pango;
 use relm4::gtk::prelude::{ButtonExt, WidgetExt};
@@ -17,14 +17,17 @@ pub(crate) struct WorkspaceModel {
 
 #[derive(Debug)]
 pub(crate) enum WorkspaceInput {
-    ActiveUpdate(Vec<WorkspaceId>),
-    /// The workspace was renamed or moved.
-    WorkspaceUpdate(Workspace),
+    /// The workspace changed, or this button now stands for another one.
+    Update {
+        workspace: Workspace,
+        is_active: bool,
+    },
     WorkspaceClicked,
 }
 
 pub(crate) struct WorkspaceInit {
     pub(crate) workspace: Workspace,
+    pub(crate) is_active: bool,
     pub(crate) config: WorkspacesConfig,
 }
 
@@ -66,15 +69,29 @@ impl Component for WorkspaceModel {
                         set_icon_name: Some("workspace-symbolic"),
                     },
 
-                    #[name="label"]
-                    gtk::Label {
-                        add_css_class: "label-large-bold",
+                    // Two labels, so that a new text can fade in over the old one.
+                    #[name="labels"]
+                    gtk::Stack {
                         set_visible: model.number_font.is_some(),
                         set_hexpand: true,
                         set_vexpand: true,
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
-                        set_label: &workspace_label(&model.workspace.label, model.use_letters),
+                        set_hhomogeneous: false,
+                        set_interpolate_size: true,
+                        set_transition_type: gtk::StackTransitionType::Crossfade,
+                        set_transition_duration: 200,
+
+                        #[name="label"]
+                        gtk::Label {
+                            add_css_class: "label-large-bold",
+                            set_label: &workspace_label(&model.workspace.label, model.use_letters),
+                        },
+
+                        #[name="other_label"]
+                        gtk::Label {
+                            add_css_class: "label-large-bold",
+                        },
                     },
                 }
             }
@@ -86,16 +103,12 @@ impl Component for WorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let is_active = compositor_service()
-            .active_workspaces()
-            .contains(&params.workspace.id);
-
         let font = params.config.font.trim();
         let number_font = (!font.is_empty()).then(|| font.to_string());
 
         let model = WorkspaceModel {
             workspace: params.workspace,
-            is_active,
+            is_active: params.is_active,
             number_font,
             use_letters: params.config.use_letters,
         };
@@ -103,7 +116,9 @@ impl Component for WorkspaceModel {
         let widgets = view_output!();
 
         if let Some(font) = &model.number_font {
-            widgets.label.set_attributes(Some(&font_attrs(font)));
+            let attrs = font_attrs(font);
+            widgets.label.set_attributes(Some(&attrs));
+            widgets.other_label.set_attributes(Some(&attrs));
         }
         model.apply_active(&widgets);
 
@@ -118,14 +133,19 @@ impl Component for WorkspaceModel {
         _root: &Self::Root,
     ) {
         match message {
-            WorkspaceInput::ActiveUpdate(active) => {
-                self.is_active = active.contains(&self.workspace.id);
-                self.apply_active(widgets);
-            }
-            WorkspaceInput::WorkspaceUpdate(workspace) => {
+            WorkspaceInput::Update {
+                workspace,
+                is_active,
+            } => {
                 let label = workspace_label(&workspace.label, self.use_letters);
-                widgets.label.set_label(&label);
+                if label != workspace_label(&self.workspace.label, self.use_letters) {
+                    std::mem::swap(&mut widgets.label, &mut widgets.other_label);
+                    widgets.label.set_label(&label);
+                }
                 self.workspace = workspace;
+                self.is_active = is_active;
+                self.apply_active(widgets);
+                widgets.labels.set_visible_child(&widgets.label);
             }
             WorkspaceInput::WorkspaceClicked => {
                 let id = self.workspace.id.clone();

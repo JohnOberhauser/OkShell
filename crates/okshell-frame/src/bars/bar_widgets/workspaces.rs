@@ -16,25 +16,44 @@ use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk,
     gtk::prelude::*,
 };
+use std::collections::HashSet;
+use std::hash::Hash;
+use std::time::Duration;
+use tokio::time::{Instant, sleep_until};
 use tracing::error;
+
+/// How long to collect workspace changes before showing them. Leaving an empty workspace
+/// for a new one is reported as separate changes, which should animate together. A switch
+/// to another workspace is shown at once, along with any changes collected by then.
+const CHANGE_BATCH_WINDOW: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Debug)]
 pub enum WsRow {
     /// Before the first workspace of the output with this connector name.
     Divider(String),
-    Workspace(Workspace),
+    Workspace {
+        slot: SlotKey,
+        workspace: Workspace,
+        is_active: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WsRowKey {
     /// Before the first workspace of the output with this connector name.
     Divider(String),
-    Workspace(WorkspaceId),
+    Workspace(SlotKey),
 }
 
 pub(crate) struct WorkspacesModel {
     dynamic_box: Controller<DynamicBoxModel<WsRow, WsRowKey>>,
     orientation: Orientation,
+    /// The buttons being shown, in order.
+    slots: Vec<Slot>,
+    /// The workspaces that were being shown on an output at the last refresh.
+    active: HashSet<WorkspaceId>,
+    /// Workspaces that were switched away from and are still open.
+    left: HashSet<WorkspaceId>,
 }
 
 #[derive(Debug)]
@@ -50,8 +69,7 @@ pub(crate) struct WorkspacesInit {
 
 #[derive(Debug)]
 pub(crate) enum WorkspacesCommandOutput {
-    WorkspacesChanged,
-    ActiveWorkspaceChanged,
+    Changed,
 }
 
 #[relm4::component(pub)]
@@ -89,13 +107,18 @@ impl Component for WorkspacesModel {
         let factory = DynamicBoxFactory::<WsRow, WsRowKey> {
             id: Box::new(|item| match item {
                 WsRow::Divider(output) => WsRowKey::Divider(output.clone()),
-                WsRow::Workspace(workspace) => WsRowKey::Workspace(workspace.id.clone()),
+                WsRow::Workspace { slot, .. } => WsRowKey::Workspace(slot.clone()),
             }),
             create: Box::new(move |item| match item {
-                WsRow::Workspace(workspace) => {
+                WsRow::Workspace {
+                    workspace,
+                    is_active,
+                    ..
+                } => {
                     let controller: Controller<WorkspaceModel> = WorkspaceModel::builder()
                         .launch(WorkspaceInit {
                             workspace: workspace.clone(),
+                            is_active: *is_active,
                             config: params.config.clone(),
                         })
                         .detach();
@@ -107,22 +130,32 @@ impl Component for WorkspacesModel {
                     Box::new(SimpleWidgetController::new(sep.upcast()))
                 }
             }),
-            // Labels can change, such as when a workspace before this one closes.
+            // Besides switching, labels can change, such as when a workspace before this
+            // one closes, and a slot can be taken over by another workspace.
             update: Some(Box::new(|controller, item| {
-                if let WsRow::Workspace(workspace) = item
+                if let WsRow::Workspace {
+                    workspace,
+                    is_active,
+                    ..
+                } = item
                     && let Some(controller) = controller
                         .as_ref()
                         .downcast_ref::<Controller<WorkspaceModel>>()
                 {
-                    controller.emit(WorkspaceInput::WorkspaceUpdate(workspace.clone()));
+                    controller.emit(WorkspaceInput::Update {
+                        workspace: workspace.clone(),
+                        is_active: *is_active,
+                    });
                 }
             })),
         };
 
+        // Slide rather than swing: a swing's size isn't linear, so one workspace replacing
+        // another would briefly take up the space of 1.4 and make the bar bulge.
         let transition_type = if params.orientation == Orientation::Horizontal {
-            RevealerTransitionType::SwingLeft
+            RevealerTransitionType::SlideLeft
         } else {
-            RevealerTransitionType::SwingUp
+            RevealerTransitionType::SlideUp
         };
 
         let dynamic: Controller<DynamicBoxModel<WsRow, WsRowKey>> = DynamicBoxModel::builder()
@@ -138,22 +171,19 @@ impl Component for WorkspacesModel {
             })
             .detach();
 
-        let model = WorkspacesModel {
+        let mut model = WorkspacesModel {
             dynamic_box: dynamic,
             orientation: params.orientation,
+            slots: Vec::new(),
+            active: HashSet::new(),
+            left: HashSet::new(),
         };
 
         let widgets = view_output!();
 
         widgets.workspace_box.append(model.dynamic_box.widget());
 
-        let workspaces = Self::workspaces_with_dividers(compositor_service().workspaces());
-
-        model
-            .dynamic_box
-            .sender()
-            .send(DynamicBoxInput::SetItems(workspaces))
-            .unwrap();
+        model.refresh();
 
         let _handles = attach_hover_scroll(&widgets.workspace_box, move |_dx, dy, _hovered, _| {
             if dy < 0.0 {
@@ -174,29 +204,7 @@ impl Component for WorkspacesModel {
         _root: &Self::Root,
     ) {
         match message {
-            WorkspacesCommandOutput::WorkspacesChanged => {
-                let workspaces = Self::workspaces_with_dividers(compositor_service().workspaces());
-
-                self.dynamic_box
-                    .sender()
-                    .send(DynamicBoxInput::SetItems(workspaces))
-                    .unwrap();
-            }
-            WorkspacesCommandOutput::ActiveWorkspaceChanged => {
-                let active_workspaces = compositor_service().active_workspaces();
-
-                self.dynamic_box.model().for_each_entry(|_, entry| {
-                    if let Some(ctrl) = entry
-                        .controller
-                        .as_ref()
-                        .downcast_ref::<Controller<WorkspaceModel>>()
-                    {
-                        let _ = ctrl
-                            .sender()
-                            .send(WorkspaceInput::ActiveUpdate(active_workspaces.clone()));
-                    }
-                })
-            }
+            WorkspacesCommandOutput::Changed => self.refresh(),
         }
     }
 }
@@ -209,17 +217,25 @@ impl WorkspacesModel {
             let shutdown_fut = shutdown.wait();
             tokio::pin!(shutdown_fut);
 
+            // When to report the changes collected so far. Later changes don't push it back.
+            let mut report_at: Option<Instant> = None;
+
             loop {
                 tokio::select! {
                     () = &mut shutdown_fut => return,
+                    () = sleep_until(report_at.unwrap_or_else(Instant::now)), if report_at.is_some() => {
+                        report_at = None;
+                        let _ = out.send(WorkspacesCommandOutput::Changed);
+                    }
                     event = events.next() => {
                         let Some(event) = event else { continue; };
                         match event {
                             CompositorEvent::ActiveWorkspaceChanged => {
-                                let _ = out.send(WorkspacesCommandOutput::ActiveWorkspaceChanged);
+                                report_at = None;
+                                let _ = out.send(WorkspacesCommandOutput::Changed);
                             }
                             CompositorEvent::WorkspacesChanged => {
-                                let _ = out.send(WorkspacesCommandOutput::WorkspacesChanged);
+                                report_at.get_or_insert_with(|| Instant::now() + CHANGE_BATCH_WINDOW);
                             }
                             _ => {}
                         }
@@ -229,28 +245,123 @@ impl WorkspacesModel {
         });
     }
 
-    fn workspaces_with_dividers(mut workspaces: Vec<Workspace>) -> Vec<WsRow> {
+    /// Shows the compositor's current workspaces.
+    fn refresh(&mut self) {
+        let compositor = compositor_service();
+        let active: HashSet<WorkspaceId> = compositor.active_workspaces().into_iter().collect();
+        let mut workspaces = compositor.workspaces();
+
+        self.left.extend(self.active.difference(&active).cloned());
+        self.left
+            .retain(|id| !active.contains(id) && workspaces.iter().any(|w| w.id == *id));
+        self.active = active;
+
+        // One that was just left and is about to close goes now rather than when the
+        // compositor gets to it, so that it leaves together with the new one arriving.
+        workspaces.retain(|w| {
+            !w.special && w.output.is_some() && !(w.closes_when_left && self.left.contains(&w.id))
+        });
         workspaces.sort_by(Workspace::display_order);
 
-        let mut out = Vec::with_capacity(workspaces.len() + 4);
-        let mut last_output: Option<String> = None;
-
-        for workspace in workspaces {
-            if workspace.special {
-                continue;
-            }
-            if let Some(output) = workspace.output.clone() {
-                if last_output.as_ref().is_some_and(|o| *o != output) {
-                    out.push(WsRow::Divider(output.clone()));
-                }
-
-                out.push(WsRow::Workspace(workspace));
-                last_output = Some(output);
-            }
-        }
-
-        out
+        let open: Vec<_> = workspaces
+            .iter()
+            .map(|w| (w.id.clone(), w.output.clone()))
+            .collect();
+        self.slots = assign_slots(&self.slots, &open);
+        let rows = rows_with_dividers(workspaces, &self.slots, &self.active);
+        self.dynamic_box.emit(DynamicBoxInput::SetItems(rows));
     }
+}
+
+/// A button's place in the bar, and the workspace it stands for.
+#[derive(Clone, Debug, PartialEq)]
+struct Slot<Id = WorkspaceId> {
+    key: SlotKey<Id>,
+    workspace: Id,
+    output: Option<String>,
+}
+
+/// The workspace the slot was made for, and a number in case that workspace is open
+/// again while the slot stands for another one.
+type SlotKey<Id = WorkspaceId> = (Id, u32);
+
+/// Gives each workspace a slot. Workspaces keep the one they have, and one that takes the
+/// place of another takes over its slot, so the button stays put and only its label changes.
+///
+/// `workspaces` are the ids and outputs of the open ones, in order.
+fn assign_slots<Id: Clone + Eq + Hash>(
+    old: &[Slot<Id>],
+    workspaces: &[(Id, Option<String>)],
+) -> Vec<Slot<Id>> {
+    let is_open = |id: &Id| workspaces.iter().any(|(open, _)| open == id);
+
+    // Slots of closed workspaces, with the still open workspace before each.
+    let mut vacant: Vec<(Option<&Id>, &Slot<Id>)> = Vec::new();
+    let mut before = None;
+    for slot in old {
+        if is_open(&slot.workspace) {
+            before = Some(&slot.workspace);
+        } else {
+            vacant.push((before, slot));
+        }
+    }
+
+    let mut used: HashSet<SlotKey<Id>> = old.iter().map(|s| s.key.clone()).collect();
+    let mut before = None;
+    workspaces
+        .iter()
+        .map(|(id, output)| {
+            let key = if let Some(slot) = old.iter().find(|s| s.workspace == *id) {
+                before = Some(id);
+                Some(slot.key.clone())
+            } else {
+                vacant
+                    .iter()
+                    .position(|(b, slot)| *b == before && slot.output == *output)
+                    .map(|i| vacant.remove(i).1.key.clone())
+            };
+            let key = key.unwrap_or_else(|| {
+                (0..)
+                    .map(|n| (id.clone(), n))
+                    .find(|key| !used.contains(key))
+                    .expect("there are more numbers than slots")
+            });
+            used.insert(key.clone());
+            Slot {
+                key,
+                workspace: id.clone(),
+                output: output.clone(),
+            }
+        })
+        .collect()
+}
+
+/// `slots` are those of `workspaces`, in the same order.
+fn rows_with_dividers(
+    workspaces: Vec<Workspace>,
+    slots: &[Slot],
+    active: &HashSet<WorkspaceId>,
+) -> Vec<WsRow> {
+    let mut out = Vec::with_capacity(workspaces.len() + 4);
+    let mut last_output: Option<String> = None;
+
+    for (workspace, slot) in workspaces.into_iter().zip(slots) {
+        if let Some(output) = &workspace.output
+            && last_output.as_ref() != Some(output)
+        {
+            if last_output.is_some() {
+                out.push(WsRow::Divider(output.clone()));
+            }
+            last_output = Some(output.clone());
+        }
+        out.push(WsRow::Workspace {
+            slot: slot.key.clone(),
+            is_active: active.contains(&workspace.id),
+            workspace,
+        });
+    }
+
+    out
 }
 
 fn focus_previous_workspace() {
@@ -267,4 +378,52 @@ fn focus_next_workspace() {
             error!(error = %e, "Failed to switch workspace");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn update(old: &[Slot<u32>], workspaces: &[(u32, &str)]) -> Vec<Slot<u32>> {
+        let workspaces: Vec<_> = workspaces
+            .iter()
+            .map(|(id, output)| (*id, Some(output.to_string())))
+            .collect();
+        assign_slots(old, &workspaces)
+    }
+
+    fn keys(slots: &[Slot<u32>]) -> Vec<SlotKey<u32>> {
+        slots.iter().map(|s| s.key).collect()
+    }
+
+    #[test]
+    fn a_replacement_takes_over_the_slot() {
+        let old = update(&[], &[(1, "A"), (2, "A"), (3, "A")]);
+        let new = update(&old, &[(1, "A"), (2, "A"), (4, "A")]);
+        assert_eq!(keys(&new), keys(&old));
+        assert_eq!(new[2].workspace, 4);
+    }
+
+    #[test]
+    fn a_new_workspace_elsewhere_gets_its_own_slot() {
+        // 3 was before 5, and 6 comes after it.
+        let old = update(&[], &[(1, "A"), (3, "A"), (5, "A")]);
+        let new = update(&old, &[(1, "A"), (5, "A"), (6, "A")]);
+        assert_eq!(keys(&new), [(1, 0), (5, 0), (6, 0)]);
+    }
+
+    #[test]
+    fn slots_are_not_taken_over_from_another_output() {
+        let old = update(&[], &[(1, "A"), (2, "A")]);
+        let new = update(&old, &[(1, "A"), (3, "B")]);
+        assert_eq!(keys(&new), [(1, 0), (3, 0)]);
+    }
+
+    #[test]
+    fn keys_stay_unique_when_a_workspace_returns() {
+        let first = update(&[], &[(3, "A")]);
+        let swapped = update(&first, &[(4, "A")]);
+        let both = update(&swapped, &[(3, "A"), (4, "A")]);
+        assert_eq!(keys(&both), [(3, 1), (3, 0)]);
+    }
 }

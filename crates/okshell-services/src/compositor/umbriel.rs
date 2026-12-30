@@ -513,6 +513,7 @@ fn to_workspace(workspace: &WorkspaceEntry) -> Workspace {
         // Scratchpads aren't listed as workspaces.
         special: false,
         layout: Some(workspace.layout.clone()),
+        closes_when_left: false,
     }
 }
 

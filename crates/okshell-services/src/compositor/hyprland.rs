@@ -238,6 +238,7 @@ fn to_workspace(workspace: &wayle_hyprland::Workspace) -> Workspace {
         // Without an id the name isn't that of a real monitor.
         output: workspace.monitor_id.get().map(|_| workspace.monitor.get()),
         layout: Some(workspace.tiled_layout.get()),
+        closes_when_left: workspace.windows.get() == 0 && !workspace.persistent.get(),
     }
 }
 
