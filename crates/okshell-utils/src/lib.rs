@@ -5,6 +5,7 @@ pub mod battery;
 pub mod bluetooth;
 pub mod brightness;
 pub mod clear_box;
+pub mod clipboard;
 pub mod color_picker;
 pub mod gtk;
 pub mod hover_scroll;

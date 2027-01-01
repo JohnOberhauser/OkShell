@@ -87,3 +87,21 @@
         color: var(--primary);
     }
 }
+
+// A value in the details that copies itself when clicked.
+.processes-copy {
+    all: unset;
+
+    image {
+        -gtk-icon-size: var(--icon-sm);
+        color: var(--on-surface-variant);
+    }
+
+    &:hover,
+    &:focus-visible {
+        label,
+        image {
+            color: var(--primary);
+        }
+    }
+}

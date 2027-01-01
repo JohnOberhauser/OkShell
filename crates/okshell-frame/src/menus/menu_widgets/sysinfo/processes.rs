@@ -46,6 +46,8 @@ pub(crate) struct ProcessesModel {
     list: Rc<ProcessList>,
     details: Controller<ProcessDetailsModel>,
     page: &'static str,
+    /// Whether the menu is open.
+    revealed: bool,
     watcher_token: WatcherToken,
 }
 
@@ -263,6 +265,7 @@ impl Component for ProcessesModel {
             list,
             details,
             page: LIST_PAGE,
+            revealed: false,
             watcher_token: WatcherToken::new(),
         };
         let widgets = view_output!();
@@ -273,7 +276,10 @@ impl Component for ProcessesModel {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match message {
-            ProcessesInput::ParentRevealChanged(revealed) => set_keyboard_input(root, revealed),
+            ProcessesInput::ParentRevealChanged(revealed) => {
+                self.revealed = revealed;
+                self.update_keyboard_input(root);
+            }
             ProcessesInput::Shown => {
                 self.usage = SteadyUsage::default();
                 self.list.scroll_to_top();
@@ -284,6 +290,7 @@ impl Component for ProcessesModel {
             ProcessesInput::Hidden => {
                 self.watcher_token = WatcherToken::new();
                 self.show_list();
+                self.update_keyboard_input(root);
                 self.paused = false;
                 self.search.set_text("");
             }
@@ -342,8 +349,12 @@ impl Component for ProcessesModel {
                     sys_info_service().processes.get(),
                 ));
                 self.page = DETAILS_PAGE;
+                self.update_keyboard_input(root);
             }
-            ProcessesInput::BackClicked => self.show_list(),
+            ProcessesInput::BackClicked => {
+                self.show_list();
+                self.update_keyboard_input(root);
+            }
         }
     }
 
@@ -396,6 +407,12 @@ impl ProcessesModel {
         } else {
             flat_rows(processes, &search, compare)
         });
+    }
+
+    /// Only the list has something to type in. Taking the keyboard on the details page would
+    /// just keep it from other programs.
+    fn update_keyboard_input(&self, root: &gtk::Box) {
+        set_keyboard_input(root, self.revealed && self.page == LIST_PAGE);
     }
 
     fn show_list(&mut self) {

@@ -2,8 +2,10 @@
 
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
 
 use okshell_i18n::t;
+use okshell_utils::clipboard::copy_text;
 use okshell_utils::sys_info::format_memory;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{glib, pango};
@@ -23,6 +25,17 @@ const OTHER_SIGNALS: [ProcessSignal; 7] = [
     ProcessSignal::User2,
 ];
 
+/// How long a copy button shows that it worked.
+const COPIED_DURATION: Duration = Duration::from_millis(1500);
+
+/// What a copy button copies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CopyTarget {
+    All,
+    Pid,
+    Command,
+}
+
 pub(crate) struct ProcessDetailsModel {
     process: Option<ProcessData>,
     /// Missing once the process has ended.
@@ -32,6 +45,8 @@ pub(crate) struct ProcessDetailsModel {
     selected_signal: ProcessSignal,
     confirming_kill: bool,
     message: String,
+    /// What was copied a moment ago.
+    copied: Option<CopyTarget>,
 }
 
 #[derive(Debug)]
@@ -47,6 +62,14 @@ pub(crate) enum ProcessDetailsInput {
     Kill,
     CancelKill,
     ConfirmKill,
+    Copy(CopyTarget),
+}
+
+#[derive(Debug)]
+pub(crate) enum ProcessDetailsCommandOutput {
+    Copied(CopyTarget),
+    CopyFailed,
+    CopiedShown(CopyTarget),
 }
 
 #[derive(Debug)]
@@ -56,7 +79,7 @@ pub(crate) enum ProcessDetailsOutput {
 
 #[relm4::component(pub(crate))]
 impl Component for ProcessDetailsModel {
-    type CommandOutput = ();
+    type CommandOutput = ProcessDetailsCommandOutput;
     type Input = ProcessDetailsInput;
     type Output = ProcessDetailsOutput;
     type Init = ();
@@ -90,6 +113,26 @@ impl Component for ProcessDetailsModel {
                     set_ellipsize: pango::EllipsizeMode::End,
                     #[watch]
                     set_label: model.process.as_ref().map_or("", |p| p.name.as_str()),
+                },
+
+                gtk::Button {
+                    set_css_classes: &["ok-button-surface", "ok-button-surface-bordered"],
+                    set_valign: gtk::Align::Center,
+                    connect_clicked => ProcessDetailsInput::Copy(CopyTarget::All),
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 6,
+
+                        gtk::Image {
+                            #[watch]
+                            set_icon_name: Some(model.copy_icon(CopyTarget::All)),
+                        },
+
+                        gtk::Label {
+                            set_label: &t!("sysinfo-process-copy-all"),
+                        },
+                    },
                 },
             },
 
@@ -203,9 +246,30 @@ impl Component for ProcessDetailsModel {
         },
 
         #[name = "pid"]
-        value_label() -> gtk::Label {
-            #[watch]
-            set_label: &model.value(|p| p.pid.to_string()),
+        gtk::Button {
+            add_css_class: "processes-copy",
+            set_hexpand: true,
+            set_halign: gtk::Align::Start,
+            set_tooltip_text: Some(&t!("sysinfo-process-copy-pid")),
+            connect_clicked => ProcessDetailsInput::Copy(CopyTarget::Pid),
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 6,
+
+                value_label() -> gtk::Label {
+                    // Keeps the icon right behind the text.
+                    set_hexpand: false,
+                    #[watch]
+                    set_label: &model.value(|p| p.pid.to_string()),
+                },
+
+                gtk::Image {
+                    set_valign: gtk::Align::Start,
+                    #[watch]
+                    set_icon_name: Some(model.copy_icon(CopyTarget::Pid)),
+                },
+            },
         },
         #[name = "parent"]
         value_label() -> gtk::Label {
@@ -238,9 +302,33 @@ impl Component for ProcessDetailsModel {
             set_label: &model.value(|p| format_time(p.start_time)),
         },
         #[name = "command"]
-        value_label() -> gtk::Label {
+        gtk::Button {
+            add_css_class: "processes-copy",
+            set_hexpand: true,
+            set_halign: gtk::Align::Start,
+            set_tooltip_text: Some(&t!("sysinfo-process-copy-command")),
+            // Kernel threads have no command.
             #[watch]
-            set_label: &model.value(|p| super::processes::short_command(p).to_owned()),
+            set_visible: model.process.as_ref().is_some_and(|p| !p.command.is_empty()),
+            connect_clicked => ProcessDetailsInput::Copy(CopyTarget::Command),
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 6,
+
+                value_label() -> gtk::Label {
+                    // Keeps the icon right behind the text.
+                    set_hexpand: false,
+                    #[watch]
+                    set_label: &model.value(|p| super::processes::short_command(p).to_owned()),
+                },
+
+                gtk::Image {
+                    set_valign: gtk::Align::Start,
+                    #[watch]
+                    set_icon_name: Some(model.copy_icon(CopyTarget::Command)),
+                },
+            },
         },
     }
 
@@ -258,18 +346,40 @@ impl Component for ProcessDetailsModel {
             selected_signal: OTHER_SIGNALS[0],
             confirming_kill: false,
             message: String::new(),
+            copied: None,
         };
         let widgets = view_output!();
 
         let rows = [
-            (t!("sysinfo-process-pid"), &widgets.pid),
-            (t!("sysinfo-process-parent"), &widgets.parent),
-            (t!("sysinfo-process-user"), &widgets.user),
-            (t!("sysinfo-process-state"), &widgets.state),
-            (t!("sysinfo-cpu"), &widgets.cpu),
-            (t!("sysinfo-memory"), &widgets.memory),
-            (t!("sysinfo-process-started"), &widgets.started),
-            (t!("sysinfo-process-command"), &widgets.command),
+            (
+                t!("sysinfo-process-pid"),
+                widgets.pid.upcast_ref::<gtk::Widget>(),
+            ),
+            (
+                t!("sysinfo-process-parent"),
+                widgets.parent.upcast_ref::<gtk::Widget>(),
+            ),
+            (
+                t!("sysinfo-process-user"),
+                widgets.user.upcast_ref::<gtk::Widget>(),
+            ),
+            (
+                t!("sysinfo-process-state"),
+                widgets.state.upcast_ref::<gtk::Widget>(),
+            ),
+            (t!("sysinfo-cpu"), widgets.cpu.upcast_ref::<gtk::Widget>()),
+            (
+                t!("sysinfo-memory"),
+                widgets.memory.upcast_ref::<gtk::Widget>(),
+            ),
+            (
+                t!("sysinfo-process-started"),
+                widgets.started.upcast_ref::<gtk::Widget>(),
+            ),
+            (
+                t!("sysinfo-process-command"),
+                widgets.command.upcast_ref::<gtk::Widget>(),
+            ),
         ];
         for (row, (name, value)) in (0..).zip(rows) {
             let name = gtk::Label::builder()
@@ -285,10 +395,11 @@ impl Component for ProcessDetailsModel {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             ProcessDetailsInput::Open(process) => {
                 self.confirming_kill = false;
+                self.copied = None;
                 self.message.clear();
                 self.parent = process
                     .parent_pid
@@ -316,6 +427,44 @@ impl Component for ProcessDetailsModel {
             ProcessDetailsInput::ConfirmKill => {
                 self.confirming_kill = false;
                 self.send(ProcessSignal::Kill);
+            }
+            ProcessDetailsInput::Copy(target) => {
+                let Some(text) = self.copy_text(target) else {
+                    return;
+                };
+                sender.command(move |out, shutdown| {
+                    shutdown
+                        .register(async move {
+                            if let Err(err) = copy_text(&text).await {
+                                warn!(error = %err, "cannot copy process details");
+                                let _ = out.send(ProcessDetailsCommandOutput::CopyFailed);
+                                return;
+                            }
+                            let _ = out.send(ProcessDetailsCommandOutput::Copied(target));
+                            tokio::time::sleep(COPIED_DURATION).await;
+                            let _ = out.send(ProcessDetailsCommandOutput::CopiedShown(target));
+                        })
+                        .drop_on_shutdown()
+                });
+            }
+        }
+    }
+
+    fn update_cmd(
+        &mut self,
+        message: Self::CommandOutput,
+        _sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match message {
+            ProcessDetailsCommandOutput::Copied(target) => self.copied = Some(target),
+            ProcessDetailsCommandOutput::CopyFailed => {
+                self.message = t!("sysinfo-process-copy-failed");
+            }
+            ProcessDetailsCommandOutput::CopiedShown(target) => {
+                if self.copied == Some(target) {
+                    self.copied = None;
+                }
             }
         }
     }
@@ -364,9 +513,46 @@ impl ProcessDetailsModel {
         self.message = t!("sysinfo-process-ended");
     }
 
+    fn copy_text(&self, target: CopyTarget) -> Option<String> {
+        let process = self.process.as_ref()?;
+        Some(match target {
+            CopyTarget::All => details_text(process, &self.parent),
+            CopyTarget::Pid => process.pid.to_string(),
+            CopyTarget::Command => process.command.clone(),
+        })
+    }
+
+    fn copy_icon(&self, target: CopyTarget) -> &'static str {
+        if self.copied == Some(target) {
+            "check-circle-symbolic"
+        } else {
+            "copy-symbolic"
+        }
+    }
+
     fn value(&self, value: impl Fn(&ProcessData) -> String) -> String {
         self.process.as_ref().map(value).unwrap_or_default()
     }
+}
+
+/// Everything on the page, one detail per line. Unlike the page, it has the whole command.
+fn details_text(process: &ProcessData, parent: &str) -> String {
+    [
+        (t!("sysinfo-process-name"), process.name.clone()),
+        (t!("sysinfo-process-pid"), process.pid.to_string()),
+        (t!("sysinfo-process-parent"), parent.to_owned()),
+        (t!("sysinfo-process-user"), process.user.clone()),
+        (t!("sysinfo-process-state"), state_name(process.state)),
+        (t!("sysinfo-cpu"), format!("{:.1}%", process.cpu_percent)),
+        (t!("sysinfo-memory"), format_memory(process.memory_bytes)),
+        (
+            t!("sysinfo-process-started"),
+            format_time(process.start_time),
+        ),
+        (t!("sysinfo-process-command"), process.command.clone()),
+    ]
+    .map(|(name, value)| format!("{name}: {value}"))
+    .join("\n")
 }
 
 fn value_label() -> gtk::Label {
@@ -414,4 +600,31 @@ fn format_time(seconds: u64) -> String {
         .and_then(|time| time.format("%x %X").ok())
         .map(String::from)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copied_details_have_the_whole_command() {
+        let command = format!("/usr/bin/app {}", "--option ".repeat(1000));
+        let process = ProcessData {
+            pid: 42,
+            parent_pid: Some(1),
+            name: "app".into(),
+            command: command.clone(),
+            user: "user".into(),
+            state: ProcessState::Running,
+            start_time: 0,
+            memory_bytes: 0,
+            cpu_percent: 1.25,
+        };
+        let text = details_text(&process, "init (1)");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 9);
+        assert!(lines[1].ends_with(": 42"));
+        assert!(lines[2].ends_with(": init (1)"));
+        assert!(lines[8].ends_with(&command));
+    }
 }
