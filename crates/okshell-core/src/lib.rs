@@ -41,8 +41,46 @@ fn return_freed_images_to_system() {
     }
 }
 
+/// Starts GTK without support for `ext-background-effect-v1`, so that Hyprland's blur
+/// rules apply to OkShell.
+///
+/// GTK (since 4.24) registers every window with this protocol, even ones that don't ask
+/// for blur. Hyprland (as of 0.57) then only blurs what the window asked for, and ignores
+/// `blur` in the user's layer rules.
+///
+/// GTK reads the variable when it connects to the display. It's put back right after, so
+/// that apps started from OkShell don't inherit it.
+fn init_gtk_without_background_effect() -> Result<(), Box<dyn Error>> {
+    const VARIABLE: &str = "GDK_WAYLAND_DISABLE";
+    const PROTOCOL: &str = "ext_background_effect_manager_v1";
+
+    let original = std::env::var_os(VARIABLE);
+    let mut disabled = original.clone().unwrap_or_default();
+    if !disabled.is_empty() {
+        disabled.push(",");
+    }
+    disabled.push(PROTOCOL);
+
+    // SAFETY: there are no other threads yet.
+    unsafe { std::env::set_var(VARIABLE, disabled) };
+
+    let result = gtk::init();
+
+    // SAFETY: OkShell hasn't started any threads yet. The only ones are those that GTK
+    // started itself, which have no reason to change the environment.
+    unsafe {
+        match original {
+            Some(original) => std::env::set_var(VARIABLE, original),
+            None => std::env::remove_var(VARIABLE),
+        }
+    }
+
+    Ok(result?)
+}
+
 pub fn run() -> Result<(), Box<dyn Error>> {
     return_freed_images_to_system();
+    init_gtk_without_background_effect()?;
 
     let start = std::time::Instant::now();
     info!("Welcome to OkShell!");
@@ -137,7 +175,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
 
     let app = RelmApp::new("okshell.main");
-    // Needs GTK, which creating the app initializes.
     turn_off_font_hinting();
     info!("Startup completed in {:?}", start.elapsed());
     app.run::<Shell>(ShellInit {});
