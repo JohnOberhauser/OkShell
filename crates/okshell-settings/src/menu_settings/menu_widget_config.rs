@@ -8,6 +8,7 @@ use crate::menu_settings::clock_tools::{ClockToolsConfigModel, ClockToolsConfigO
 use crate::menu_settings::container::{
     ContainerConfigInit, ContainerConfigModel, ContainerConfigOutput,
 };
+use crate::menu_settings::processes::{ProcessesConfigModel, ProcessesConfigOutput};
 use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickActionListOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::menu_settings::usage::{UsageConfigInit, UsageConfigModel, UsageConfigOutput};
@@ -36,6 +37,7 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::AudioOutput(_)
             | MenuWidget::AudioInput(_)
             | MenuWidget::PowerProfiles(_)
+            | MenuWidget::Processes(_)
     )
 }
 
@@ -161,6 +163,15 @@ pub(crate) fn open_config_page<M: 'static>(
                             always_expanded,
                         }))
                     }
+                }),
+        ),
+        MenuWidget::Processes(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ProcessesConfigModel::builder()
+                .launch(config.clone())
+                .forward(sender, move |output| match output {
+                    ProcessesConfigOutput::Changed(c) => on_change(MenuWidget::Processes(c)),
                 }),
         ),
         MenuWidget::CpuUsage(parts) => navigator.push_controller(

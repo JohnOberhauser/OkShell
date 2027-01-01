@@ -101,6 +101,7 @@ Network
 Network Usage  
 Notifications  
 PowerProfiles  
+Processes  
 Quick Action: Airplane Mode  
 Quick Action: Do Not Disturb  
 Quick Action: Hibernate  

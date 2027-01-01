@@ -6316,6 +6316,7 @@ dependencies = [
  "derive_more",
  "futures",
  "nvml-wrapper",
+ "rustix",
  "sysinfo",
  "thiserror 2.0.24",
  "tokio",

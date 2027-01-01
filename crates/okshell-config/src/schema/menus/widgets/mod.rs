@@ -5,6 +5,7 @@ mod clock_tools;
 mod container;
 mod network;
 mod power_profiles;
+mod processes;
 mod quick_actions;
 mod spacer;
 mod usage;
@@ -16,6 +17,7 @@ pub use clock_tools::*;
 pub use container::*;
 pub use network::*;
 pub use power_profiles::*;
+pub use processes::*;
 pub use quick_actions::*;
 pub use spacer::*;
 pub use usage::*;
@@ -51,6 +53,7 @@ widget_enum! {
         NetworkUsage(NetworkUsageMenuWidgetConfig) => "menu-widget-network-usage",
         Notifications => "menu-widget-notifications",
         PowerProfiles(PowerProfilesMenuWidgetConfig) => "menu-widget-power-profiles",
+        Processes(ProcessesMenuWidgetConfig) => "menu-widget-processes",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",
         Screenshots => "menu-widget-screenshots",
         ScreenRecording => "menu-widget-screen-recording",

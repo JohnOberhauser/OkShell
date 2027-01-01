@@ -137,10 +137,27 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     });
 
     let app = RelmApp::new("okshell.main");
+    // Needs GTK, which creating the app initializes.
+    turn_off_font_hinting();
     info!("Startup completed in {:?}", start.elapsed());
     app.run::<Shell>(ShellInit {});
 
     info!("Goodbye!");
 
     Ok(())
+}
+
+/// Draws text without hinting, so that GTK redraws all of it.
+///
+/// Hinting can make letters a pixel taller. GTK (as of 4.24) doesn't count that pixel when
+/// it works out which area text covers, so the top row of letters can disappear or stay
+/// behind when something near them is redrawn. GTK only allows changing hinting when font
+/// rendering is set to manual. Apart from hinting, this is the same as automatic.
+fn turn_off_font_hinting() {
+    let Some(settings) = gtk::Settings::default() else {
+        return;
+    };
+    settings.set_gtk_xft_hinting(0);
+    settings.set_gtk_hint_font_metrics(false);
+    settings.set_gtk_font_rendering(gtk::FontRendering::Manual);
 }

@@ -49,6 +49,7 @@ use crate::menus::menu_widgets::sysinfo::disk_usage::{DiskUsageInit, DiskUsageMo
 use crate::menus::menu_widgets::sysinfo::gpu_usage::{GpuUsageInit, GpuUsageModel};
 use crate::menus::menu_widgets::sysinfo::memory_usage::{MemoryUsageInit, MemoryUsageModel};
 use crate::menus::menu_widgets::sysinfo::network_usage::{NetworkUsageInit, NetworkUsageModel};
+use crate::menus::menu_widgets::sysinfo::processes::{ProcessesInit, ProcessesModel};
 use crate::menus::menu_widgets::theme_picker::theme_picker_menu_widget::{
     ThemePickerMenuWidgetInit, ThemePickerMenuWidgetModel,
 };
@@ -191,6 +192,13 @@ pub fn build_widget(
         MenuWidget::PowerProfiles(config) => Box::new(
             PowerProfileMenuWidgetModel::builder()
                 .launch(PowerProfileMenuWidgetInit {
+                    config: config.clone(),
+                })
+                .detach(),
+        ),
+        MenuWidget::Processes(config) => Box::new(
+            ProcessesModel::builder()
+                .launch(ProcessesInit {
                     config: config.clone(),
                 })
                 .detach(),

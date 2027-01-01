@@ -6,6 +6,7 @@ mod menu_page;
 pub(crate) mod menu_settings;
 mod menu_widget_config;
 mod menu_widget_list;
+mod processes;
 mod quick_actions_list;
 pub(crate) mod spacer;
 mod timezones;

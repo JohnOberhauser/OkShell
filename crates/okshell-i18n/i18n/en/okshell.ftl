@@ -436,6 +436,8 @@ menus-usage-graph = Graph
 menus-usage-graph-description = Show a graph of the last few minutes
 menus-usage-graph-height = Graph height
 menus-usage-graph-height-description = Height of the graph in pixels, not counting its labels
+menus-processes-height = Height
+menus-processes-height-description = Height of the list in pixels
 
 ## Menus page: quick actions widget
 
@@ -855,6 +857,50 @@ sysinfo-download = Download:
 sysinfo-upload = Upload:
 # Below the network graph, followed by the highest download and upload speed in the graph.
 sysinfo-graph-peak = Peak:
+sysinfo-processes = Processes
+sysinfo-processes-tree = Show as tree
+# Stops and restarts updating the process list.
+sysinfo-processes-pause = Pause updates
+sysinfo-processes-resume = Resume updates
+sysinfo-processes-none-found = No processes found
+# Column headers of the process list, next to sysinfo-cpu and sysinfo-memory. Also used
+# on the page of a single process.
+sysinfo-process-name = Name
+# Process ID.
+sysinfo-process-pid = PID
+sysinfo-process-user = User
+sysinfo-process-command = Command
+# The page of a single process.
+sysinfo-process-parent = Parent
+sysinfo-process-state = State
+sysinfo-process-started = Started
+sysinfo-process-state-running = Running
+sysinfo-process-state-sleeping = Sleeping
+sysinfo-process-state-waiting-for-disk = Waiting for disk
+sysinfo-process-state-idle = Idle
+sysinfo-process-state-paused = Paused
+# Ended, but still listed because its parent process hasn't noticed yet.
+sysinfo-process-state-zombie = Zombie
+sysinfo-process-state-unknown = Unknown
+sysinfo-process-terminate = Terminate
+sysinfo-process-terminate-description = Ask the process to quit, so it can save and clean up
+sysinfo-process-kill = Kill
+sysinfo-process-kill-description = End the process immediately
+sysinfo-process-kill-confirm = Kill this process? It can't save its work first.
+sysinfo-process-send-signal = Send signal
+# Options of the signal dropdown, followed by the signal's name, e.g. "Pause (SIGSTOP)".
+sysinfo-process-signal-stop = Pause
+sysinfo-process-signal-continue = Continue
+sysinfo-process-signal-interrupt = Interrupt
+sysinfo-process-signal-hangup = Hang up
+sysinfo-process-signal-quit = Quit with core dump
+sysinfo-process-signal-user1 = User-defined 1
+sysinfo-process-signal-user2 = User-defined 2
+# $signal is the signal's name, e.g. "SIGTERM".
+sysinfo-process-signal-sent = Sent { $signal }
+sysinfo-process-signal-failed = Couldn't send { $signal }
+sysinfo-process-not-permitted = You don't have permission to control this process
+sysinfo-process-ended = This process has ended
 sysinfo-battery = Battery
 sysinfo-battery-charge = Charge:
 sysinfo-battery-status = Status:
@@ -1096,6 +1142,7 @@ menu-widget-network = Network
 menu-widget-network-usage = Network Usage
 menu-widget-notifications = Notifications
 menu-widget-power-profiles = Power Profiles
+menu-widget-processes = Processes
 menu-widget-quick-actions = Quick Actions
 menu-widget-screenshots = Screenshots
 menu-widget-screen-recording = Screen Recording

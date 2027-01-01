@@ -3,6 +3,7 @@ pub(crate) mod disk;
 pub(crate) mod gpu;
 pub(crate) mod memory;
 pub(crate) mod network;
+pub(crate) mod process;
 
 use std::time::Duration;
 

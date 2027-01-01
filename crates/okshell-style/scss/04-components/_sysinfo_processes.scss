@@ -1,0 +1,89 @@
+.processes-menu-widget {
+    border: solid var(--border-width) var(--outline);
+    border-radius: var(--radius-widget);
+    padding: 8px;
+}
+
+.processes-list {
+    background: none;
+}
+
+.processes-list > header {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+// Headers and cells need the same horizontal padding to line up.
+.processes-list > header > button {
+    all: unset;
+    padding: 4px 6px;
+    font-size: var(--font-sm);
+    font-weight: bold;
+    color: var(--on-surface-variant);
+
+    &:hover,
+    &:focus-visible {
+        color: var(--on-surface);
+    }
+
+    sort-indicator {
+        min-width: 16px;
+        min-height: 16px;
+        -gtk-icon-size: var(--icon-sm);
+        color: var(--primary);
+
+        &.ascending {
+            -gtk-icon-source: -gtk-icontheme("menu-up-symbolic");
+        }
+
+        &.descending {
+            -gtk-icon-source: -gtk-icontheme("menu-down-symbolic");
+        }
+    }
+}
+
+.processes-list > listview {
+    background: none;
+}
+
+.processes-list > listview > row {
+    background: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    border-radius: var(--radius-widget);
+
+    &:hover,
+    &:focus-visible {
+        background-color: color-mix(in srgb, var(--on-surface) 8%, transparent);
+    }
+
+    > cell {
+        // The vertical padding is set from Rust.
+        padding: 0 6px;
+        border: none;
+    }
+}
+
+// The lines that connect processes in the tree.
+.processes-tree-lines {
+    color: var(--outline);
+}
+
+// The arrow that hides or shows a branch of the tree.
+.processes-expander {
+    all: unset;
+    min-width: 16px;
+
+    image {
+        -gtk-icon-size: var(--icon-sm);
+        color: var(--on-surface-variant);
+    }
+
+    &:hover image,
+    &:focus-visible image {
+        color: var(--primary);
+    }
+}

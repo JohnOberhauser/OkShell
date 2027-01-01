@@ -34,6 +34,7 @@
 @use "sysinfo_memory";
 @use "sysinfo_disk";
 @use "sysinfo_network";
+@use "sysinfo_processes";
 @use "sysinfo_battery";
 @use "cava";
 @use "workspaces";

@@ -26,13 +26,15 @@ use crate::menus::menu_widgets::screenshare::screenshare_menu_widget::{
 use crate::menus::menu_widgets::screenshot::screenshot_menu_widget::{
     ScreenshotMenuWidgetInput, ScreenshotMenuWidgetModel,
 };
+use crate::menus::menu_widgets::sysinfo::processes::{ProcessesInput, ProcessesModel};
 use crate::menus::menu_widgets::wallpaper::wallpaper_menu_widget::{
     WallpaperMenuWidgetInput, WallpaperMenuWidgetModel,
 };
+use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
 };
-use relm4::{ComponentController, Controller};
+use relm4::{ComponentController, Controller, RelmWidgetExt, gtk};
 
 /// Tell every widget that cares that its menu was revealed or hidden.
 ///
@@ -79,6 +81,7 @@ fn notify_one(controller: &(dyn GenericWidgetController + 'static), visible: boo
         PowerProfileMenuWidgetModel,
         PowerProfileMenuWidgetInput::ParentRevealChanged
     );
+    forward!(ProcessesModel, ProcessesInput::ParentRevealChanged);
     forward!(
         ScreenshotMenuWidgetModel,
         ScreenshotMenuWidgetInput::ParentRevealChanged
@@ -91,4 +94,17 @@ fn notify_one(controller: &(dyn GenericWidgetController + 'static), visible: boo
         WallpaperMenuWidgetModel,
         WallpaperMenuWidgetInput::ParentRevealChanged
     );
+}
+
+/// Lets a widget's text fields be typed into while its menu is open. Leaves the mode alone
+/// when another widget in the same menu has asked for something else.
+pub(crate) fn set_keyboard_input(widget: &gtk::Box, enabled: bool) {
+    let Some(window) = widget.toplevel_window() else {
+        return;
+    };
+    match (enabled, window.keyboard_mode()) {
+        (true, KeyboardMode::None) => window.set_keyboard_mode(KeyboardMode::OnDemand),
+        (false, KeyboardMode::OnDemand) => window.set_keyboard_mode(KeyboardMode::None),
+        _ => {}
+    }
 }

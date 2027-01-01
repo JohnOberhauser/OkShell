@@ -6,3 +6,6 @@ mod history_graph;
 mod level_anim;
 pub(crate) mod memory_usage;
 pub(crate) mod network_usage;
+mod process_details;
+mod process_rows;
+pub(crate) mod processes;

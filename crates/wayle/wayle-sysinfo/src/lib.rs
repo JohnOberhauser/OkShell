@@ -40,6 +40,7 @@ mod builder;
 mod error;
 mod history;
 mod polling;
+mod process_handle;
 mod service;
 /// Data types for system metrics.
 pub mod types;
@@ -47,6 +48,7 @@ pub mod types;
 pub use builder::SysinfoServiceBuilder;
 pub use error::Error;
 pub use history::{HISTORY_WINDOW, History};
+pub use process_handle::{ProcessHandle, ProcessSignal};
 pub use service::SysinfoService;
 
 #[doc = include_str!("../README.md")]

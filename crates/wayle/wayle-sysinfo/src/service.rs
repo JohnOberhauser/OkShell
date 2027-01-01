@@ -1,4 +1,7 @@
-use std::{sync::RwLock, time::Duration};
+use std::{
+    sync::{Arc, RwLock},
+    time::Duration,
+};
 
 use tokio_util::sync::CancellationToken;
 use tracing::debug;
@@ -8,10 +11,14 @@ use crate::{
     builder::SysinfoServiceBuilder,
     history::History,
     polling,
-    types::{CpuData, DiskData, GpuData, GpuUsageSample, MemoryData, NetworkData, NetworkRates},
+    types::{
+        CpuData, DiskData, GpuData, GpuUsageSample, MemoryData, NetworkData, NetworkRates,
+        ProcessData,
+    },
 };
 
-/// System information service for monitoring CPU, memory, disk, network, and GPUs.
+/// System information service for monitoring CPU, memory, disk, network, GPUs,
+/// and processes.
 ///
 /// Provides reactive properties that update at configurable intervals.
 /// All metrics are polled in the background and exposed via `Property<T>`
@@ -43,6 +50,9 @@ pub struct SysinfoService {
 
     /// Metrics for each AMD and NVIDIA GPU.
     pub gpus: Property<Vec<GpuData>>,
+
+    /// All running processes, in no particular order.
+    pub processes: Property<Arc<[ProcessData]>>,
 
     /// Recent CPU usage percentages (0.0 - 100.0).
     pub cpu_history: History<f32>,

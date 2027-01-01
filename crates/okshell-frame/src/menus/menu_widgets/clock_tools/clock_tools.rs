@@ -3,7 +3,7 @@ use super::clock_page::{ClockPageInit, ClockPageModel};
 use super::pomodoro_page::{PomodoroPageInit, PomodoroPageModel};
 use super::stopwatch_page::{StopwatchPageInit, StopwatchPageModel};
 use super::timer_page::{TimerPageInit, TimerPageModel};
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use crate::menus::reveal::set_keyboard_input;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::schema::menus::ClockToolsConfig;
 use okshell_i18n::t;
@@ -207,19 +207,6 @@ impl ClockToolsModel {
             tab.dot.set_visible(state.is_running(tab.tool));
         }
         stack.set_visible_child_name(stack_name(self.tool));
-    }
-}
-
-/// Lets times be typed into the timer fields. Leaves the mode alone when
-/// another widget in the same menu has asked for something else.
-fn set_keyboard_input(root: &gtk::Box, enabled: bool) {
-    let Some(window) = root.toplevel_window() else {
-        return;
-    };
-    match (enabled, window.keyboard_mode()) {
-        (true, KeyboardMode::None) => window.set_keyboard_mode(KeyboardMode::OnDemand),
-        (false, KeyboardMode::OnDemand) => window.set_keyboard_mode(KeyboardMode::None),
-        _ => {}
     }
 }
 

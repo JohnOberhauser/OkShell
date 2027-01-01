@@ -12,6 +12,7 @@ readme = "README.md"
 [dependencies]
 derive_more.workspace = true
 nvml-wrapper.workspace = true
+rustix.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

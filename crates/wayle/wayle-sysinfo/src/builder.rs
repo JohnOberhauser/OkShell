@@ -1,4 +1,7 @@
-use std::{sync::RwLock, time::Duration};
+use std::{
+    sync::{Arc, RwLock},
+    time::Duration,
+};
 
 use tokio_util::sync::CancellationToken;
 use tracing::instrument;
@@ -16,6 +19,7 @@ const DEFAULT_MEMORY_INTERVAL: Duration = Duration::from_secs(5);
 const DEFAULT_DISK_INTERVAL: Duration = Duration::from_secs(30);
 const DEFAULT_NETWORK_INTERVAL: Duration = Duration::from_secs(2);
 const DEFAULT_GPU_INTERVAL: Duration = Duration::from_secs(2);
+const PROCESS_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Builder for configuring a [`SysinfoService`].
 pub struct SysinfoServiceBuilder {
@@ -89,6 +93,7 @@ impl SysinfoServiceBuilder {
         let disks = Property::new(Vec::<DiskData>::new());
         let network = Property::new(Vec::<NetworkData>::new());
         let gpus = Property::new(Vec::<GpuData>::new());
+        let processes = Property::new(Arc::default());
 
         let cpu_history = History::default();
         let memory_history = History::default();
@@ -114,6 +119,12 @@ impl SysinfoServiceBuilder {
             self.cpu_temp_sensor.clone(),
         );
 
+        polling::process::spawn(
+            cancellation_token.child_token(),
+            processes.clone(),
+            PROCESS_INTERVAL,
+        );
+
         SysinfoService {
             cancellation_token,
             cpu_token: RwLock::new(tokens.cpu),
@@ -128,6 +139,7 @@ impl SysinfoServiceBuilder {
             disks,
             network,
             gpus,
+            processes,
             cpu_history,
             memory_history,
             network_history,
