@@ -1,6 +1,7 @@
 pub mod animated_list;
 pub mod avatar;
 pub mod box_with_resize;
+pub mod compositor;
 pub mod dynamic_box;
 mod notifying_layout;
 pub mod rotated_bin;

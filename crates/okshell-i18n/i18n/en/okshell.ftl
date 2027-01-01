@@ -634,6 +634,20 @@ user-settings-save = Save
 user-settings-saved = Saved
 user-settings-failed = The change couldn't be made.
 
+## About page
+
+about-page-title = About
+about-version = OkShell version
+about-os = Operating system
+about-kernel = Kernel
+about-compositor = Compositor
+about-cpu = Processor
+about-gpu = Graphics
+about-memory = Memory
+about-copy = Copy
+# Replaces "Copy" on the button for a moment.
+about-copied = Copied
+
 ## Settings: Power page
 
 power-settings-title = Power

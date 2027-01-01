@@ -1,4 +1,5 @@
 use okshell_common::avatar::Avatar;
+use okshell_common::compositor::compositor_name;
 use okshell_common::watch;
 use okshell_i18n::t;
 use okshell_services::{UserInfo, user_service};
@@ -128,7 +129,7 @@ impl Component for UserModel {
             os_name: glib::os_info("PRETTY_NAME")
                 .map_or_else(|| "Linux".to_owned(), |name| name.to_string()),
             os_icon: os_icon(glib::os_info("ID").as_deref().unwrap_or_default()),
-            compositor: compositor_name(|key| std::env::var(key).ok()),
+            compositor: compositor_name(),
             uptime: uptime_label(),
             uptime_timer: Some(uptime_timer),
         };
@@ -177,33 +178,6 @@ fn os_icon(id: &str) -> &'static str {
     }
 }
 
-/// The running compositor's name. The compositors' own variables come first,
-/// since `XDG_CURRENT_DESKTOP` is sometimes overridden, e.g. to pick a portal.
-fn compositor_name(env: impl Fn(&str) -> Option<String>) -> String {
-    let var = |key| env(key).filter(|value| !value.is_empty());
-
-    for (key, name) in [
-        ("HYPRLAND_INSTANCE_SIGNATURE", "Hyprland"),
-        ("NIRI_SOCKET", "Niri"),
-        ("UMBRIEL_SOCKET", "Umbriel"),
-        ("SWAYSOCK", "Sway"),
-    ] {
-        if var(key).is_some() {
-            return name.to_owned();
-        }
-    }
-
-    // A colon-separated list, most specific first.
-    var("XDG_CURRENT_DESKTOP")
-        .and_then(|desktops| {
-            desktops
-                .split(':')
-                .find(|d| !d.is_empty())
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| "Wayland".to_owned())
-}
-
 /// The compositor's logo, where the icon themes have one.
 fn compositor_icon(name: &str) -> &'static str {
     match name {
@@ -248,33 +222,6 @@ fn split_minutes(minutes: u64) -> (u64, u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn compositor(vars: &[(&str, &str)]) -> String {
-        compositor_name(|key| {
-            vars.iter()
-                .find(|(name, _)| *name == key)
-                .map(|(_, value)| (*value).to_owned())
-        })
-    }
-
-    #[test]
-    fn compositor_variables_beat_the_desktop_name() {
-        let vars = [
-            ("XDG_CURRENT_DESKTOP", "GNOME"),
-            ("HYPRLAND_INSTANCE_SIGNATURE", "abc"),
-        ];
-        assert_eq!(compositor(&vars), "Hyprland");
-    }
-
-    #[test]
-    fn unknown_compositors_use_the_desktop_name() {
-        assert_eq!(
-            compositor(&[("XDG_CURRENT_DESKTOP", "river:wlroots")]),
-            "river"
-        );
-        assert_eq!(compositor(&[("XDG_CURRENT_DESKTOP", "")]), "Wayland");
-        assert_eq!(compositor(&[]), "Wayland");
-    }
 
     #[test]
     fn uptime_is_read_in_whole_minutes() {

@@ -1,3 +1,4 @@
+use crate::about::AboutModel;
 use crate::alert_sound_settings::AlertSoundSettingsModel;
 use crate::bar_settings::bar_settings::{BarSettingsInit, BarSettingsInput, BarSettingsModel};
 use crate::bluetooth_settings::bluetooth_settings::{
@@ -31,7 +32,7 @@ struct Section {
 }
 
 /// Sidebar order. Adding a section here and a page for it in `init` is all it takes.
-const SECTIONS: [Section; 16] = [
+const SECTIONS: [Section; 17] = [
     Section {
         name: "profiles",
         label: || t!("profiles-page-title"),
@@ -112,6 +113,11 @@ const SECTIONS: [Section; 16] = [
         label: || t!("user-settings-title"),
         icon: "user-symbolic",
     },
+    Section {
+        name: ABOUT_SECTION,
+        label: || t!("about-page-title"),
+        icon: "info-symbolic",
+    },
 ];
 
 /// The page the window opens on. A divider sets it and the ones after it apart
@@ -121,6 +127,9 @@ const DEFAULT_SECTION: &str = "general";
 /// The first section that changes the system rather than OkShell's config.
 /// It and the ones after it are listed under their own heading.
 const FIRST_SYSTEM_SECTION: &str = "network";
+
+/// Has no settings, so a divider sets it apart from the system sections.
+const ABOUT_SECTION: &str = "about";
 
 pub(crate) struct SettingsWindowModel {
     general_settings_controller: Controller<GeneralSettingsModel>,
@@ -139,6 +148,7 @@ pub(crate) struct SettingsWindowModel {
     sound_settings_controller: Controller<SoundSettingsModel>,
     power_settings_controller: Controller<PowerSettingsModel>,
     user_settings_controller: Controller<UserSettingsModel>,
+    about_controller: Controller<AboutModel>,
     /// The sidebar buttons, by section name.
     section_buttons: Vec<(&'static str, gtk::ToggleButton)>,
 }
@@ -263,6 +273,7 @@ impl Component for SettingsWindowModel {
             sound_settings_controller: SoundSettingsModel::builder().launch(()).detach(),
             power_settings_controller: PowerSettingsModel::builder().launch(()).detach(),
             user_settings_controller: UserSettingsModel::builder().launch(()).detach(),
+            about_controller: AboutModel::builder().launch(()).detach(),
             section_buttons: Vec::new(),
         };
 
@@ -279,7 +290,7 @@ impl Component for SettingsWindowModel {
         // The first button is the radio group leader.
         let mut group_leader: Option<gtk::ToggleButton> = None;
         for section in &SECTIONS {
-            if section.name == DEFAULT_SECTION {
+            if [DEFAULT_SECTION, ABOUT_SECTION].contains(&section.name) {
                 let divider = gtk::Separator::new(gtk::Orientation::Horizontal);
                 divider.set_margin_top(4);
                 divider.set_margin_bottom(4);
@@ -397,6 +408,7 @@ impl SettingsWindowModel {
             "sound" => self.sound_settings_controller.widget().clone().upcast(),
             "power" => self.power_settings_controller.widget().clone().upcast(),
             "user" => self.user_settings_controller.widget().clone().upcast(),
+            ABOUT_SECTION => self.about_controller.widget().clone().upcast(),
             other => unreachable!("no settings page for sidebar section {other:?}"),
         }
     }
