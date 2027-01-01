@@ -12,6 +12,7 @@ use okshell_config::schema::menus::ListHeight;
 use okshell_config::schema::theme::{ThemeStoreFields, Themes};
 use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
 use okshell_i18n::t;
+use okshell_utils::dropdown::close_on_click;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};
@@ -159,6 +160,7 @@ impl Component for WallpaperMenuWidgetModel {
                             set_label: &t!("wallpaper-menu-fit"),
                         },
 
+                        #[name = "content_fit_dropdown"]
                         gtk::DropDown {
                             set_width_request: 150,
                             set_valign: gtk::Align::Center,
@@ -370,6 +372,7 @@ impl Component for WallpaperMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        close_on_click(&widgets.content_fit_dropdown);
 
         ComponentParts { model, widgets }
     }

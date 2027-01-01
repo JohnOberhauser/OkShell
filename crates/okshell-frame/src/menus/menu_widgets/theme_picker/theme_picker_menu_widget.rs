@@ -12,6 +12,7 @@ use okshell_config::schema::theme::{
 use okshell_i18n::t;
 use okshell_matugen::matugen;
 use okshell_matugen::static_theme_mapping::static_theme;
+use okshell_utils::dropdown::close_on_click;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::factory::FactoryVecDeque;
 use relm4::gtk::prelude::*;
@@ -296,6 +297,7 @@ impl Component for ThemePickerMenuWidgetModel {
                             set_xalign: 0.0,
                         },
 
+                        #[name = "scheme_dropdown"]
                         gtk::DropDown {
                             set_width_request: 160,
                             set_hexpand: true,
@@ -325,6 +327,7 @@ impl Component for ThemePickerMenuWidgetModel {
                             set_xalign: 0.0,
                         },
 
+                        #[name = "preference_dropdown"]
                         gtk::DropDown {
                             set_width_request: 160,
                             set_hexpand: true,
@@ -354,6 +357,7 @@ impl Component for ThemePickerMenuWidgetModel {
                             set_xalign: 0.0,
                         },
 
+                        #[name = "mode_dropdown"]
                         gtk::DropDown {
                             set_width_request: 160,
                             set_hexpand: true,
@@ -507,6 +511,9 @@ impl Component for ThemePickerMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        close_on_click(&widgets.scheme_dropdown);
+        close_on_click(&widgets.preference_dropdown);
+        close_on_click(&widgets.mode_dropdown);
 
         // Make the three filter buttons behave like a radio group
         widgets.filter_light.set_group(Some(&widgets.filter_all));

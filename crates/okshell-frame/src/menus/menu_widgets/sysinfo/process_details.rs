@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use okshell_i18n::t;
 use okshell_utils::clipboard::copy_text;
+use okshell_utils::dropdown::close_on_click;
 use okshell_utils::sys_info::format_memory;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{glib, pango};
@@ -224,6 +225,7 @@ impl Component for ProcessDetailsModel {
                 #[watch]
                 set_visible: model.handle.is_some() && !model.confirming_kill,
 
+                #[name = "signal_dropdown"]
                 gtk::DropDown {
                     set_hexpand: true,
                     set_model: Some(&model.signals),
@@ -349,6 +351,7 @@ impl Component for ProcessDetailsModel {
             copied: None,
         };
         let widgets = view_output!();
+        close_on_click(&widgets.signal_dropdown);
 
         let rows = [
             (

@@ -7,6 +7,7 @@ pub mod brightness;
 pub mod clear_box;
 pub mod clipboard;
 pub mod color_picker;
+pub mod dropdown;
 pub mod gtk;
 pub mod hover_scroll;
 pub mod idle;
