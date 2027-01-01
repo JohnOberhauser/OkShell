@@ -46,10 +46,10 @@ repository = "https://github.com/JohnOberhauser/OkShell"
 license = "GPL-3"
 
 [workspace.dependencies]
-anyhow = "1.0.105"
+anyhow = "1.0.106"
 any_spawner = { version = "0.3.0", features = ["glib", "async-executor"] }
-async-trait = "0.1.94"
-bitflags = "2.13.2"
+async-trait = "0.1.96"
+bitflags = "2.13.4"
 cairo-rs = "0.22.11"
 chrono = { version = "0.4.46", features = ["clock", "serde"] }
 clap = { version = "4.6.10", features = ["color", "derive"] }
@@ -57,7 +57,7 @@ derive_more = { version = "2.1.1", default-features = false, features = [
     "debug",
 ] }
 dirs = "7.0.0"
-figment = { version = "0.10.19", features = ["yaml"] }
+figment = { version = "0.11.0", features = ["yaml"] }
 fontconfig = "0.11.0"
 fluent-syntax = "0.12.0"
 fnv = "1.0.7"
@@ -118,11 +118,11 @@ okshell-wallpaper = { path = "crates/okshell-wallpaper" }
 pam = "0.8.0"
 pangocairo = "0.22.9"
 png = "0.18.1"
-reactive_graph = { version = "0.2.16", features = ["effects"] }
+reactive_graph = { version = "0.2.17", features = ["effects"] }
 reactive_stores = "0.4.4"
 regex = "1.13.2"
 relm4 = { version = "0.11.0" }
-reqwest = { version = "0.13.5", default-features = false, features = [
+reqwest = { version = "0.13.6", default-features = false, features = [
     "rustls",
     "json",
     "query",
@@ -140,7 +140,7 @@ rust-embed = { version = "8.14.0", features = ["debug-embed"] }
 rustix = { version = "1.1.7", features = ["shm", "fs", "process"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = "1.0.158"
 serde_yaml = "0.9.34"
 sysinfo = { version = "0.40.5", default-features = false, features = [
     "system",
@@ -149,9 +149,9 @@ sysinfo = { version = "0.40.5", default-features = false, features = [
     "network",
     "user",
 ] }
-thiserror = "2.0.24"
+thiserror = "2.0.30"
 time = { version = "0.3.55", features = ["local-offset", "formatting"] }
-tokio = { version = "1.55.0", features = ["full"] }
+tokio = { version = "1.55.1", features = ["full"] }
 tokio-stream = "0.1.19"
 tokio-util = "0.7.20"
 tracing = "0.1.45"
@@ -181,4 +181,4 @@ wayle-systray = { path = "crates/wayle/wayle-systray", features = [
 wayle-traits = { path = "crates/wayle/wayle-traits" }
 wayle-weather = { path = "crates/wayle/wayle-weather" }
 wildcard = "0.3.0"
-zbus = { version = "6.9.0", features = ["tokio"] }
+zbus = { version = "6.12.0", features = ["tokio"] }
