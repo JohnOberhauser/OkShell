@@ -2,8 +2,9 @@ use crate::menus::list_height::set_list_height;
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::{
     AppLauncherItemInit, AppLauncherItemInput, AppLauncherItemModel, AppLauncherItemOutput,
 };
+use crate::menus::reveal::{release_keyboard, request_keyboard};
 use gio_unix::DesktopAppInfo;
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use gtk4_layer_shell::KeyboardMode;
 use okshell_cache::hidden_apps::{
     HiddenAppsStateStoreFields, hidden_apps_store, hide_app, is_hidden, unhide_app,
 };
@@ -25,9 +26,7 @@ use reactive_graph::traits::*;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{RevealerTransitionType, ScrolledWindow, gdk, gio};
-use relm4::{
-    Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, gtk,
-};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use tracing::info;
 
 struct AppItem {
@@ -362,20 +361,15 @@ impl Component for AppLauncherModel {
             AppLauncherInput::ParentRevealChanged(revealed) => {
                 // If state is changing from hidden to revealed
                 if revealed && !self.is_revealed {
-                    if let Some(window) = widgets.apps_box.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::Exclusive);
-                    }
                     sender.input(AppLauncherInput::UpdateAppsList);
                     self.filter = "".to_string();
                     sender.input(AppLauncherInput::FilterChanged("".to_string()));
                     widgets.search_entry.set_text("");
                     widgets.search_entry.grab_focus();
+                    request_keyboard(&widgets.apps_box, KeyboardMode::Exclusive);
                 // if state is change from revealed to hidden
-                } else if !revealed
-                    && self.is_revealed
-                    && let Some(window) = widgets.apps_box.toplevel_window()
-                {
-                    window.set_keyboard_mode(KeyboardMode::None);
+                } else if !revealed && self.is_revealed {
+                    release_keyboard(&widgets.apps_box);
                 }
                 self.is_revealed = revealed;
             }

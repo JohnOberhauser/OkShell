@@ -3,7 +3,7 @@ use super::clock_page::{ClockPageInit, ClockPageModel};
 use super::pomodoro_page::{PomodoroPageInit, PomodoroPageModel};
 use super::stopwatch_page::{StopwatchPageInit, StopwatchPageModel};
 use super::timer_page::{TimerPageInit, TimerPageModel};
-use crate::menus::reveal::set_keyboard_input;
+use crate::menus::reveal::take_keyboard_for_text;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_config::schema::menus::ClockToolsConfig;
 use okshell_i18n::t;
@@ -157,6 +157,7 @@ impl Component for ClockToolsModel {
             widgets.stack.add_named(page, Some(stack_name(tab.tool)));
         }
         model.show_state(&widgets.stack);
+        take_keyboard_for_text(&root);
 
         ComponentParts { model, widgets }
     }
@@ -166,7 +167,7 @@ impl Component for ClockToolsModel {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        root: &Self::Root,
+        _root: &Self::Root,
     ) {
         match message {
             ClockToolsInput::ParentRevealChanged(revealed) => {
@@ -175,7 +176,6 @@ impl Component for ClockToolsModel {
                     if revealed {
                         self.tool = timers_state().get_untracked().tool_to_show();
                     }
-                    set_keyboard_input(root, revealed);
                 }
             }
             ClockToolsInput::TabClicked(tool) => {

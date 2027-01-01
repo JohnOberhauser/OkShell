@@ -18,7 +18,7 @@ use wayle_sysinfo::types::ProcessData;
 use super::process_details::{ProcessDetailsInput, ProcessDetailsModel, ProcessDetailsOutput};
 use super::process_rows::{Lines, Row, flat_rows, tree_rows};
 use crate::menus::list_height::{EXPANDED_MIN_HEIGHT, set_list_height};
-use crate::menus::reveal::set_keyboard_input;
+use crate::menus::reveal::take_keyboard_for_text;
 
 const LIST_PAGE: &str = "list";
 const DETAILS_PAGE: &str = "details";
@@ -46,8 +46,6 @@ pub(crate) struct ProcessesModel {
     list: Rc<ProcessList>,
     details: Controller<ProcessDetailsModel>,
     page: &'static str,
-    /// Whether the menu is open.
-    revealed: bool,
     watcher_token: WatcherToken,
 }
 
@@ -55,7 +53,6 @@ pub(crate) struct ProcessesModel {
 pub(crate) enum ProcessesInput {
     Shown,
     Hidden,
-    ParentRevealChanged(bool),
     SearchChanged,
     ClearSearch,
     PauseClicked,
@@ -265,21 +262,17 @@ impl Component for ProcessesModel {
             list,
             details,
             page: LIST_PAGE,
-            revealed: false,
             watcher_token: WatcherToken::new(),
         };
         let widgets = view_output!();
         set_list_height(&widgets.list_window, params.height, EXPANDED_MIN_HEIGHT);
+        take_keyboard_for_text(&root);
 
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
-            ProcessesInput::ParentRevealChanged(revealed) => {
-                self.revealed = revealed;
-                self.update_keyboard_input(root);
-            }
             ProcessesInput::Shown => {
                 self.usage = SteadyUsage::default();
                 self.list.scroll_to_top();
@@ -290,7 +283,6 @@ impl Component for ProcessesModel {
             ProcessesInput::Hidden => {
                 self.watcher_token = WatcherToken::new();
                 self.show_list();
-                self.update_keyboard_input(root);
                 self.paused = false;
                 self.search.set_text("");
             }
@@ -349,11 +341,9 @@ impl Component for ProcessesModel {
                     sys_info_service().processes.get(),
                 ));
                 self.page = DETAILS_PAGE;
-                self.update_keyboard_input(root);
             }
             ProcessesInput::BackClicked => {
                 self.show_list();
-                self.update_keyboard_input(root);
             }
         }
     }
@@ -407,12 +397,6 @@ impl ProcessesModel {
         } else {
             flat_rows(processes, &search, compare)
         });
-    }
-
-    /// Only the list has something to type in. Taking the keyboard on the details page would
-    /// just keep it from other programs.
-    fn update_keyboard_input(&self, root: &gtk::Box) {
-        set_keyboard_input(root, self.revealed && self.page == LIST_PAGE);
     }
 
     fn show_list(&mut self) {

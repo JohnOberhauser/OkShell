@@ -1,12 +1,13 @@
 use crate::common_widgets::big_button::BigButton;
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use crate::menus::reveal::{release_keyboard, request_keyboard};
+use gtk4_layer_shell::KeyboardMode;
 use okshell_i18n::t;
 use okshell_screenshare::{ShareRequest, ShareSelection, ShareWindow};
 use okshell_screenshot::{ScreenSelectAreaRequest, ScreenSelection, select_screen};
 use okshell_services::compositor_service;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, glib};
-use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 type Reply = tokio::sync::oneshot::Sender<String>;
 
@@ -180,19 +181,15 @@ impl Component for ScreenshareMenuWidgetModel {
             ScreenshareMenuWidgetInput::ParentRevealChanged(revealed) => {
                 // If state is changing from hidden to revealed
                 if revealed && !self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::Exclusive);
-                        if self.request.monitors {
-                            widgets.monitor_button.grab_focus();
-                        } else {
-                            widgets.root.child_focus(gtk::DirectionType::TabForward);
-                        }
+                    if self.request.monitors {
+                        widgets.monitor_button.grab_focus();
+                    } else {
+                        widgets.root.child_focus(gtk::DirectionType::TabForward);
                     }
+                    request_keyboard(&widgets.root, KeyboardMode::Exclusive);
                 // if state is change from revealed to hidden
                 } else if !revealed && self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::None);
-                    }
+                    release_keyboard(&widgets.root);
                     // Closed without choosing anything.
                     self.reply = None;
                 }

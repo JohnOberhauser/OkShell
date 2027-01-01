@@ -1,5 +1,5 @@
 use crate::menus::list_height::{EXPANDED_MIN_HEIGHT, min_list_height};
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
+use crate::menus::reveal::take_keyboard_for_text;
 use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::wallpaper_grid::{
@@ -16,9 +16,7 @@ use okshell_utils::dropdown::close_on_click;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};
-use relm4::{
-    Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, gtk,
-};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::path::PathBuf;
 use tracing::info;
 
@@ -373,6 +371,7 @@ impl Component for WallpaperMenuWidgetModel {
 
         let widgets = view_output!();
         close_on_click(&widgets.content_fit_dropdown);
+        take_keyboard_for_text(&widgets.root);
 
         ComponentParts { model, widgets }
     }
@@ -386,17 +385,8 @@ impl Component for WallpaperMenuWidgetModel {
     ) {
         match message {
             WallpaperMenuWidgetInput::ParentRevealChanged(revealed) => {
-                // If state is changing from hidden to revealed
-                if revealed && !self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::OnDemand);
-                    }
-                    widgets.search_entry.grab_focus();
                 // if state is change from revealed to hidden
-                } else if !revealed && self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::None);
-                    }
+                if !revealed && self.is_revealed {
                     let entry_widget = widgets.search_entry.clone();
                     glib::timeout_add_local_once(
                         std::time::Duration::from_millis(200),
