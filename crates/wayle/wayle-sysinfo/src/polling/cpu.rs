@@ -114,9 +114,16 @@ pub(crate) fn spawn(
                 .as_ref()
                 .and_then(|components| find_cpu_temperature(components, &temp_sensor));
 
+            let model = system
+                .cpus()
+                .first()
+                .map(|c| c.brand().trim().to_string())
+                .unwrap_or_default();
+
             let usage_percent = system.global_cpu_usage();
             history.record(Instant::now(), usage_percent);
             cpu.set(CpuData {
+                model,
                 usage_percent,
                 avg_frequency_mhz: avg_freq,
                 max_frequency_mhz: max_freq,

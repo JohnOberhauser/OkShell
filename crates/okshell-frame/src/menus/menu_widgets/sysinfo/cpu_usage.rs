@@ -19,6 +19,7 @@ const ANIM_DURATION_US: f64 = 400_000.0; // 400ms
 pub(crate) struct CpuUsageModel {
     config: UsageMenuWidgetConfig,
     bars: Rc<BarsAnim>,
+    model_label: String,
     temp_label: String,
     usage_percent_label: String,
     average_frequency_label: String,
@@ -88,6 +89,17 @@ impl Component for CpuUsageModel {
                     add_css_class: "label-large-bold",
                     set_label: &t!("sysinfo-cpu"),
                 },
+            },
+
+            gtk::Label {
+                add_css_class: "label-medium-bold",
+                set_ellipsize: gtk::pango::EllipsizeMode::End,
+                #[watch]
+                set_visible: !model.model_label.is_empty(),
+                #[watch]
+                set_label: model.model_label.as_str(),
+                #[watch]
+                set_tooltip_text: Some(model.model_label.as_str()),
             },
 
             gtk::Box {
@@ -204,6 +216,7 @@ impl Component for CpuUsageModel {
         let model = CpuUsageModel {
             config: params.config,
             bars: Rc::new(BarsAnim::default()),
+            model_label: sys_info_service().cpu.get().model,
             temp_label: String::new(),
             usage_percent_label: String::new(),
             average_frequency_label: String::new(),
@@ -236,6 +249,7 @@ impl Component for CpuUsageModel {
 
                 let cpu = sys_info_service().cpu.get();
 
+                self.model_label = cpu.model;
                 if let Some(temp) = cpu.temperature_celsius {
                     self.temp_label = format!("{:.0}°C", temp);
                 }

@@ -3,6 +3,9 @@ use derive_more::Debug;
 /// CPU metrics snapshot.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CpuData {
+    /// Model name (e.g., "AMD Ryzen 9 5950X 16-Core Processor"), empty if unknown.
+    pub model: String,
+
     /// Total CPU usage across all cores (0.0 - 100.0).
     pub usage_percent: f32,
 
