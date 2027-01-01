@@ -24,7 +24,7 @@ impl Default for UsageMenuWidgetConfig {
             show_details: true,
             show_bars: true,
             show_graph: true,
-            min_height: 0,
+            min_height: 280,
         }
     }
 }

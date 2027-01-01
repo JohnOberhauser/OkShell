@@ -173,11 +173,35 @@ impl Default for Menus {
             system_info_menu: Menu {
                 position: Position::Right,
                 widgets: vec![
-                    MenuWidget::CpuUsage(UsageMenuWidgetConfig::default()),
-                    MenuWidget::MemoryUsage(UsageMenuWidgetConfig::default()),
-                    MenuWidget::GpuUsage(UsageMenuWidgetConfig::default()),
+                    MenuWidget::Processes(ProcessesMenuWidgetConfig::default()),
+                    MenuWidget::Container(ContainerConfig {
+                        widgets: vec![
+                            MenuWidget::Container(ContainerConfig {
+                                widgets: vec![
+                                    MenuWidget::CpuUsage(UsageMenuWidgetConfig::default()),
+                                    MenuWidget::GpuUsage(UsageMenuWidgetConfig::default()),
+                                ],
+                                spacing: 20,
+                                orientation: Orientation::Vertical,
+                                minimum_width: 410,
+                            }),
+                            MenuWidget::Container(ContainerConfig {
+                                widgets: vec![
+                                    MenuWidget::MemoryUsage(UsageMenuWidgetConfig::default()),
+                                    MenuWidget::NetworkUsage(
+                                        NetworkUsageMenuWidgetConfig::default(),
+                                    ),
+                                ],
+                                spacing: 20,
+                                orientation: Orientation::Vertical,
+                                minimum_width: 410,
+                            }),
+                        ],
+                        spacing: 20,
+                        orientation: Orientation::Horizontal,
+                        minimum_width: 0,
+                    }),
                     MenuWidget::DiskUsage,
-                    MenuWidget::NetworkUsage(NetworkUsageMenuWidgetConfig::default()),
                 ],
                 minimum_width: 410,
                 spacing: 20,
@@ -192,7 +216,7 @@ impl Default for Menus {
                 position: Position::Left,
             },
             left_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
-            right_menu_expansion_type: VerticalMenuExpansion::ExpandBothWays,
+            right_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
             animation: MenuAnimation::default(),
         }
     }
