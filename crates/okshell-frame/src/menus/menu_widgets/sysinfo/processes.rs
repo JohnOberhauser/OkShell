@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use okshell_common::WatcherToken;
-use okshell_config::schema::menus::ProcessesMenuWidgetConfig;
+use okshell_config::schema::menus::ListHeight;
 use okshell_i18n::t;
 use okshell_services::sys_info_service;
 use okshell_utils::sys_info::{format_memory, spawn_process_watcher};
@@ -17,6 +17,7 @@ use wayle_sysinfo::types::ProcessData;
 
 use super::process_details::{ProcessDetailsInput, ProcessDetailsModel, ProcessDetailsOutput};
 use super::process_rows::{Lines, Row, flat_rows, tree_rows};
+use crate::menus::list_height::{EXPANDED_MIN_HEIGHT, set_list_height};
 use crate::menus::reveal::set_keyboard_input;
 
 const LIST_PAGE: &str = "list";
@@ -33,7 +34,6 @@ const CELL_PADDING: i32 = 4;
 const MAX_INDENTED_DEPTH: usize = 8;
 
 pub(crate) struct ProcessesModel {
-    config: ProcessesMenuWidgetConfig,
     sort: Sort,
     usage: SteadyUsage,
     /// What the list shows. Stays the same while paused.
@@ -70,7 +70,7 @@ pub(crate) enum ProcessesInput {
 pub(crate) enum ProcessesOutput {}
 
 pub(crate) struct ProcessesInit {
-    pub(crate) config: ProcessesMenuWidgetConfig,
+    pub(crate) height: ListHeight,
 }
 
 #[derive(Debug)]
@@ -207,10 +207,10 @@ impl Component for ProcessesModel {
                         },
 
                         #[wrap(Some)]
+                        #[name = "list_window"]
                         set_child = &gtk::ScrolledWindow {
                             set_vscrollbar_policy: gtk::PolicyType::Automatic,
                             set_hscrollbar_policy: gtk::PolicyType::Never,
-                            set_height_request: model.config.height as i32,
                             set_child: Some(&model.list.view),
                         },
                     },
@@ -233,12 +233,16 @@ impl Component for ProcessesModel {
             column: Column::Cpu,
             descending: true,
         };
-        let sort_sender = sender.clone();
+        let sort_sender = sender.input_sender().clone();
         let click_sender = sender.clone();
         let expander_sender = sender.clone();
         let list = ProcessList::new(
             sort,
-            move || sort_sender.input(ProcessesInput::SortChanged),
+            move || {
+                // GTK also changes the sorter while it destroys the list. By then the component
+                // is gone, and `ComponentSender::input` would panic.
+                let _ = sort_sender.send(ProcessesInput::SortChanged);
+            },
             move |process| click_sender.input(ProcessesInput::ProcessClicked(process)),
             move |pid| expander_sender.input(ProcessesInput::ExpanderClicked(pid)),
         );
@@ -249,7 +253,6 @@ impl Component for ProcessesModel {
                     ProcessDetailsOutput::Back => ProcessesInput::BackClicked,
                 });
         let model = ProcessesModel {
-            config: params.config,
             sort,
             usage: SteadyUsage::default(),
             processes: Arc::default(),
@@ -263,6 +266,7 @@ impl Component for ProcessesModel {
             watcher_token: WatcherToken::new(),
         };
         let widgets = view_output!();
+        set_list_height(&widgets.list_window, params.height, EXPANDED_MIN_HEIGHT);
 
         ComponentParts { model, widgets }
     }

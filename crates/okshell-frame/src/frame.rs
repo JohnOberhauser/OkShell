@@ -269,6 +269,8 @@ impl Component for Frame {
 
                                         #[name = "top_left_stack"]
                                         append = &MenuStack::new(RevealOrigin::TopLeft) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]
@@ -295,6 +297,8 @@ impl Component for Frame {
 
                                         #[name = "bottom_left_stack"]
                                         append = &MenuStack::new(RevealOrigin::BottomLeft) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]
@@ -329,6 +333,8 @@ impl Component for Frame {
 
                                         #[name = "top_stack"]
                                         append = &MenuStack::new(RevealOrigin::Top) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]
@@ -359,6 +365,8 @@ impl Component for Frame {
 
                                         #[name = "bottom_stack"]
                                         append = &MenuStack::new(RevealOrigin::Bottom) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]
@@ -393,6 +401,8 @@ impl Component for Frame {
 
                                         #[name = "top_right_stack"]
                                         append = &MenuStack::new(RevealOrigin::TopRight) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]
@@ -419,6 +429,8 @@ impl Component for Frame {
 
                                         #[name = "bottom_right_stack"]
                                         append = &MenuStack::new(RevealOrigin::BottomRight) -> MenuStack {
+                                            // Or the spacer between the top and bottom menus shares its space.
+                                            set_vexpand_override: Some(false),
                                             #[watch]
                                             set_animation: model.menu_animation,
                                             #[watch]

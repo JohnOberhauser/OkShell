@@ -1,3 +1,4 @@
+use crate::menus::list_height::{EXPANDED_MIN_HEIGHT, min_list_height};
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use okshell_cache::wallpaper::set_wallpaper;
 use okshell_common::scoped_effects::EffectScope;
@@ -7,6 +8,7 @@ use okshell_common::wallpaper_grid::{
 use okshell_config::config_manager::config_manager;
 use okshell_config::schema::common::ThemeFilterStrength;
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::ListHeight;
 use okshell_config::schema::theme::{ThemeStoreFields, Themes};
 use okshell_config::schema::wallpaper::{ContentFit, WallpaperStoreFields};
 use okshell_i18n::t;
@@ -68,7 +70,7 @@ pub(crate) enum WallpaperMenuWidgetOutput {}
 pub(crate) struct WallpaperMenuWidgetInit {
     pub thumbnail_width: i32,
     pub thumbnail_height: i32,
-    pub row_count: u32,
+    pub height: ListHeight,
 }
 
 #[derive(Debug)]
@@ -274,8 +276,10 @@ impl Component for WallpaperMenuWidgetModel {
                 },
             },
 
-            // Thumbnail grid: fixed height, scrolls vertically
-            model.grid.widget().clone() {},
+            // Thumbnail grid: scrolls vertically
+            model.grid.widget().clone() {
+                set_vexpand: params.height.expand_vertically,
+            },
         }
     }
 
@@ -288,7 +292,8 @@ impl Component for WallpaperMenuWidgetModel {
             .launch(WallpaperGridInit {
                 thumbnail_width: params.thumbnail_width,
                 thumbnail_height: params.thumbnail_height,
-                row_count: params.row_count,
+                min_height: min_list_height(params.height, EXPANDED_MIN_HEIGHT),
+                propagate_natural_height: params.height.expand_vertically,
             })
             .forward(sender.input_sender(), |output| match output {
                 WallpaperGridOutput::Clicked(path) => WallpaperMenuWidgetInput::FileClicked(path),

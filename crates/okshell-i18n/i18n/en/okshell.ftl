@@ -434,10 +434,12 @@ menus-usage-bars = Bars
 menus-usage-bars-description = Show the current usage as bars
 menus-usage-graph = Graph
 menus-usage-graph-description = Show a graph of the last few minutes
-menus-usage-graph-height = Graph height
-menus-usage-graph-height-description = Height of the graph in pixels, not counting its labels
-menus-processes-height = Height
-menus-processes-height-description = Height of the list in pixels
+menus-usage-min-height = Minimum height
+menus-usage-min-height-description = Minimum height of the widget in pixels. The graph fills the free space
+menus-list-expand = Expand vertically
+menus-list-expand-description = Let the list take up the free height in the menu
+menus-list-min-height = Minimum height
+menus-list-min-height-description = Minimum height of the list in pixels when it doesn't expand vertically
 
 ## Menus page: quick actions widget
 

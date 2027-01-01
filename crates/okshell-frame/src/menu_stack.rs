@@ -300,14 +300,15 @@ mod imp {
 
         fn compute_expand(&self, hexpand: &mut bool, vexpand: &mut bool) {
             let s = self.state.borrow();
-            let mut h = false;
-            let mut v = false;
-            for page in &s.pages {
-                h |= page.widget.compute_expand(gtk::Orientation::Horizontal);
-                v |= page.widget.compute_expand(gtk::Orientation::Vertical);
-            }
-            *hexpand = h;
-            *vexpand = v;
+            *hexpand = s
+                .pages
+                .iter()
+                .any(|page| page.widget.compute_expand(gtk::Orientation::Horizontal));
+            // Only the current menu, so one with an expanding list doesn't stretch the others.
+            *vexpand = s
+                .current
+                .as_ref()
+                .is_some_and(|menu| menu.compute_expand(gtk::Orientation::Vertical));
         }
 
         fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
@@ -387,7 +388,7 @@ impl MenuStack {
     }
 
     /// Overrides whether the stack expands vertically. `None` restores the default, which is to
-    /// expand if any of its menus does (like `gtk::Stack`). When spacers around the stack decide
+    /// expand if the current menu does. When spacers around the stack decide
     /// where the extra space goes (expand up/down/both ways), pass `Some(false)` so the stack
     /// doesn't take a share of it and show it as empty space under shorter menus.
     /// Cheap to `#[watch]`.
@@ -403,6 +404,15 @@ impl MenuStack {
                     self.set_vexpand_set(false);
                 }
             }
+        }
+    }
+
+    /// GTK caches whether a widget expands, and doesn't know that ours depends on the current
+    /// menu. Changing `vexpand-set` is the only public way to clear that cache.
+    fn recompute_expand(&self) {
+        if !self.is_vexpand_set() {
+            self.set_vexpand_set(true);
+            self.set_vexpand_set(false);
         }
     }
 
@@ -524,6 +534,7 @@ impl MenuStack {
             s.current = Some(widget);
             s.switch_pending = on_screen;
         }
+        self.recompute_expand();
         self.update_child_visibility();
         self.ensure_ticking();
         self.queue_resize();

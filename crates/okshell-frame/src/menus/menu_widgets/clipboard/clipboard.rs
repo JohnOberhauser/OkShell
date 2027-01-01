@@ -1,9 +1,11 @@
+use crate::menus::list_height::set_list_height;
 use crate::menus::menu_widgets::clipboard::clipboard_item::{
     ClipboardItemInit, ClipboardItemModel, preview_texture,
 };
 use okshell_clipboard::{ClipboardEntry, ClipboardHistory, clipboard_service};
 use okshell_common::animated_list::{AnimatedList, AnimatedListInit};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
+use okshell_config::schema::menus::ListHeight;
 use okshell_i18n::t;
 use relm4::gtk::gdk;
 use relm4::gtk::prelude::*;
@@ -46,7 +48,9 @@ pub(crate) enum ClipboardOutput {
     CloseMenu,
 }
 
-pub(crate) struct ClipboardInit {}
+pub(crate) struct ClipboardInit {
+    pub height: ListHeight,
+}
 
 #[derive(Debug)]
 pub(crate) enum ClipboardCommandOutput {}
@@ -105,7 +109,7 @@ impl Component for ClipboardModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -167,6 +171,8 @@ impl Component for ClipboardModel {
             history,
             delete_button_visible: false,
         };
+
+        set_list_height(model.list.widget(), params.height, 0);
 
         let widgets = view_output!();
 

@@ -1,5 +1,7 @@
+use crate::menus::list_height::set_list_height;
 use okshell_common::animated_list::{AnimatedList, AnimatedListInit};
 use okshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
+use okshell_config::schema::menus::ListHeight;
 use okshell_i18n::t;
 use okshell_services::notification_service;
 use okshell_utils::notification_widget::{NotificationInit, NotificationModel, NotificationOutput};
@@ -35,7 +37,9 @@ pub(crate) enum NotificationsOutput {
     CloseMenu,
 }
 
-pub(crate) struct NotificationsInit {}
+pub(crate) struct NotificationsInit {
+    pub height: ListHeight,
+}
 
 #[derive(Debug)]
 pub(crate) enum NotificationsCommandOutput {
@@ -115,7 +119,7 @@ impl Component for NotificationsModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -151,6 +155,8 @@ impl Component for NotificationsModel {
             empty_label_visible: true,
             dnd: false,
         };
+
+        set_list_height(model.list.widget(), params.height, 0);
 
         let widgets = view_output!();
 

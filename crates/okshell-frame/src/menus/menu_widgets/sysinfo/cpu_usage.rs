@@ -66,7 +66,9 @@ impl Component for CpuUsageModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
             set_hexpand: true,
+            // The graph only expands within this widget, not the widget within the menu.
             set_vexpand: false,
+            set_height_request: model.config.min_height as i32,
 
             gtk::CenterBox {
                 set_hexpand: true,
@@ -177,6 +179,8 @@ impl Component for CpuUsageModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_homogeneous: true,
                 set_hexpand: true,
+                // The bars expand to fill this box, but the free height is for the graph.
+                set_vexpand: false,
                 set_valign: gtk::Align::Center,
                 set_spacing: BAR_SPACING,
                 set_height_request: CHART_HEIGHT,
@@ -206,7 +210,7 @@ impl Component for CpuUsageModel {
             max_frequency_label: String::new(),
         };
 
-        let graph = &percent_graph(LineColor::Primary, model.config.graph_height, || {
+        let graph = &percent_graph(LineColor::Primary, || {
             sys_info_service()
                 .cpu_history
                 .filter_map(|usage| Some(*usage))

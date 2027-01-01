@@ -54,6 +54,9 @@ impl Component for GpuUsageModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
             set_hexpand: true,
+            // The graph only expands within this widget, not the widget within the menu.
+            set_vexpand: false,
+            set_height_request: model.config.min_height as i32,
 
             gtk::CenterBox {
                 set_hexpand: true,
@@ -343,7 +346,7 @@ impl FactoryComponent for GpuItemModel {
         _sender: FactorySender<Self>,
     ) -> Self {
         let id = gpu.id.clone();
-        let graph = percent_graph(LineColor::Primary, config.graph_height, move || {
+        let graph = percent_graph(LineColor::Primary, move || {
             sys_info_service()
                 .gpu_history
                 .filter_map(|gpus| gpus.iter().find(|gpu| gpu.id == id)?.usage_percent)

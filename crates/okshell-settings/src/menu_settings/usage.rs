@@ -25,7 +25,7 @@ pub(crate) enum UsageConfigInput {
     ShowDetails(bool),
     ShowBars(bool),
     ShowGraph(bool),
-    GraphHeight(u32),
+    MinHeight(u32),
     NetworkChanged(NetworkUsageConfig),
 }
 
@@ -165,12 +165,12 @@ impl Component for UsageConfigModel {
 
                         gtk::Label {
                             set_css_classes: &["label-medium", "settings-row-title"],
-                            set_label: &t!("menus-usage-graph-height"),
+                            set_label: &t!("menus-usage-min-height"),
                             set_halign: gtk::Align::Start,
                         },
                         gtk::Label {
                             set_css_classes: &["label-small", "settings-row-subtitle"],
-                            set_label: &t!("menus-usage-graph-height-description"),
+                            set_label: &t!("menus-usage-min-height-description"),
                             set_halign: gtk::Align::Start,
                             set_xalign: 0.0,
                             set_wrap: true,
@@ -180,13 +180,11 @@ impl Component for UsageConfigModel {
 
                     gtk::SpinButton {
                         set_valign: gtk::Align::Center,
-                        set_range: (30.0, 1000.0),
+                        set_range: (0.0, 2000.0),
                         set_increments: (10.0, 50.0),
-                        set_value: model.config.parts.graph_height as f64,
-                        #[watch]
-                        set_sensitive: model.config.parts.show_graph,
+                        set_value: model.config.parts.min_height as f64,
                         connect_value_changed[sender] => move |s| {
-                            sender.input(UsageConfigInput::GraphHeight(s.value() as u32));
+                            sender.input(UsageConfigInput::MinHeight(s.value() as u32));
                         },
                     },
                 },
@@ -224,7 +222,7 @@ impl Component for UsageConfigModel {
             UsageConfigInput::ShowDetails(show) => self.config.parts.show_details = show,
             UsageConfigInput::ShowBars(show) => self.config.parts.show_bars = show,
             UsageConfigInput::ShowGraph(show) => self.config.parts.show_graph = show,
-            UsageConfigInput::GraphHeight(height) => self.config.parts.graph_height = height,
+            UsageConfigInput::MinHeight(height) => self.config.parts.min_height = height,
             UsageConfigInput::NetworkChanged(usage) => self.config.usage = usage,
         }
         if self.config != old {

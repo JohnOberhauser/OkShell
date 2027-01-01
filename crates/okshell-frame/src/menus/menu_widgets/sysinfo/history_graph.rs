@@ -18,9 +18,8 @@ use crate::menus::menu_widgets::weather::graph_common::{
 
 /// Room for half a label above and below the plot.
 const LABEL_SPACE: i32 = 14;
-/// The labels would overlap in a lower plot.
-const MIN_HEIGHT: u32 = 30;
-const MAX_HEIGHT: u32 = 1000;
+/// The height of the plot when the widget has no space to spare.
+const MIN_HEIGHT: i32 = 60;
 /// Vertical lines split the graph into this many parts, one per minute.
 const X_DIVISIONS: u64 = HISTORY_WINDOW.as_secs() / 60;
 /// Extra space between a widget's bars and its graph.
@@ -66,10 +65,9 @@ pub(crate) fn top_margin(show_bars: bool) -> i32 {
 /// A graph from 0 to 100%.
 pub(crate) fn percent_graph(
     color: LineColor,
-    height: u32,
     read: impl Fn() -> Vec<(Instant, f32)> + 'static,
 ) -> gtk::DrawingArea {
-    history_graph(height, move || GraphData {
+    history_graph(move || GraphData {
         now: Instant::now(),
         max: 100.0,
         labels: ["100%", "50%", "0%"].map(String::from),
@@ -86,7 +84,7 @@ pub(crate) fn percent_graph(
 
 /// Download and upload, scaled to fit the highest rate in the graph. The caption
 /// below shows each one's peak, which also tells which color is which.
-pub(crate) fn network_graph(height: u32) -> gtk::Box {
+pub(crate) fn network_graph() -> gtk::Box {
     let peaks = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     peaks.set_halign(gtk::Align::End);
     let label = |text: &str, class: &str| {
@@ -101,7 +99,7 @@ pub(crate) fn network_graph(height: u32) -> gtk::Box {
     label("↑", "usage-graph-upload");
     let upload_peak = label("", "label-small-variant");
 
-    let graph = history_graph(height, move || {
+    let graph = history_graph(move || {
         let (mut download, mut upload) = (Vec::new(), Vec::new());
         for (time, rates) in sys_info_service()
             .network_history
@@ -157,12 +155,13 @@ fn axis_rate(rate: f64) -> String {
 }
 
 /// A graph that calls `read` every second while it's on screen, so it keeps moving
-/// also when the values don't change.
-fn history_graph(height: u32, read: impl Fn() -> GraphData + 'static) -> gtk::DrawingArea {
+/// also when the values don't change. It fills the free height of its widget.
+fn history_graph(read: impl Fn() -> GraphData + 'static) -> gtk::DrawingArea {
     let area = gtk::DrawingArea::new();
     area.add_css_class("usage-graph");
     area.set_hexpand(true);
-    area.set_content_height(height.clamp(MIN_HEIGHT, MAX_HEIGHT) as i32 + LABEL_SPACE);
+    area.set_vexpand(true);
+    area.set_content_height(MIN_HEIGHT + LABEL_SPACE);
 
     let data = Rc::new(RefCell::new(GraphData {
         now: Instant::now(),

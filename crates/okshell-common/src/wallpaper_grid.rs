@@ -120,8 +120,9 @@ pub enum WallpaperGridOutput {
 pub struct WallpaperGridInit {
     pub thumbnail_width: i32,
     pub thumbnail_height: i32,
-    /// Number of thumbnail rows visible before the grid scrolls.
-    pub row_count: u32,
+    pub min_height: i32,
+    /// Ask for the height of all thumbnails instead of just `min_height`.
+    pub propagate_natural_height: bool,
 }
 
 #[relm4::component(pub)]
@@ -135,7 +136,7 @@ impl Component for WallpaperGridModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_height_request: (params.thumbnail_height * params.row_count as i32) + 24,
+            set_height_request: params.min_height,
 
             gtk::ScrolledWindow {
                 add_css_class: "border-surface",
@@ -145,6 +146,7 @@ impl Component for WallpaperGridModel {
                 set_visible: !model.files.is_empty(),
                 set_hscrollbar_policy: gtk::PolicyType::Never,
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                set_propagate_natural_height: params.propagate_natural_height,
 
                 #[name = "grid_view"]
                 gtk::GridView {

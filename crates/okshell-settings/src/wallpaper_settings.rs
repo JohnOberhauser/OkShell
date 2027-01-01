@@ -469,7 +469,9 @@ impl Component for WallpaperSettingsModel {
             .launch(WallpaperGridInit {
                 thumbnail_width: 160,
                 thumbnail_height: 90,
-                row_count: 3,
+                // Three rows and the padding around them.
+                min_height: 90 * 3 + 24,
+                propagate_natural_height: false,
             })
             .forward(sender.input_sender(), |output| match output {
                 WallpaperGridOutput::Clicked(path) => {

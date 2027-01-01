@@ -74,9 +74,11 @@ pub fn build_widget(
     sender: &ComponentSender<MenuModel>,
 ) -> Box<dyn GenericWidgetController> {
     match menu_widget {
-        MenuWidget::AppLauncher => Box::new(
+        MenuWidget::AppLauncher(config) => Box::new(
             AppLauncherModel::builder()
-                .launch(AppLauncherInit {})
+                .launch(AppLauncherInit {
+                    height: config.list_height(),
+                })
                 .forward(sender.output_sender(), |msg| match msg {
                     AppLauncherOutput::CloseMenu => MenuOutput::CloseMenu,
                 }),
@@ -115,14 +117,15 @@ pub fn build_widget(
                 .detach(),
         ),
         MenuWidget::Calendar => Box::new(CalendarModel::builder().launch(CalendarInit {}).detach()),
-        MenuWidget::Clipboard => {
-            Box::new(ClipboardModel::builder().launch(ClipboardInit {}).forward(
-                sender.output_sender(),
-                |msg| match msg {
+        MenuWidget::Clipboard(config) => Box::new(
+            ClipboardModel::builder()
+                .launch(ClipboardInit {
+                    height: config.list_height(),
+                })
+                .forward(sender.output_sender(), |msg| match msg {
                     ClipboardOutput::CloseMenu => MenuOutput::CloseMenu,
-                },
-            ))
-        }
+                }),
+        ),
         MenuWidget::Clock => Box::new(ClockModel::builder().launch(ClockInit {}).detach()),
         MenuWidget::ClockTools(config) => Box::new(
             ClockToolsModel::builder()
@@ -182,9 +185,11 @@ pub fn build_widget(
                 })
                 .detach(),
         ),
-        MenuWidget::Notifications => Box::new(
+        MenuWidget::Notifications(config) => Box::new(
             NotificationsModel::builder()
-                .launch(NotificationsInit {})
+                .launch(NotificationsInit {
+                    height: config.list_height(),
+                })
                 .forward(sender.output_sender(), |msg| match msg {
                     NotificationsOutput::CloseMenu => MenuOutput::CloseMenu,
                 }),
@@ -199,7 +204,7 @@ pub fn build_widget(
         MenuWidget::Processes(config) => Box::new(
             ProcessesModel::builder()
                 .launch(ProcessesInit {
-                    config: config.clone(),
+                    height: config.list_height(),
                 })
                 .detach(),
         ),
@@ -242,18 +247,20 @@ pub fn build_widget(
                 })
                 .detach(),
         ),
-        MenuWidget::ThemePicker => Box::new(
+        MenuWidget::ThemePicker(config) => Box::new(
             ThemePickerMenuWidgetModel::builder()
-                .launch(ThemePickerMenuWidgetInit {})
+                .launch(ThemePickerMenuWidgetInit {
+                    height: config.list_height(),
+                })
                 .detach(),
         ),
         MenuWidget::User => Box::new(UserModel::builder().launch(UserInit {}).detach()),
-        MenuWidget::Wallpaper => Box::new(
+        MenuWidget::Wallpaper(config) => Box::new(
             WallpaperMenuWidgetModel::builder()
                 .launch(WallpaperMenuWidgetInit {
                     thumbnail_width: 180,
                     thumbnail_height: 120,
-                    row_count: 3,
+                    height: config.list_height(),
                 })
                 .detach(),
         ),

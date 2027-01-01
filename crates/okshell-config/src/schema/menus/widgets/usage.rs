@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::bars::NetworkUsageConfig;
 
-/// Which parts of a usage widget are shown.
+/// Which parts of a usage widget are shown, and its height.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, JsonSchema)]
 #[serde(default)]
 pub struct UsageMenuWidgetConfig {
@@ -14,8 +14,8 @@ pub struct UsageMenuWidgetConfig {
     pub show_bars: bool,
     /// Show a graph of the last few minutes.
     pub show_graph: bool,
-    /// The height of the graph in pixels, not counting its labels.
-    pub graph_height: u32,
+    /// The minimum height of the whole widget in pixels. The graph fills the free space.
+    pub min_height: u32,
 }
 
 impl Default for UsageMenuWidgetConfig {
@@ -24,7 +24,7 @@ impl Default for UsageMenuWidgetConfig {
             show_details: true,
             show_bars: true,
             show_graph: true,
-            graph_height: 60,
+            min_height: 0,
         }
     }
 }
@@ -58,10 +58,23 @@ mod tests {
     }
 
     #[test]
+    fn configs_with_the_old_graph_height_still_load() {
+        let widgets: Vec<MenuWidget> = serde_yaml::from_str(
+            "[CpuUsage: { graph_height: 90 }, NetworkUsage: { graph_height: 90 }]",
+        )
+        .unwrap();
+        let expected = [
+            MenuWidget::CpuUsage(UsageMenuWidgetConfig::default()),
+            MenuWidget::NetworkUsage(NetworkUsageMenuWidgetConfig::default()),
+        ];
+        assert_eq!(widgets, expected);
+    }
+
+    #[test]
     fn hidden_parts_survive_saving() {
         let parts = UsageMenuWidgetConfig {
             show_bars: false,
-            graph_height: 120,
+            min_height: 240,
             ..Default::default()
         };
         let widgets = vec![

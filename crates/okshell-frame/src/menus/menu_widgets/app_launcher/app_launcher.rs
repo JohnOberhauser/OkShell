@@ -1,3 +1,4 @@
+use crate::menus::list_height::set_list_height;
 use crate::menus::menu_widgets::app_launcher::app_launcher_item::{
     AppLauncherItemInit, AppLauncherItemInput, AppLauncherItemModel, AppLauncherItemOutput,
 };
@@ -16,6 +17,7 @@ use okshell_common::scoped_effects::EffectScope;
 use okshell_config::config_manager::config_manager;
 use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::ListHeight;
 use okshell_config::schema::theme::{IconsStoreFields, ThemeStoreFields};
 use okshell_i18n::t;
 use okshell_utils::shell_apps;
@@ -65,7 +67,9 @@ pub(crate) enum AppLauncherOutput {
     CloseMenu,
 }
 
-pub(crate) struct AppLauncherInit {}
+pub(crate) struct AppLauncherInit {
+    pub height: ListHeight,
+}
 
 #[derive(Debug)]
 pub(crate) enum AppLauncherCommandOutput {}
@@ -133,7 +137,6 @@ impl Component for AppLauncherModel {
             #[name = "scrolled_window"]
             ScrolledWindow {
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
-                set_propagate_natural_height: true,
 
                 #[name = "apps_box"]
                 gtk::Box {},
@@ -142,7 +145,7 @@ impl Component for AppLauncherModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -275,6 +278,7 @@ impl Component for AppLauncherModel {
         let widgets = view_output!();
 
         widgets.apps_box.append(model.dynamic_box.widget());
+        set_list_height(&widgets.scrolled_window, params.height, 0);
         widgets.root.add_controller(key_controller);
 
         ComponentParts { model, widgets }

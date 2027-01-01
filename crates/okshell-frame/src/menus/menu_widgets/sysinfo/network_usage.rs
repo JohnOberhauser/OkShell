@@ -52,6 +52,9 @@ impl Component for NetworkUsageModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
             set_hexpand: true,
+            // The graph only expands within this widget, not the widget within the menu.
+            set_vexpand: false,
+            set_height_request: model.parts.min_height as i32,
 
             gtk::CenterBox {
                 set_hexpand: true,
@@ -199,7 +202,7 @@ impl Component for NetworkUsageModel {
 
         let download_bar = model.download_bar.widget();
         let upload_bar = model.upload_bar.widget();
-        let graph = &network_graph(model.parts.graph_height);
+        let graph = &network_graph();
         let widgets = view_output!();
 
         ComponentParts { model, widgets }

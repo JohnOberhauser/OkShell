@@ -53,7 +53,7 @@ impl Default for Menus {
             },
             clipboard_menu: Menu {
                 position: Position::Left,
-                widgets: vec![MenuWidget::Clipboard],
+                widgets: vec![MenuWidget::Clipboard(ClipboardMenuWidgetConfig::default())],
                 minimum_width: 410,
                 spacing: 20,
             },
@@ -98,7 +98,9 @@ impl Default for Menus {
             },
             notification_menu: Menu {
                 position: Position::Left,
-                widgets: vec![MenuWidget::Notifications],
+                widgets: vec![MenuWidget::Notifications(
+                    NotificationsMenuWidgetConfig::default(),
+                )],
                 minimum_width: 410,
                 spacing: 20,
             },
@@ -110,13 +112,18 @@ impl Default for Menus {
             },
             app_launcher_menu: Menu {
                 position: Position::Left,
-                widgets: vec![MenuWidget::AppLauncher],
+                widgets: vec![MenuWidget::AppLauncher(
+                    AppLauncherMenuWidgetConfig::default(),
+                )],
                 minimum_width: 410,
                 spacing: 20,
             },
             wallpaper_menu: Menu {
                 position: Position::Bottom,
-                widgets: vec![MenuWidget::ThemePicker, MenuWidget::Wallpaper],
+                widgets: vec![
+                    MenuWidget::ThemePicker(ThemePickerMenuWidgetConfig::default()),
+                    MenuWidget::Wallpaper(WallpaperMenuWidgetConfig::default()),
+                ],
                 minimum_width: 1200,
                 spacing: 20,
             },

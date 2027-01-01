@@ -3,9 +3,9 @@ mod audio_output;
 mod bluetooth;
 mod clock_tools;
 mod container;
+mod lists;
 mod network;
 mod power_profiles;
-mod processes;
 mod quick_actions;
 mod spacer;
 mod usage;
@@ -15,9 +15,9 @@ pub use audio_output::*;
 pub use bluetooth::*;
 pub use clock_tools::*;
 pub use container::*;
+pub use lists::*;
 pub use network::*;
 pub use power_profiles::*;
-pub use processes::*;
 pub use quick_actions::*;
 pub use spacer::*;
 pub use usage::*;
@@ -31,14 +31,14 @@ use crate::schema::common::{impl_patch_field, widget_enum};
 widget_enum! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Store, JsonSchema)]
     pub enum MenuWidget {
-        AppLauncher => "menu-widget-app-launcher",
+        AppLauncher(AppLauncherMenuWidgetConfig) => "menu-widget-app-launcher",
         AudioInput(AudioInputMenuWidgetConfig) => "menu-widget-audio-input",
         AudioOutput(AudioOutputMenuWidgetConfig) => "menu-widget-audio-output",
         Battery => "menu-widget-battery",
         Bluetooth(BluetoothMenuWidgetConfig) => "menu-widget-bluetooth",
         Brightness => "menu-widget-brightness",
         Calendar => "menu-widget-calendar",
-        Clipboard => "menu-widget-clipboard",
+        Clipboard(ClipboardMenuWidgetConfig) => "menu-widget-clipboard",
         Clock => "menu-widget-clock",
         ClockTools(ClockToolsConfig) => "menu-widget-clock-tools",
         Container(ContainerConfig) => "menu-widget-container",
@@ -51,16 +51,16 @@ widget_enum! {
         MemoryUsage(UsageMenuWidgetConfig) => "menu-widget-memory-usage",
         Network(NetworkMenuWidgetConfig) => "menu-widget-network",
         NetworkUsage(NetworkUsageMenuWidgetConfig) => "menu-widget-network-usage",
-        Notifications => "menu-widget-notifications",
+        Notifications(NotificationsMenuWidgetConfig) => "menu-widget-notifications",
         PowerProfiles(PowerProfilesMenuWidgetConfig) => "menu-widget-power-profiles",
         Processes(ProcessesMenuWidgetConfig) => "menu-widget-processes",
         QuickActions(QuickActionsConfig) => "menu-widget-quick-actions",
         Screenshots => "menu-widget-screenshots",
         ScreenRecording => "menu-widget-screen-recording",
         Spacer(SpacerConfig) => "menu-widget-spacer",
-        ThemePicker => "menu-widget-theme-picker",
+        ThemePicker(ThemePickerMenuWidgetConfig) => "menu-widget-theme-picker",
         User => "menu-widget-user",
-        Wallpaper => "menu-widget-wallpaper",
+        Wallpaper(WallpaperMenuWidgetConfig) => "menu-widget-wallpaper",
         Weather => "menu-widget-weather",
         WeatherDailyGraph => "menu-widget-weather-daily-graph",
         WeatherHourlyGraph => "menu-widget-weather-hourly-graph",

@@ -50,6 +50,9 @@ impl Component for MemoryUsageModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 8,
             set_hexpand: true,
+            // The graph only expands within this widget, not the widget within the menu.
+            set_vexpand: false,
+            set_height_request: model.config.min_height as i32,
 
             gtk::CenterBox {
                 set_hexpand: true,
@@ -164,7 +167,7 @@ impl Component for MemoryUsageModel {
         model.refresh();
 
         let used_bar = model.used_bar.widget();
-        let graph = &percent_graph(LineColor::Secondary, model.config.graph_height, || {
+        let graph = &percent_graph(LineColor::Secondary, || {
             sys_info_service()
                 .memory_history
                 .filter_map(|usage| Some(*usage))

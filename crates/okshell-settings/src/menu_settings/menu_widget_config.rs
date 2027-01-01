@@ -8,7 +8,7 @@ use crate::menu_settings::clock_tools::{ClockToolsConfigModel, ClockToolsConfigO
 use crate::menu_settings::container::{
     ContainerConfigInit, ContainerConfigModel, ContainerConfigOutput,
 };
-use crate::menu_settings::processes::{ProcessesConfigModel, ProcessesConfigOutput};
+use crate::menu_settings::list_height::{ListHeightConfigModel, ListHeightConfigOutput};
 use crate::menu_settings::quick_actions_list::{QuickActionListModel, QuickActionListOutput};
 use crate::menu_settings::spacer::{SpacerConfigModel, SpacerConfigOutput};
 use crate::menu_settings::usage::{UsageConfigInit, UsageConfigModel, UsageConfigOutput};
@@ -37,7 +37,12 @@ pub(crate) fn has_config(widget: &MenuWidget) -> bool {
             | MenuWidget::AudioOutput(_)
             | MenuWidget::AudioInput(_)
             | MenuWidget::PowerProfiles(_)
+            | MenuWidget::AppLauncher(_)
+            | MenuWidget::Clipboard(_)
+            | MenuWidget::Notifications(_)
             | MenuWidget::Processes(_)
+            | MenuWidget::ThemePicker(_)
+            | MenuWidget::Wallpaper(_)
     )
 }
 
@@ -165,13 +170,70 @@ pub(crate) fn open_config_page<M: 'static>(
                     }
                 }),
         ),
+        MenuWidget::AppLauncher(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
+                .forward(sender, move |output| match output {
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::AppLauncher(height.into()))
+                    }
+                }),
+        ),
+        MenuWidget::Clipboard(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
+                .forward(sender, move |output| match output {
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::Clipboard(height.into()))
+                    }
+                }),
+        ),
+        MenuWidget::Notifications(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
+                .forward(sender, move |output| match output {
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::Notifications(height.into()))
+                    }
+                }),
+        ),
         MenuWidget::Processes(config) => navigator.push_controller(
             title,
             subtitle,
-            ProcessesConfigModel::builder()
-                .launch(config.clone())
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
                 .forward(sender, move |output| match output {
-                    ProcessesConfigOutput::Changed(c) => on_change(MenuWidget::Processes(c)),
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::Processes(height.into()))
+                    }
+                }),
+        ),
+        MenuWidget::ThemePicker(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
+                .forward(sender, move |output| match output {
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::ThemePicker(height.into()))
+                    }
+                }),
+        ),
+        MenuWidget::Wallpaper(config) => navigator.push_controller(
+            title,
+            subtitle,
+            ListHeightConfigModel::builder()
+                .launch(config.list_height())
+                .forward(sender, move |output| match output {
+                    ListHeightConfigOutput::Changed(height) => {
+                        on_change(MenuWidget::Wallpaper(height.into()))
+                    }
                 }),
         ),
         MenuWidget::CpuUsage(parts) => navigator.push_controller(

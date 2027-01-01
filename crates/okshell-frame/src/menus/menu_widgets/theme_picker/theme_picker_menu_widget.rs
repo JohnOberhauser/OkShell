@@ -1,8 +1,10 @@
+use crate::menus::list_height::{EXPANDED_MIN_HEIGHT, min_list_height};
 use okshell_common::scoped_effects::EffectScope;
 use okshell_common::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use okshell_config::config_manager::config_manager;
 use okshell_config::custom_themes::custom_themes;
 use okshell_config::schema::config::ConfigStoreFields;
+use okshell_config::schema::menus::ListHeight;
 use okshell_config::schema::theme::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenStoreFields, MatugenType,
     ThemeStoreFields, Themes,
@@ -15,13 +17,9 @@ use relm4::factory::FactoryVecDeque;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-/// Max height of the theme card grid before it starts scrolling.
-/// Tune to roughly 2–3 rows of cards.
+/// Max height of the theme card grid before it starts scrolling, unless it expands or its
+/// min height is larger. Tune to roughly 2–3 rows of cards.
 const THEME_GRID_MAX_HEIGHT: i32 = 320;
-
-/// Min height of the theme card grid when the menu is short on space.
-/// Fits one full row of cards plus a peek at the next, so it stays usable.
-const THEME_GRID_MIN_HEIGHT: i32 = 160;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeFilter {
@@ -131,7 +129,9 @@ pub(crate) enum ThemePickerMenuWidgetInput {
 #[derive(Debug)]
 pub(crate) enum ThemePickerMenuWidgetOutput {}
 
-pub(crate) struct ThemePickerMenuWidgetInit {}
+pub(crate) struct ThemePickerMenuWidgetInit {
+    pub height: ListHeight,
+}
 
 #[derive(Debug)]
 pub(crate) enum ThemePickerMenuWidgetCommandOutput {}
@@ -227,17 +227,17 @@ impl Component for ThemePickerMenuWidgetModel {
             },
 
             // Theme cards: wrapping grid that scrolls vertically.
-            // Grows with its content up to THEME_GRID_MAX_HEIGHT, then scrolls.
+            // Unless it expands, it grows with its content up to THEME_GRID_MAX_HEIGHT.
             #[name = "scroll_window"]
             gtk::ScrolledWindow {
                 add_css_class: "border-surface",
                 set_hexpand: true,
-                set_vexpand: false,
+                set_vexpand: params.height.expand_vertically,
                 set_hscrollbar_policy: gtk::PolicyType::Never,
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
                 set_propagate_natural_height: true,
-                set_min_content_height: THEME_GRID_MIN_HEIGHT,
-                set_max_content_height: THEME_GRID_MAX_HEIGHT,
+                set_min_content_height: min_height,
+                set_max_content_height: max_height,
 
                 #[name = "flow_box"]
                 gtk::FlowBox {
@@ -403,7 +403,7 @@ impl Component for ThemePickerMenuWidgetModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -497,6 +497,13 @@ impl Component for ThemePickerMenuWidgetModel {
             matugen_contrast: matugen().contrast().get_untracked().get(),
 
             _effects: effects,
+        };
+
+        let min_height = min_list_height(params.height, EXPANDED_MIN_HEIGHT);
+        let max_height = if params.height.expand_vertically {
+            -1
+        } else {
+            THEME_GRID_MAX_HEIGHT.max(min_height)
         };
 
         let widgets = view_output!();
